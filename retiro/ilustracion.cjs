@@ -30,7 +30,9 @@ function ilustracion(texto){
  for(let i=0;i<tabla.length;i++){
   const r=tabla[i],anterior=tabla[i-1];
   if(r.anio!==i+1 || r.edad!==edad+i)error('Secuencia de años o edades inconsistente en la fila '+(i+1)+'.');
-  if(Math.abs(r.acumulado-(anterior?.acumulado||0)-r.aportacion)>100)error('Prima acumulada inconsistente en el año '+r.anio+'.');
+  const diferenciaAcumulada=r.acumulado-(anterior?.acumulado||0)-r.aportacion;
+  if(Math.abs(diferenciaAcumulada)>100)error('Prima acumulada inconsistente en el año '+r.anio+'.');
+  else if(diferenciaAcumulada!==0)incidencias.push('Diferencia de redondeo en la prima acumulada del año '+r.anio+'; se conservan los importes impresos.');
   if((r.anio<=pago && r.aportacion<=0)||(r.anio>pago && r.aportacion!==0))error('Aportaciones incompatibles con el plazo de pago en el año '+r.anio+'.');
   if(r.acumulado && Math.abs(r.recuperacion-100*r.efectivo/r.acumulado)>1){r.recuperacionLeida=r.recuperacion;r.recuperacion=null;incidencias.push('Revisar porcentaje de recuperación leído en el año '+r.anio+'; no se usa para calcular importes.');}
  }

@@ -89,3 +89,15 @@ test('Proyecta aplica la correspondencia confirmada a ISE contratada con sumas i
  const distinta=analizar(t.replace('Invalidez Sin Espera $1,000 $5','Invalidez Sin Espera $700 $5'));assert.equal(distinta.tablaValida,true);assert.equal(distinta.coberturas.find(c=>c.tipo==='invalidez').sumasPorAnio,null);assert.match(escenarioInvalidez(distinta,distinta.tabla[1]),/queda por verificar/);
  const sin=analizar(texto);assert.ok(!sin.coberturas.some(c=>c.tipo==='invalidez'));assert.doesNotMatch(escenarioInvalidez(sin,sin.tabla[1]),/Indemnización prevista/);
 });
+
+test('Conserva una caída del efectivo y señala diferencias de redondeo sin ajustar las primas',()=>{
+ const original=texto.replace('$203.70 $150 74%', '$204.70 $150 73%')
+   .replace('$203.70 $300 147%', '$204.70 $140 68%');
+ const m=analizar(original);
+ assert.equal(m.tablaValida,true);
+ assert.equal(m.tabla[1].aportacion,10370);
+ assert.equal(m.tabla[1].acumulado,20470);
+ assert.equal(m.tabla[1].efectivo,15000);
+ assert.equal(m.tabla[2].efectivo,14000);
+ assert.ok(m.incidencias.some(i=>i.includes('redondeo en la prima acumulada del año 2')));
+});

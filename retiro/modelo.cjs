@@ -41,7 +41,16 @@ async function leer(buffer){
   // PDF escaneado o mixto: no confundir marcadores de página con texto extraíble.
   const requiereOcr=out.pages.some(p=>p.text.replace(/\s/g,'').length<30);
   const texto=requiereOcr?await ocr(parser,info.total):out.text;
-  const modelo=analizar(texto);
+  let modelo=analizar(texto);
+  if(requiereOcr && modelo.tablaValida===false){
+   // Una segunda lectura puede recuperar caracteres sin inferir cifras de los acumulados.
+   try{
+    const alternativa=analizar(await ocr(parser,info.total,2448));
+    if(alternativa.tablaValida)modelo=alternativa;
+   }catch{
+    modelo.incidencias.push('No se pudo completar la segunda lectura OCR de la tabla anual.');
+   }
+  }
   if(requiereOcr)modelo.incidencias.unshift('Lectura mediante OCR: revisar cifras y coberturas contra el PDF original antes de emitir.');
   return {...modelo,metodoLectura:requiereOcr?'ocr':'texto',sha256:crypto.createHash('sha256').update(buffer).digest('hex')};
  }finally{await parser.destroy();}
