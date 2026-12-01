@@ -56,3 +56,23 @@ test('Redacción usa el contexto completo y admite una portada extensa con trato
  }});
  assert.deepEqual(salida,sugerencia);
 });
+
+test('Reintenta una sugerencia con cifras y conserva el proyecto, trato y llamada a la acción', async()=>{
+ const contexto='Sra. Verónica quiere hacer una obra para su retiro, aportar 10 años y recibir su dinero a los 70. Con entusiasmo y llamada a la acción.';
+ const sugerencia={
+  titulo:'Sra. Verónica, haga espacio para el proyecto que imagina para su retiro',
+  parrafo:'Sra. Verónica, su proyecto merece un lugar en sus planes de retiro. Aportar con constancia durante la etapa de ahorro puede ayudarle a avanzar con claridad y revisar sus opciones conforme se acerque el momento de ponerlo en marcha.',
+  frase:'Demos el primer paso. Revisemos qué ritmo de aportación le permite avanzar hacia ese proyecto.'
+ };
+ const peticiones=[];
+ const salida=await redactar({...opciones,contexto,solicitar:async(url,opts)=>{
+  const datos=JSON.parse(opts.body);
+  peticiones.push(datos);
+  return respuesta(peticiones.length===1?{...sugerencia,parrafo:'Aporte durante 10 años y cumpla su meta a los 70.'}:sugerencia);
+ }});
+ assert.deepEqual(salida,sugerencia);
+ assert.equal(peticiones.length,2);
+ assert.equal(peticiones[0].input,peticiones[1].input);
+ assert.match(peticiones[0].instructions,/«Sra\.»/);
+ assert.match(peticiones[1].instructions,/Redacta una nueva versión/);
+});
