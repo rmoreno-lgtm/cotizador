@@ -78,7 +78,7 @@ test('El recorrido de invalidez separa las coberturas y condiciona ahorro y fall
  const exencion=escenarioInvalidez(base,base.tabla[0]);assert.match(exencion,/Exención de primas/);assert.doesNotMatch(exencion,/<h4>Invalidez Sin Espera/);assert.match(exencion,/Tu escenario ilustra la exención/);assert.match(exencion,/Si llegas al vencimiento/);assert.match(exencion,/conservas el seguro de vida conforme a tu póliza/);
  const m=structuredClone(base);m.coberturas=[{tipo:'invalidez',suma:70000}];
  const solo=escenarioInvalidez(m,m.tabla[0]);assert.match(solo,/<h4>Invalidez Sin Espera/);assert.doesNotMatch(solo,/<h4>Exención de primas/);assert.match(solo,/La continuidad de tus aportaciones sigue el calendario/);assert.match(solo,/año 1 queda por verificar/);assert.doesNotMatch(solo,/\$1,000/);
- m.coberturas=[];const sin=escenarioInvalidez(m,m.tabla[0]);assert.match(sin,/pendientes de confirmar/);assert.doesNotMatch(sin,/Si llegas al vencimiento|Recibes la indemnización|Dejas de pagar/);
+ m.coberturas=[];const sin=escenarioInvalidez(m,m.tabla[0]);assert.equal(sin,'');
 });
 
 test('Proyecta aplica la correspondencia confirmada a ISE contratada con sumas iniciales iguales',()=>{
@@ -100,4 +100,16 @@ test('Conserva una caída del efectivo y señala diferencias de redondeo sin aju
  assert.equal(m.tabla[1].efectivo,15000);
  assert.equal(m.tabla[2].efectivo,14000);
  assert.ok(m.incidencias.some(i=>i.includes('redondeo en la prima acumulada del año 2')));
+});
+
+test('Ambas presentaciones omiten el escenario y sus referencias cuando falta cobertura de invalidez',()=>{
+ const m=analizar(texto.replace('Exencion de Pago de Primas por Invalidez Total y Permanente Amparada $10','')
+   .replace('$1,000 $90','$1,000 $100'));
+ assert.equal(m.tablaValida,true);
+ for(const formato of ['resumida','detallada']){
+  const html=vista(m,'retiro',{},undefined,{formato});
+  const cuerpo=html.slice(html.indexOf('<body'));
+  assert.doesNotMatch(cuerpo,/invalidez|exención de primas|Coberturas por confirmar/i);
+  assert.match(cuerpo,/2 · Si falleces antes del vencimiento/);
+ }
 });
