@@ -58,6 +58,14 @@ function vista(modelo,enfoque='retiro',logos={},anio,opciones={}){
  .enfoque-beneficio{display:flex;align-items:center;gap:7px}.enfoque-beneficio svg{width:20px;height:20px;color:#e96b13;flex:none}.objetivo-resumen{display:flex;align-items:center;gap:15px;padding:10px;background:#eef7fc;border-radius:10px;margin:16px 0}.objetivo-resumen h3{margin:0 0 6px}.objetivo-resumen p{margin:6px 0;font-size:12px;overflow-wrap:anywhere}.objetivo-resumen .icono{flex:none}
  ${pagina?'.solo-pagina{padding:12px}.solo-pagina .hojas{display:block;width:794px;zoom:'+escala+';margin:auto}.solo-pagina .hoja{display:none}.solo-pagina .hoja:nth-child('+pagina+'){display:block}':''}@media print{body{padding:0;background:white}.hojas{display:block;width:auto}.hoja{border:0;border-radius:0;width:210mm;height:297mm;min-height:0;break-after:page}.hoja:last-child{break-after:auto}@page{size:A4;margin:0}}
  .beneficios-con-contexto{grid-template-columns:repeat(2,1fr)}
+ .hoja-con-texto header{margin-bottom:10px}
+ .hoja-con-texto .linea{margin:12px 0 8px}
+ .hoja-con-texto .etapa .icono{width:46px;height:46px;margin-bottom:5px}
+ .hoja-con-texto .grid{margin:12px 0}
+ .hoja-con-texto .grafica{margin:10px 0;padding:10px 14px}
+ .hoja-con-texto .grafica svg{height:90px}
+ .hoja-con-texto .grafica .nota{margin:5px 0}
+ .hoja-con-texto .beneficios,.hoja-con-texto .objetivo-resumen{margin-top:8px}
  .portada-personalizada{margin:-8px 0 10px;padding:7px 10px;border-left:3px solid #ec680e;font-size:13px;overflow-wrap:anywhere}
  .linea-invalidez{list-style:none;padding:0;margin:10px 0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;counter-reset:hito}
  .linea-invalidez li{background:#fff;border-top:3px solid #13567f;border-radius:7px;padding:9px;counter-increment:hito}
@@ -67,7 +75,7 @@ function vista(modelo,enfoque='retiro',logos={},anio,opciones={}){
  .linea-invalidez small{font-size:10px;color:#496079}
  .linea-invalidez .suma-invalidez{font-size:17px;margin:3px 0;overflow-wrap:anywhere}
  </style></head><body class="${pagina?'solo-pagina':''}"><main class="hojas">
- <section class="hoja">${cabecera}<span class="eyebrow">PASO 1 · ${parrafo?'TU PROYECTO':h(e.nombre).toUpperCase()}</span><h1 style="font-size:${letraTitulo}px;overflow-wrap:anywhere">${h(titulo)}${parrafo?'':'<em>'+h(e.subtitulo)+'</em>'}</h1><p class="sub">Una propuesta para ${campo('cliente')}</p>${parrafo?'<p class="portada-personalizada">'+h(parrafo)+'</p>':''}
+ <section class="hoja${parrafo?' hoja-con-texto':''}">${cabecera}<span class="eyebrow">PASO 1 · ${parrafo?'TU PROYECTO':h(e.nombre).toUpperCase()}</span><h1 style="font-size:${letraTitulo}px;overflow-wrap:anywhere">${h(titulo)}${parrafo?'':'<em>'+h(e.subtitulo)+'</em>'}</h1><p class="sub">Una propuesta para ${campo('cliente')}</p>${parrafo?'<p class="portada-personalizada">'+h(parrafo)+'</p>':''}
  <div class="linea"><div class="etapa"><span class="icono">${icono('♙')}</span><b>Hoy</b><p>${campo('edad',' años')}</p></div><div class="etapa"><span class="icono">${icono('▤')}</span><b>Construyes</b><p>Aportas durante ${campo('plazoPago',' años')}</p></div><div class="etapa"><span class="icono">${icono('✓')}</span><b>Dejas de aportar</b><p>${edadFin!==null?'Desde los '+edadFin+' años':'Por confirmar'}</p></div><div class="etapa"><span class="icono">${icono(e.icono)}</span><b>${parrafo?'Tu objetivo':h(e.meta)}</b><p>${campo('edadVencimiento',' años')}</p></div></div>
  <div class="grid">${tarjeta('▤','Comienzas aportando',campo('aportacion'),'Aportación inicial anual')}${tarjeta('▦','Total que aportarías',importe(totalAportado),'Suma de tus aportaciones durante '+campo('plazoPago',' años'))}${tarjeta('◇','Protección inicial',proteccion,'Según coberturas contratadas')}${tarjeta(e.icono,'Ahorro al vencimiento',ahorro,'Valor '+tipo)}</div>
  <div class="banda">Aportaciones durante <b>${campo('plazoPago',' años')}</b>${ultimaAportacion&&final&&final.anio>ultimaAportacion.anio?'; después, <b>'+h(final.anio-ultimaAportacion.anio)+' años sin nuevas aportaciones</b>, según este plan':''}. Inflación considerada: <b>${campo('inflacion','%')}</b> · ${campo('moneda')}. ${resumida?'':'Consulta el detalle de tus aportaciones anuales al final.'}</div>
