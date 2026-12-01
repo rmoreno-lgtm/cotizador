@@ -37,3 +37,16 @@ test('Resumen distingue total, ahorro fiscal y vencimiento; títulos editables s
  for(const enfoque of ['retiro','independencia','familia','patrimonio'])assert.ok(textos(m,enfoque).titulo.startsWith('Persona,'));
  assert.throws(()=>validar(m,{enfoque:'otro'}));assert.throws(()=>validar(m,{enfoque:'retiro',titulo:'a'.repeat(141)}));
 });
+
+test('PPR incluye la portada y el cierre personalizados en ambos formatos',()=>{
+ const {validar}=require('../ppr/titulos.cjs');
+ const m=analizar(documento());
+ const editorial=validar(m,{enfoque:'familia',titulo:'Un plan para sus proyectos',parrafo:'Planee con calma y haga espacio para el futuro que quiere compartir con su familia. '.repeat(5),frase:'Revisemos qué ritmo de aportación encaja con sus prioridades.'});
+ for(const formato of ['resumida','detallada']){
+  const html=vista(m,{}, {formato,textos:editorial});
+  assert.ok(html.includes(editorial.parrafo));
+  assert.ok(html.includes(editorial.frase));
+  assert.equal(html.split(editorial.frase).length,2);
+  assert.match(html,/57,847.2/);
+ }
+});

@@ -76,3 +76,16 @@ test('Reintenta una sugerencia con cifras y conserva el proyecto, trato y llamad
  assert.match(peticiones[0].instructions,/«Sra\.»/);
  assert.match(peticiones[1].instructions,/Redacta una nueva versión/);
 });
+
+test('PPR comparte la redacción personalizada y reintenta si recibe una promesa fiscal',async()=>{
+ const {redactarPlan}=require('../retiro/redaccion.cjs');
+ let intentos=0;
+ const salida=await redactarPlan({...opciones,esPpr:true,nombreEnfoque:'Patrimonio',solicitar:async(url,opts)=>{
+  const body=JSON.parse(opts.body);
+  assert.equal(JSON.parse(body.input).enfoque,'Patrimonio');
+  assert.match(body.instructions,/ejercicio fiscal por separado/);
+  return respuesta(++intentos===1?{...textos,frase:'Con este plan tendrá una devolución de impuestos.'}:textos);
+ }});
+ assert.equal(intentos,2);
+ assert.deepEqual(salida,textos);
+});
