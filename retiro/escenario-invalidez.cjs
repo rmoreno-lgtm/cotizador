@@ -17,9 +17,9 @@ function aportacionesPendientes(filas,ejemplo){
 function escenarioInvalidez(modelo,ejemplo){
  const exencion=modelo.coberturas?.find(c=>c.tipo==='exencion');
  const invalidez=modelo.coberturas?.find(c=>c.tipo==='invalidez');
+ if(!exencion&&!invalidez)return '';
  const vida=modelo.coberturas?.some(c=>c.tipo==='fallecimiento');
  const titulo='<h3 class="titulo-invalidez"><span>'+icono('♿')+'</span>2 · Tu protección ante una invalidez</h3>';
- if(!exencion&&!invalidez)return titulo+'<p>Los beneficios por invalidez están pendientes de confirmar conforme a las coberturas de tu contrato.</p>';
  const cliente=modelo.campos?.cliente?h(modelo.campos.cliente.valor)+', ':'';
  const momento=ejemplo?'en el año '+ejemplo.anio+', a tus '+ejemplo.edad+' años, ':'durante la vigencia de tu plan ';
  const {filas,final}=recorrido(modelo);
