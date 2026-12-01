@@ -32,7 +32,7 @@ function analizar(texto) {
  incidencias.push('Tabla anual, ahorro al vencimiento y su carácter proyectado o garantizado: requieren validar las columnas del PDF.', 'Coberturas contratadas, suma de invalidez por año y condiciones de fallecimiento: requieren verificación documental.');
  return {campos,incidencias,estado:'borrador',generacionHabilitada:false};
 }
-async function leer(buffer){
+async function leer(buffer,analizarTexto=analizar){
  if(!buffer?.subarray(0,5).equals(Buffer.from('%PDF-')))throw Error('Adjunta un PDF válido.');
  const parser=new PDFParse({data:buffer});
  try{
@@ -41,11 +41,11 @@ async function leer(buffer){
   // PDF escaneado o mixto: no confundir marcadores de página con texto extraíble.
   const requiereOcr=out.pages.some(p=>p.text.replace(/\s/g,'').length<30);
   const texto=requiereOcr?await ocr(parser,info.total):out.text;
-  let modelo=analizar(texto);
+  let modelo=analizarTexto(texto);
   if(requiereOcr && modelo.tablaValida===false){
    // Una segunda lectura puede recuperar caracteres sin inferir cifras de los acumulados.
    try{
-    const alternativa=analizar(await ocr(parser,info.total,2448));
+    const alternativa=analizarTexto(await ocr(parser,info.total,2448));
     if(alternativa.tablaValida)modelo=alternativa;
    }catch{
     modelo.incidencias.push('No se pudo completar la segunda lectura OCR de la tabla anual.');
