@@ -97,6 +97,7 @@ async function crearApp({env=process.env,ejecutor}={}) {
   app.get('/retiro.js',(req,res)=>res.sendFile(path.join(__dirname,'web/retiro.js')));
   require('./retiro/rutas.cjs').registrar(app,{limpiarError,env,base});
   require('./ppr/rutas.cjs').registrar(app,{limpiarError,env,base});
+  require('./trasciende/rutas.cjs').registrar(app,{limpiarError,env,base});
   app.get('/tramites.js',(req,res)=>res.sendFile(path.join(__dirname,'web/tramites.js')));
   require('./tramites/rutas.cjs').registrar(app,{env,base});
   app.post('/api/logo',uploadLogo.single('logo'),async(req,res)=>{
