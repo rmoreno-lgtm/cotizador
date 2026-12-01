@@ -13,11 +13,11 @@ test('Redacción envía únicamente primer nombre, enfoque y contexto; devuelve 
 test('Sin clave o con contexto inválido no llama al proveedor',async()=>{
  let llamadas=0;const solicitar=async()=>{llamadas++;return respuesta(textos);};
  await assert.rejects(redactar({...opciones,env:{},solicitar}),e=>e.status===503&&/OPENAI_API_KEY/.test(e.message));
- for(const contexto of ['',null,'x'.repeat(1001),'hola\x00mundo mundo'])await assert.rejects(redactar({...opciones,contexto,solicitar}),e=>e.status===400);
+ for(const contexto of ['',null,'x'.repeat(3001),'hola\x00mundo mundo'])await assert.rejects(redactar({...opciones,contexto,solicitar}),e=>e.status===400);
  await assert.rejects(redactar({...opciones,enfoque:'__proto__',solicitar}),e=>e.status===400);assert.equal(llamadas,0);assert.equal(validarContexto('  Quiere viajar.  '),'Quiere viajar.');
 });
 test('Rechaza cifras, promesas, HTML, exceso de longitud y salidas incompletas',async()=>{
- for(const datos of [{...textos,titulo:'Luz, obtén $500 garantizados'},{...textos,frase:'Un rendimiento garantizado para ti.'},{...textos,frase:'Recibirás indemnización por invalidez.'},{...textos,titulo:'<script>alert()</script>'},{...textos,frase:'x'.repeat(161)},{...textos,titulo:''},{...textos,parrafo:''},{...textos,parrafo:'x'.repeat(261)},{...textos,parrafo:'La cobertura garantiza $500.'},{...textos,ahorro:999}])await assert.rejects(redactar({...opciones,solicitar:async()=>respuesta(datos)}),e=>e.status===502);
+ for(const datos of [{...textos,titulo:'Luz, obtén $500 garantizados'},{...textos,frase:'Un rendimiento garantizado para ti.'},{...textos,frase:'Recibirás indemnización por invalidez.'},{...textos,titulo:'<script>alert()</script>'},{...textos,frase:'x'.repeat(161)},{...textos,titulo:''},{...textos,parrafo:''},{...textos,parrafo:'x'.repeat(651)},{...textos,parrafo:'La cobertura garantiza $500.'},{...textos,ahorro:999}])await assert.rejects(redactar({...opciones,solicitar:async()=>respuesta(datos)}),e=>e.status===502);
  await assert.rejects(redactar({...opciones,solicitar:async()=>({ok:true,json:async()=>({status:'incomplete',output:[]})})}),e=>e.status===502);
 });
 test('Errores de proveedor, red y rechazos se comunican sin exponer la clave ni su respuesta interna',async()=>{
@@ -40,4 +40,19 @@ test('Distingue el rechazo de la clave, permisos, región y cuota sin revelar la
    return true;
   });
  }
+});
+
+test('Redacción usa el contexto completo y admite una portada extensa con trato formal',async()=>{
+ const contexto='Trátela de usted. '+('Quiere viajar con su hermana y conservar su independencia. '.repeat(25)).trim();
+ const parrafo='Luz, conservar su independencia le permite seguir haciendo espacio para los viajes que quiere compartir con su hermana. Aproveche la oportunidad de darle un lugar a ese proyecto dentro de sus prioridades. Aportar con constancia y revisar el plan conforme cambien sus necesidades puede ayudarle a organizar sus decisiones con calma.';
+ const sugerencia={titulo:'Luz, un plan para seguir viajando a su ritmo',parrafo,frase:'Revisemos qué ritmo de aportación encaja con sus planes de viajar con su hermana.'};
+ assert.ok(contexto.length>1000 && parrafo.length>260);
+ const salida=await redactar({...opciones,contexto,solicitar:async(url,opts)=>{
+  const peticion=JSON.parse(opts.body);
+  assert.equal(JSON.parse(peticion.input).contexto,contexto);
+  assert.match(peticion.instructions,/trato de tú o de usted/);
+  assert.equal(peticion.text.format.schema.properties.parrafo.maxLength,650);
+  return respuesta(sugerencia);
+ }});
+ assert.deepEqual(salida,sugerencia);
 });
