@@ -1,6 +1,6 @@
 const money=s=>{const limpio=s.replace(/[$,\s]/g,'');if(!/^\d+(?:\.\d{2})?$/.test(limpio))throw Error('Importe no reconocido.');const n=Math.round(Number(limpio)*100);if(!Number.isSafeInteger(n))throw Error('Importe fuera de rango.');return n;};
 const normal=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/Protecci[6oe]n/gi,'Proteccion').replace(/Exenci[6oe]n/gi,'Exencion');
-function ilustracion(texto,{trasciende=false}={}){
+function ilustracion(texto,{trasciende=false,dotal=false}={}){
  const t=normal(texto);if(!/Prima\s+Anual\s+Acumulada/i.test(t) || !/Valor en Efectivo[\s\S]{0,100}Proyectado/i.test(t))return null;
  const campos={},incidencias=[];const fuentes={};
  function campo(k,re,convert=v=>v.trim()){
@@ -9,18 +9,19 @@ function ilustracion(texto,{trasciende=false}={}){
   campos[k]={valor:String(valores[0]),fuente:matches[0][0].trim()};
  }
  campo('cliente',/(?:A?preciable|Nombre del cliente)\s*:\s*([^\r\n]{2,100})/gi);
- campo('edad',/Edad del solicitante\s*:\s*(\d{1,3})\s*a(?:n|fi|fh|nh|h|ri|f|ii)?os\b/gi,Number);
+ campo('edad',/Edad del solicitante\s*:\s*(?:\|\s*)?(\d{1,3})\s*a(?:n|fi|fh|nh|h|ri|f|ii)?os\b/gi,Number);
  campo('inflacion',/(?:Tasa de )?Inflacion\s*:?\s*(\d{1,2}(?:[.,]\d+)?)\s*%/gi,v=>Number(v.replace(',','.')));
  campo('plazoPago',/Plazo de pago\s*:\s*(\d{1,3})\s*a(?:n|fi|fh|nh|h|ri|f|ii)?os\b/gi,Number);
- campo('edadVencimiento',trasciende?/Plazo\s*:\s*(?:Edad\s*)?(\d{1,3})\s*a(?:n|fi|fh|nh|h|ri|f|ii)?os\b/gi:/Plazo\s*:\s*Edad\s*(\d{1,3})\s*a(?:n|fi|fh|nh|h|ri|f|ii)?os\b/gi,Number);
+ if(dotal)campo('plazoPlan',/Plazo\s*:\s*(\d{1,3})\s*a(?:n|fi|fh|nh|h|ri|f|ii)?os\b/gi,Number);
+ else campo('edadVencimiento',trasciende?/Plazo\s*:\s*(?:Edad\s*)?(\d{1,3})\s*a(?:n|fi|fh|nh|h|ri|f|ii)?os\b/gi:/Plazo\s*:\s*Edad\s*(\d{1,3})\s*a(?:n|fi|fh|nh|h|ri|f|ii)?os\b/gi,Number);
  campo('moneda',/Moneda\s*:\s*_*\s*(Nacional|MXN|USD|UDIS|Dolares)/gi,v=>/Nacional|MXN/i.test(v)?'MXN':v.toUpperCase());
- campo('aportacion',/aportacion de\s*(\$[\d,]+(?:\.\d{2})?)\s*pesos anuales/gi,v=>'$'+(money(v)/100).toLocaleString('en-US'));
+ campo('aportacion',/aportaci[oe]n de\s*(\$[\d,]+(?:\.\d{2})?)\s*pesos anuales/gi,v=>'$'+(money(v)/100).toLocaleString('en-US'));
  const tabla=[];const importe='(\\$[\\d,]+(?:\\.\\d{2})?)';
- const porcentaje=trasciende?'(\\S+)':'(\\d+(?:\\.\\d+)?)%';
+ const porcentaje=trasciende||dotal?'(\\S+)':'(\\d+(?:\\.\\d+)?)%';
  const re=new RegExp('^\\s*(\\d{1,3})\\s+(\\d{1,3})\\s+'+importe+'\\s+'+importe+'\\s+'+importe+'\\s+'+porcentaje+'\\s+'+importe+'\\s*$','gm');
  for(const m of t.matchAll(re)){
-  const fila={anio:Number(m[1]),edad:Number(m[2]),aportacion:money(m[3]),acumulado:money(m[4]),efectivo:money(m[5]),recuperacion:Number(trasciende?m[6].replace(/%$/,''):m[6]),proteccion:money(m[7]),fuente:m[0].trim()};
-  if(trasciende&&!/^\d+(?:\.\d+)?%$/.test(m[6])){
+  const fila={anio:Number(m[1]),edad:Number(m[2]),aportacion:money(m[3]),acumulado:money(m[4]),efectivo:money(m[5]),recuperacion:Number(trasciende||dotal?m[6].replace(/%$/,''):m[6]),proteccion:money(m[7]),fuente:m[0].trim()};
+  if((trasciende||dotal)&&!/^\d+(?:\.\d+)?%$/.test(m[6])){
    fila.recuperacionLeida=m[6];fila.recuperacion=null;
    incidencias.push('Porcentaje de recuperación no legible en el año '+fila.anio+'. Se conservan los importes leídos.');
   }
@@ -29,7 +30,7 @@ function ilustracion(texto,{trasciende=false}={}){
  let tablaValida=tabla.length>0;
  const error=mensaje=>{tablaValida=false;incidencias.push(mensaje);};
  if(!tabla.length)error('No se pudo leer la tabla anual completa.');
- const edad=Number(campos.edad?.valor),pago=Number(campos.plazoPago?.valor),vencimiento=Number(campos.edadVencimiento?.valor);
+ const edad=Number(campos.edad?.valor),pago=Number(campos.plazoPago?.valor),vencimiento=dotal?edad+Number(campos.plazoPlan?.valor):Number(campos.edadVencimiento?.valor);
  if(!Number.isInteger(edad)||!Number.isInteger(pago)||!Number.isInteger(vencimiento)||edad<18||vencimiento>120||pago<1||pago>vencimiento-edad)error('Revisar edades y plazos de la ilustración.');
  if(tabla.length!==vencimiento-edad)error('El número de filas no coincide con el plazo hasta el vencimiento.');
  for(let i=0;i<tabla.length;i++){
@@ -69,7 +70,7 @@ function ilustracion(texto,{trasciende=false}={}){
  const definicion=/Proteccion Contratada\s*:\s*Cantidad que se entregara al final del plazo contratado o antes si ocurre el fallecimiento del Asegurado/i.exec(t);
  fuentes.fallecimiento=definicion?.[0]||null;
  const ultimo=tabla.at(-1);
- if(!trasciende&&tablaValida&&invalidez&&inicial&&invalidez.suma>0){
+ if(!trasciende&&!dotal&&tablaValida&&invalidez&&inicial&&invalidez.suma>0){
   if(invalidez.suma===inicial.suma){
    invalidez.ambitoSuma='inicial_y_anual';
    invalidez.sumasPorAnio=tabla.map(f=>({anio:f.anio,suma:f.proteccion,fuente:f.fuente}));
@@ -78,11 +79,12 @@ function ilustracion(texto,{trasciende=false}={}){
   }else incidencias.push('La suma inicial de Invalidez Sin Espera difiere de Protección; sus importes anuales requieren revisión.');
  }
  if(tablaValida){
-  campos.plazoPlan={valor:String(vencimiento-edad),fuente:'Diferencia entre edad de vencimiento y edad inicial, contrastada con '+tabla.length+' filas.'};
+  if(dotal)campos.edadVencimiento={valor:String(vencimiento),fuente:'Edad inicial más el plazo contractual indicado en la ilustración.'};
+  else campos.plazoPlan={valor:String(vencimiento-edad),fuente:'Diferencia entre edad de vencimiento y edad inicial, contrastada con '+tabla.length+' filas.'};
   campos.proteccionInicial={valor:String(tabla[0].proteccion),fuente:tabla[0].fuente};
   campos.ahorro={valor:String(ultimo.efectivo),fuente:'Valor en Efectivo Proyectado · '+ultimo.fuente};
  }
- incidencias.push(trasciende?'La ilustración no sustituye la póliza. Los retiros y la protección están sujetos a sus condiciones.':'La ilustración no sustituye la póliza. Pendiente verificar condiciones de invalidez, fallecimiento posterior a invalidez y terminación del plan.');
+ incidencias.push(trasciende||dotal?'La ilustración no sustituye la póliza. Los retiros y la protección están sujetos a sus condiciones.':'La ilustración no sustituye la póliza. Pendiente verificar condiciones de invalidez, fallecimiento posterior a invalidez y terminación del plan.');
  return {campos,tabla,tablaValida,coberturas,fuentes,ahorroTipo:'proyectado',incidencias,estado:'borrador',generacionHabilitada:false};
 }
 module.exports={ilustracion,money};
