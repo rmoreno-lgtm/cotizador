@@ -1,5 +1,7 @@
-(()=>{
- const $=nombre=>document.getElementById('trasciende-'+nombre);
+for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-ahorro]')){
+ const api='/api/'+pantalla;
+ const producto=pantalla==='total'?'Dotal':'Trasciende';
+ const $=nombre=>document.getElementById(pantalla+'-'+nombre);
  const aviso=texto=>{$('estado').textContent=texto;};
  let id;
  let iaDisponible=false;
@@ -27,12 +29,12 @@
   finally{ocupado=false;botones.forEach(b=>{b.disabled=b===$('sugerir')&&!iaDisponible;});}
  }
  function mostrar(){
-  $('vista').src='/api/trasciende/'+id+'/vista?actualizar='+Date.now();
+  $('vista').src=api+'/'+id+'/vista?actualizar='+Date.now();
   $('vista').hidden=false;
  }
  async function guardar(){
   const importe=$('retiro').value;
-  await solicitar('/api/trasciende/'+id+'/textos',json('PATCH',{
+  await solicitar(api+'/'+id+'/textos',json('PATCH',{
    titulo:$('titulo').value,parrafo:$('parrafo').value,frase:$('frase').value,
    retiro:importe?Math.round(Number(importe)*100):null
   }));
@@ -40,13 +42,14 @@
  $('cargar').addEventListener('submit',evento=>{
   evento.preventDefault();
   void operar(async()=>{
-   if(id)await solicitar('/api/trasciende/'+id,{method:'DELETE'});
+   if(id)await solicitar(api+'/'+id,{method:'DELETE'});
    id=undefined;$('editar').hidden=true;$('vista').hidden=true;
    aviso('Leyendo ilustración…');
-   const res=await solicitar('/api/trasciende/preview',{method:'POST',body:new FormData($('cargar'))});
+   const res=await solicitar(api+'/preview',{method:'POST',body:new FormData($('cargar'))});
    const datos=await res.json();
    id=datos.id;iaDisponible=datos.iaDisponible;
    $('editar').reset();
+   if($('retiro-opciones'))$('retiro-opciones').hidden=Number(datos.plazoPlan)===10;
    $('retiro-etiqueta').textContent='Importe de retiro parcial para comparar (opcional) · '+datos.moneda;
    $('editar').hidden=false;mostrar();
    aviso(datos.logosListos?'Ilustración leída. Revisa los valores proyectados.':'Ilustración leída. Guarda los logos de QUILLUM y GNP en Retiro para descargar.');
@@ -54,7 +57,7 @@
  });
  $('sugerir').addEventListener('click',()=>operar(async()=>{
   aviso('Redactando…');
-  const res=await solicitar('/api/trasciende/'+id+'/sugerir',json('POST',{contexto:$('contexto').value}));
+  const res=await solicitar(api+'/'+id+'/sugerir',json('POST',{contexto:$('contexto').value}));
   const datos=await res.json();
   for(const campo of ['titulo','parrafo','frase'])$(campo).value=datos[campo];
   aviso('Revisa las sugerencias y actualiza la vista previa.');
@@ -67,11 +70,11 @@
   if(!$('editar').reportValidity())return;
   aviso('Preparando PDF…');
   await guardar();
-  const pdf=await solicitar('/api/trasciende/'+id+'/pdf');
+  const pdf=await solicitar(api+'/'+id+'/pdf');
   const url=URL.createObjectURL(await pdf.blob()),enlace=document.createElement('a');
-  enlace.href=url;enlace.download='Propuesta-QUILLUM-Trasciende.pdf';
+  enlace.href=url;enlace.download='Propuesta-QUILLUM-'+producto+'.pdf';
   document.body.append(enlace);enlace.click();enlace.remove();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
   aviso('PDF preparado.');
  }));
-})();
+}
