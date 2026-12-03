@@ -22,7 +22,6 @@ function celda(h,r){
   if(c.exceso)l.push(`<small>+ Exceso personas ${pesos(c.exceso)}</small>`);
   if(c.ocupantes||c.exceso)l.push(`<small><b>Total ${pesos(c.total)}</b></small>`);
   l.push(sub(h.celdas.rcExtranjero.incluida,'EUA y Canadá'));
-  l.push(sub(h.celdas.extension.incluida,'extensión a otro auto'));
  }else{
   if(c.suma&&r.id!=='dm'&&r.id!=='rt')l.push(`<small>${pesos(c.suma)}</small>`);
   if(c.deducible?.porcentaje!==undefined&&c.deducible?.porcentaje!==null)l.push(`<small>Deducible ${c.deducible.porcentaje}%</small>`);
@@ -40,7 +39,7 @@ function razones(rec,h,lista,masBarata,mejorCobertura){
  const sa=h.celdas.dm.suma||0;
  if(sa&&otras.every(o=>(o.celdas.dm.suma||0)<=sa))r.push(`Asegura el auto por la mayor suma (${pesos(sa)}): recibe más en pérdida total o robo.`);
  if(h===mejorCobertura)r.push(`Tiene la cobertura más completa al comparar coberturas, límites de responsabilidad civil y deducibles.`);
- const faltan=RENGLONES.filter(x=>!h.celdas[x.id].incluida).map(x=>x.id==='extension'?'extensión de RC a otro auto':x.id==='rcExtranjero'?'RC en EUA y Canadá':x.nombre[0].toLowerCase()+x.nombre.slice(1));
+ const faltan=RENGLONES.filter(x=>x.importancia>0&&!h.celdas[x.id].incluida).map(x=>x.id==='extension'?'extensión de RC a otro auto':x.id==='rcExtranjero'?'RC en EUA y Canadá':x.nombre[0].toLowerCase()+x.nombre.slice(1));
  if(faltan.length)r.push(`No incluye ${faltan.join(', ').replace(/, ([^,]*)$/,' ni $1')}; puede valorarse agregarlo.`);
  r.push(`Servicio calificado por su asesor: ${h.servicio} de 5.`);
  return r;
@@ -133,6 +132,7 @@ function vista(modelo,logos={},opciones={}){
  <tbody><tr class="sa"><th>Suma asegurada<small>Valor por el que se asegura el auto</small></th>${lista.map(h=>`<td><b>${pesos(sa(h))}</b></td>`).join('')}</tr>${VISIBLES.map(r=>`<tr><th>${escapar(r.nombre)}<small>${escapar(r.ayuda)}</small></th>${lista.map(h=>celda(h,r)).join('')}</tr>`).join('')}</tbody></table>
  ${otras?`<p class="nota"><b>Coberturas adicionales:</b> ${otras}.</p>`:''}
  ${difSuma?`<p class="nota"><b>Suma asegurada:</b> cada aseguradora valúa el auto distinto (diferencia de ${pesos(difSuma)}). A mayor suma asegurada, mayor indemnización en pérdida total o robo.</p>`:''}
+ <p class="nota"><b>Extensión de RC:</b> la responsabilidad civil del asegurado lo acompaña cuando maneja otro auto particular que no es el suyo. <b>Accidentes al conductor:</b> indemnización fija para los beneficiarios si el conductor fallece en un accidente con el auto asegurado (según la compañía, también paga una parte por pérdida de miembros o de la vista). Es distinta de Gastos médicos ocupantes, que paga la atención médica de todos los que viajan en el auto.</p>
  <p class="nota"><b>Homologación:</b> las coberturas se agrupan por lo que protegen, no por su nombre. Chubb y Quálitas incluyen cristales dentro de Daños materiales. La responsabilidad civil se muestra en una sola fila: la suma a terceros (bienes y personas; en Chubb, la RC Bienes y Personas son sublímites de la RC obligatoria dentro de esa misma suma), más los límites aparte para ocupantes y en exceso para personas cuando la póliza los trae. ✓ incluida · — no incluida en la cotización (puede agregarse con costo).</p>
  <p class="nota">Comparativo ilustrativo elaborado con las cotizaciones de cada aseguradora${vigencias?' (vigencia: '+escapar(vigencias)+')':''}. No es una póliza; aplican las condiciones generales, exclusiones y deducibles de cada compañía. Las promociones de meses sin intereses dependen del banco y de la vigencia de cada campaña.</p>
  <footer>QUILLUM SEGUROS Y FIANZAS · COMPARATIVO ILUSTRATIVO <b>1/1</b></footer>
