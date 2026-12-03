@@ -30,7 +30,7 @@ const RENGLONES=[
  // - "RC familiar" (Chubb) es RC de la vida privada, no del auto: se lista como cobertura adicional.
  {id:'rc',nombre:'Responsabilidad civil',ayuda:'Terceros, ocupantes y límites en exceso',importancia:3,
   coincide:n=>tipoRc(n)!==null},
- {id:'rcExtranjero',visible:false,nombre:'RC en EUA y Canadá',ayuda:'Responsabilidad civil al cruzar la frontera',importancia:1,
+ {id:'rcExtranjero',nombre:'RC en EUA y Canadá',ayuda:'Responsabilidad civil al cruzar la frontera',importancia:1,
   coincide:n=>/USA|EUA|CANAD|EXTRANJERO/i.test(n)},
  {id:'extension',nombre:'Extensión de RC',ayuda:'Cuando el asegurado maneja otro auto',importancia:1,
   coincide:n=>/EXTENSI[ÓO]N DE (COBERTURA DE )?RESPONSABILIDAD/i.test(n)},
