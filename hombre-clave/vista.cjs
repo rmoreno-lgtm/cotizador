@@ -147,6 +147,8 @@ function vista(modelo,logos={},opciones={}){
  const sugeridos=textosSugeridos(modelo);
  const titulo=opciones.titulo||sugeridos.titulo,cierre=opciones.frase||sugeridos.frase;
  const detalleAnual=hojasAnuales(estudios,opciones.perfilFiscal);
+ const adelantarNeto=Boolean(opciones.perfilFiscal&&detalleAnual.length);
+ const numeroResumen=adelantarNeto?3:2;
  const cabecera=`<header>${logos.quillum?`<img src="${escapar(logos.quillum)}" alt="QUILLUM">`:'<b>QUILLUM</b>'}${logos.gnp&&estudios.length?`<img src="${escapar(logos.gnp)}" alt="GNP">`:''}</header>`;
  const pie=n=>`<footer>QUILLUM SEGUROS Y FIANZAS · PROPUESTA ILUSTRATIVA <b>${n}/${2+detalleAnual.length}</b></footer>`;
  const referencias=`<p class="nota fuentes">Fuentes · <a href="${diputado}/pdf/LISR.pdf">LISR, arts. 18 y 27</a> · <a href="${diputado}/regley/Reg_LISR_060516.pdf">Reglamento de la LISR, art. 51</a> · <a href="${marcos}">Daniel Marcos · Cómo pasar de emprendedor a CEO</a> · <a href="${venta}">SBA · Preparar la venta de una empresa</a>${tema==='socios'?` · <a href="${connelly}">Corte Suprema de EE. UU. · Connelly (2024)</a>`:''}</p>`;
@@ -154,8 +156,9 @@ function vista(modelo,logos={},opciones={}){
  const fin=`<p class="cierre">${escapar(cierre)}</p>`;
  const acciones=`<h3>Acuerdos que puede preparar desde hoy</h3>
  <div class="pasos">${metrica.pasos.map(([t,p])=>`<article class="paso"><h3>${t}</h3><p>${p}</p></article>`).join('')}</div>`;
+ const hojaAnual=(html,n)=>`<section class="hoja">${cabecera}${html}${pie(n)}</section>`;
  let cifras=`<section class="hoja hoja-datos">${cabecera}<div class="marca">${escapar(nombre.toUpperCase())}</div>
- <h2>De la planificación a los acuerdos</h2>${acciones}${fiscalHtml}${fin}${referencias}${pie(2)}</section>`;
+ <h2>De la planificación a los acuerdos</h2>${acciones}${fiscalHtml}${fin}${referencias}${pie(numeroResumen)}</section>`;
  if(estudios.length){
   const moneda=estudios[0].campos.moneda.valor.replace(/^DOLARES$/,'USD'),importe=formato(moneda);
   const filas=[
@@ -179,7 +182,7 @@ function vista(modelo,logos={},opciones={}){
   ${filas.map(([etiqueta,leer])=>`<tr><th scope="row">${etiqueta}</th>${estudios.map(m=>`<td>${escapar(leer(m))}</td>`).join('')}</tr>`).join('')}</tbody></table>
   <h3>Cómo evolucionan las primas y el efectivo</h3>${grafica(estudios,importe)}
   <p class="nota">La gráfica usa cada horizonte original. El valor en efectivo es proyectado. La protección por fallecimiento es una cobertura separada.</p>
-  ${cobertura}${acciones}${fiscalHtml}${fin}${referencias}${pie(2)}</section>`;
+  ${cobertura}${acciones}${fiscalHtml}${fin}${referencias}${pie(numeroResumen)}</section>`;
  }
  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>QUILLUM · ${escapar(nombre)}</title>
  <style>
@@ -223,8 +226,9 @@ function vista(modelo,logos={},opciones={}){
  <li><b>Venta o sucesión.</b> Antes de negociar, documente procesos, contratos y estados financieros. Acuerde quién toma el mando o compra la participación y con qué recursos.</li></ul>
  </aside>
  ${opciones.comentarios?`<aside class="comentarios"><h3>Comentarios del asesor</h3><p>${escapar(opciones.comentarios)}</p></aside>`:''}
- ${pie(1)}</section>${cifras}
- ${detalleAnual.map((html,i)=>`<section class="hoja">${cabecera}${html}${pie(3+i)}</section>`).join('')}
+ ${pie(1)}</section>
+ ${adelantarNeto?hojaAnual(detalleAnual[0],2):''}${cifras}
+ ${detalleAnual.slice(adelantarNeto?1:0).map((html,i)=>hojaAnual(html,numeroResumen+1+i)).join('')}
  </main></body></html>`;
 }
 module.exports={vista,textosSugeridos};

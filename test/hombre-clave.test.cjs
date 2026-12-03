@@ -120,3 +120,20 @@ test('Muestra primas, fin de pagos y comparación del neto con el efectivo proye
  const sinNeto=vista(modelo,{}, {perfilFiscal:{baseIsr:100,tasaIsr:100,basePtu:0,tasaPtu:0}});
  assert.doesNotMatch(sinNeto,/veces<\/strong> el desembolso neto/);
 });
+
+test('Coloca desembolso neto en la página 2 y resumen del plan en la 3',()=>{
+ const estudios=[analizar(ejemplo(200)),analizar(ejemplo(300))];
+ const modelo={tema:'clave',enfoque:'continuidad',estudios};
+ const perfilFiscal={baseIsr:100,tasaIsr:30,basePtu:100,tasaPtu:10};
+ const hojas=html=>html.split(/<section class="hoja[^"]*">/).slice(1);
+ const doble=hojas(vista(modelo,{}, {perfilFiscal}));
+ assert.match(doble[1],/Opción A.*[\s\S]*Primas y desembolso neto/);
+ assert.match(doble[1],/<b>2\/4<\/b>/);
+ assert.match(doble[2],/Comparativo de planes[\s\S]*<b>3\/4<\/b>/);
+ assert.match(doble[3],/Opción B[\s\S]*<b>4\/4<\/b>/);
+ const individual=hojas(vista({...modelo,estudios:estudios.slice(0,1)}, {}, {perfilFiscal}));
+ assert.match(individual[1],/Primas y desembolso neto[\s\S]*<b>2\/3<\/b>/);
+ assert.match(individual[2],/Resumen del plan[\s\S]*<b>3\/3<\/b>/);
+ const sinFiscal=hojas(vista(modelo));
+ assert.match(sinFiscal[1],/Comparativo de planes[\s\S]*<b>2\/4<\/b>/);
+});
