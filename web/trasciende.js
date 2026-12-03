@@ -4,10 +4,12 @@ for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-aho
  let producto=pantalla==='total'?'Dotal':'Trasciende';
  const $=nombre=>document.getElementById(pantalla+'-'+nombre);
  const aviso=texto=>{$('estado').textContent=texto;};
+ const avisoAccion=texto=>{const estado=$('estado-accion')||$('estado');estado.textContent=texto;};
  let id;
  let iaDisponible=false;
  let ocupado=false;
  let textosBase={};
+ let urlPdf;
 
  async function solicitar(url,opciones){
   const res=await fetch(url,opciones);
@@ -21,13 +23,13 @@ for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-aho
  function json(method,body){
   return {method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
  }
- async function operar(accion){
+ async function operar(accion,informar=aviso){
   if(ocupado)return;
   ocupado=true;
   const botones=[...$('cargar').querySelectorAll('button'),...$('editar').querySelectorAll('button')];
   botones.forEach(b=>{b.disabled=true;});
   try{await accion();}
-  catch(error){aviso(error.message);}
+  catch(error){informar(error.message);}
   finally{
    ocupado=false;
    botones.forEach(b=>{b.disabled=($('editar').contains(b)&&!id)||(b===$('sugerir')&&!iaDisponible);});
@@ -36,14 +38,30 @@ for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-aho
  function mostrar(){
   $('vista').src=api+'/'+id+'/vista?actualizar='+Date.now();
   $('vista').hidden=false;
+  if($('abrir-vista')){
+   $('abrir-vista').href=$('vista').src;
+   $('enlaces-propuesta').hidden=false;
+  }
+ }
+ function limpiarDescarga(){
+  if(urlPdf)URL.revokeObjectURL(urlPdf);
+  urlPdf=undefined;
+  const enlace=$('guardar-pdf');
+  if(enlace){enlace.hidden=true;enlace.removeAttribute('href');}
+ }
+ function leerPerfilFiscal(){
+  const seccion=$('perfil-fiscal');
+  if(!seccion||seccion.hidden)return null;
+  const valor=nombre=>seccion.querySelector('[data-perfil-fiscal="'+nombre+'"]').valueAsNumber;
+  const tasaIsr=valor('tasaIsr')||0,tasaPtu=valor('tasaPtu')||0;
+  if(!tasaIsr&&!tasaPtu)return null;
+  const baseIsr=tasaIsr?valor('baseIsr'):0,basePtu=tasaPtu?valor('basePtu'):0;
+  if(Number.isNaN(baseIsr)||Number.isNaN(basePtu))throw Error('Indica qué porcentaje de la prima aplica a cada tasa capturada.');
+  return {tasaIsr,tasaPtu,baseIsr,basePtu};
  }
  async function guardar(soloTextos=false){
   const importe=$('retiro')?.value;
-  const seccionFiscal=$('perfil-fiscal');
-  const camposFiscales=seccionFiscal&&!seccionFiscal.hidden?[...seccionFiscal.querySelectorAll('[data-perfil-fiscal]')]:[];
-  const perfilFiscal=!soloTextos&&camposFiscales.some(campo=>campo.value!=='')
-   ?Object.fromEntries(camposFiscales.map(campo=>[campo.dataset.perfilFiscal,campo.value===''?null:campo.valueAsNumber]))
-   :null;
+  const perfilFiscal=soloTextos?null:leerPerfilFiscal();
   await solicitar(api+'/'+id+'/textos',json('PATCH',{
    titulo:$('titulo').value,parrafo:$('parrafo').value,frase:$('frase').value,
    retiro:importe?Math.round(Number(importe)*100):null,perfilFiscal,comentarios:$('comentarios')?.value
@@ -62,6 +80,8 @@ for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-aho
    aviso('Preparando propuesta…');
    const res=await solicitar(api+'/preview',{method:'POST',body:form});
    const datos=await res.json();
+   limpiarDescarga();
+   avisoAccion('');
    id=datos.id;iaDisponible=datos.iaDisponible;
    if(datos.nombre)producto=datos.nombre.replaceAll(' ','-');
    if(empresa){
@@ -88,17 +108,39 @@ for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-aho
  }));
  $('editar').addEventListener('submit',evento=>{
   evento.preventDefault();
-  void operar(async()=>{await guardar();mostrar();aviso('Vista previa actualizada.');});
+  void operar(async()=>{
+   limpiarDescarga();
+   avisoAccion('Actualizando vista previa…');
+   await guardar();
+   mostrar();
+   avisoAccion('Vista previa actualizada.');
+  },avisoAccion);
+ });
+ $('editar').addEventListener('input',()=>{
+  if(!urlPdf)return;
+  limpiarDescarga();
+  avisoAccion('Hay cambios en la propuesta. Actualiza la vista previa o descarga el PDF nuevamente.');
  });
  $('descargar').addEventListener('click',()=>operar(async()=>{
   if(!$('editar').reportValidity())return;
-  aviso('Preparando PDF…');
+  limpiarDescarga();
+  avisoAccion('Preparando PDF…');
   await guardar();
-  const pdf=await solicitar(api+'/'+id+'/pdf');
-  const url=URL.createObjectURL(await pdf.blob()),enlace=document.createElement('a');
+  mostrar();
+  const respuesta=await solicitar(api+'/'+id+'/pdf');
+  const pdf=await respuesta.blob();
+  if(await pdf.slice(0,5).text()!=='%PDF-')throw Error('El servidor no devolvió un PDF válido.');
+  const url=URL.createObjectURL(pdf);
+  const enlaceGuardado=$('guardar-pdf');
+  const enlace=enlaceGuardado||document.createElement('a');
   enlace.href=url;enlace.download='Propuesta-QUILLUM-'+producto+'.pdf';
-  document.body.append(enlace);enlace.click();enlace.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),60000);
-  aviso('PDF preparado.');
- }));
+  if(enlaceGuardado){
+   urlPdf=url;enlace.hidden=false;enlace.click();
+   avisoAccion('PDF listo. Si no se descargó, pulsa «Guardar PDF preparado».');
+  }else{
+   document.body.append(enlace);enlace.click();enlace.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),60000);
+   avisoAccion('PDF preparado.');
+  }
+ },avisoAccion));
 }
