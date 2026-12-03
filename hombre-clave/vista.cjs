@@ -155,7 +155,7 @@ function vista(modelo,logos={},opciones={}){
  const acciones=`<h3>Acuerdos que puede preparar desde hoy</h3>
  <div class="pasos">${metrica.pasos.map(([t,p])=>`<article class="paso"><h3>${t}</h3><p>${p}</p></article>`).join('')}</div>`;
  let cifras=`<section class="hoja hoja-datos">${cabecera}<div class="marca">${escapar(nombre.toUpperCase())}</div>
- <h2>De la planificación a los acuerdos</h2>${acciones}${fiscalHtml}${fin}${referencias}${pie(2)}</section>`;
+ <h2>De la planificación a los acuerdos</h2>${acciones}${fiscalHtml}${fin}${referencias}${pie(2+detalleAnual.length)}</section>`;
  if(estudios.length){
   const moneda=estudios[0].campos.moneda.valor.replace(/^DOLARES$/,'USD'),importe=formato(moneda);
   const filas=[
@@ -179,7 +179,7 @@ function vista(modelo,logos={},opciones={}){
   ${filas.map(([etiqueta,leer])=>`<tr><th scope="row">${etiqueta}</th>${estudios.map(m=>`<td>${escapar(leer(m))}</td>`).join('')}</tr>`).join('')}</tbody></table>
   <h3>Cómo evolucionan las primas y el efectivo</h3>${grafica(estudios,importe)}
   <p class="nota">La gráfica usa cada horizonte original. El valor en efectivo es proyectado. La protección por fallecimiento es una cobertura separada.</p>
-  ${cobertura}${acciones}${fiscalHtml}${fin}${referencias}${pie(2)}</section>`;
+  ${cobertura}${acciones}${fiscalHtml}${fin}${referencias}${pie(2+detalleAnual.length)}</section>`;
  }
  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>QUILLUM · ${escapar(nombre)}</title>
  <style>
@@ -223,8 +223,9 @@ function vista(modelo,logos={},opciones={}){
  <li><b>Venta o sucesión.</b> Antes de negociar, documente procesos, contratos y estados financieros. Acuerde quién toma el mando o compra la participación y con qué recursos.</li></ul>
  </aside>
  ${opciones.comentarios?`<aside class="comentarios"><h3>Comentarios del asesor</h3><p>${escapar(opciones.comentarios)}</p></aside>`:''}
- ${pie(1)}</section>${cifras}
- ${detalleAnual.map((html,i)=>`<section class="hoja">${cabecera}${html}${pie(3+i)}</section>`).join('')}
+ ${pie(1)}</section>
+ ${detalleAnual.map((html,i)=>`<section class="hoja">${cabecera}${html}${pie(2+i)}</section>`).join('')}
+ ${cifras}
  </main></body></html>`;
 }
 module.exports={vista,textosSugeridos};
