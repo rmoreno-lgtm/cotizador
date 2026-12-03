@@ -71,7 +71,7 @@ function vista(modelo,logos={},opciones={}){
    <div class="sellos">${sellos||'&nbsp;'}</div>
    <p class="precio">${pesos(h.contado)}<span>pago de contado · IVA incluido</span></p>
    <p class="formas">${formas||'Pago anual'}</p>
-   ${meses?`<p class="msi">Hasta ${meses} meses sin intereses</p>`:hayMsi?'<p class="msi vacio" aria-hidden="true">&nbsp;</p>':''}
+   ${meses?`<p class="msi"><b>${meses}</b> meses sin intereses</p>`:hayMsi?'<p class="msi vacio" aria-hidden="true">&nbsp;</p>':''}
    <div class="suma${sa(h)===maxSa?' mayor':''}"><span>Suma asegurada</span><b>${pesos(sa(h))}</b></div>
    <dl><dt>Deducible DM · Robo</dt><dd>${h.celdas.dm.deducible?.porcentaje??'—'}% · ${h.celdas.rt.deducible?.porcentaje??'—'}%</dd>
    <dt>Servicio</dt><dd class="estrellas" aria-label="${h.servicio} de 5">${'★'.repeat(h.servicio)}<i>${'★'.repeat(5-h.servicio)}</i></dd></dl>
@@ -100,7 +100,7 @@ function vista(modelo,logos={},opciones={}){
  .precio{font-size:22px;font-weight:bold;margin:2px 0 0;color:#092e50}.precio span{display:block;font-size:9px;font-weight:normal;color:#5b6f80}
  .formas{font-size:9.5px;color:#30506a;margin:4px 0 0;min-height:24px}
  .msi.vacio{visibility:hidden}
- .msi{display:inline-block;margin:5px 0 0;background:#092e50;color:#fff;border-radius:6px;font-size:9.5px;font-weight:bold;padding:2px 7px}
+ .msi{display:block;margin:6px 0 0;background:#1f9d55;color:#fff;border-radius:7px;font-size:10.5px;font-weight:bold;padding:4px 6px;text-align:center;box-shadow:0 1px 0 #11743a;white-space:nowrap;height:25px;line-height:17px}.msi b{font-size:14px;line-height:1}
  .suma{margin:7px 0 0;padding:5px 7px;border-radius:7px;background:#eef4f8;border:1px solid #d3dfe6}.suma span{display:block;font-size:8.5px;color:#49677e;text-transform:uppercase;letter-spacing:.06em}.suma b{font-size:15px}.suma i{display:block;font-style:normal;font-size:8.5px;color:#5b6f80}.suma.mayor{background:#e3f6ea;border-color:#9fd8b4}
  td small.falta{color:#b3392f}
  dl{margin:6px 0 0;display:grid;grid-template-columns:1fr auto;gap:3px 6px;font-size:9.5px}dt{color:#5b6f80}dd{margin:0;font-weight:bold;text-align:right}
