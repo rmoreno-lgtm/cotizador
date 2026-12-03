@@ -63,12 +63,23 @@ function registrarPlan(app,{base,env,limpiarError},{ruta,nombre,leer,enfoque,emp
   }catch(e){res.status(e.status||502).json({error:e.status?e.message:'No se pudo redactar la sugerencia.'});}
   finally{redactando=false;}
  });
+ const temaYEnfoque=fuente=>{
+  const tema=String(fuente?.tema||''),enfoque=String(fuente?.enfoque||'');
+  if(!Object.hasOwn(empresa.TEMAS,tema)||!Object.hasOwn(empresa.ENFOQUES,enfoque))throw Object.assign(Error('Selecciona el tipo de presentación y el enfoque.'),{status:400});
+  return {tema,enfoque};
+ };
  if(empresa){
-  app.post(api+'/:id/comentario',async(req,res)=>{
-   const b=borrador(req,res);if(!b)return;
+  app.get(api+'/textos',(req,res)=>{
+   try{res.json({textos:textosSugeridos(temaYEnfoque(req.query)),iaDisponible:!!env.OPENAI_API_KEY});}
+   catch(e){res.status(400).json({error:e.message});}
+  });
+  app.post(api+'/comentario',async(req,res)=>{
+   let elegido;
+   try{elegido=temaYEnfoque(req.body);}catch(e){return res.status(400).json({error:e.message});}
    if(redactando||Date.now()<proximaRedaccion)return res.status(429).json({error:'Espera unos segundos antes de solicitar otra redacción.'});
    redactando=true;
    try{
+    const b={modelo:elegido};
     const nombreEnfoque=empresa.TEMAS[b.modelo.tema]+' · '+empresa.ENFOQUES[b.modelo.enfoque];
     const textos=await redactarComentario({modelo:b.modelo,nombreEnfoque,notas:req.body?.notas,env});
     proximaRedaccion=Date.now()+5000;res.json(textos);
@@ -81,8 +92,15 @@ function registrarPlan(app,{base,env,limpiarError},{ruta,nombre,leer,enfoque,emp
   try{
    const {titulo='',parrafo='',frase='',retiro=null}=req.body||{};
    if(retiro!==null&&(!Number.isSafeInteger(retiro)||retiro<=0))throw Error('Escribe un importe de retiro válido.');
-   const perfilFiscal=empresa?validarPerfil(req.body?.perfilFiscal):null;
-   if(perfilFiscal&&b.modelo.campos.moneda?.valor!=='MXN')throw Error('El ejercicio fiscal requiere un estudio en pesos mexicanos.');
+   if(empresa&&req.body?.tema!==undefined){
+    const {tema,enfoque}=temaYEnfoque(req.body);
+    const etapa=String(req.body.etapa??'general');
+    if(etapa!=='general'&&!Object.hasOwn(empresa.ETAPAS,etapa))throw Error('Selecciona una etapa de la empresa.');
+    Object.assign(b.modelo,{tema,enfoque,etapa});
+   }
+   // Ejercicio fiscal fijo para propuestas empresariales en pesos: ISR 30% y PTU 10% sobre el 100% de la prima.
+   const perfilFiscal=empresa&&b.modelo.estudios?.length&&b.modelo.campos.moneda?.valor==='MXN'
+    ?validarPerfil({baseIsr:100,tasaIsr:30,basePtu:100,tasaPtu:10}):null;
    const crudo=typeof req.body?.comentarios==='string'?req.body.comentarios.replace(/\s+/g,' ').trim():'';
    if(empresa&&crudo.length>320)throw Error('Los comentarios del asesor admiten hasta 320 caracteres. Pulsa «Redactar con IA» para resumir tus notas o recórtalas.');
    const comentarios=empresa?validarParrafo(req.body?.comentarios??''):'';

@@ -159,29 +159,20 @@
 <label>Enfoque<select name="enfoque"><option value="continuidad">Continuidad de la empresa</option><option value="sucesion">Sucesión y trascendencia</option><option value="herencia">Herencia y patrimonio</option><option value="salida">Salida del dueño y retiro</option></select></label>
 </div>
 <label>Etapa de la empresa<select name="etapa"><option value="general">Panorama de las tres etapas</option><option value="inicial">1 · Start-up</option><option value="crecimiento">2 · Grow-up</option><option value="escalamiento">3 · Scale-up</option></select></label>
-<label>Estudios Dotal de GNP (PDF opcionales)<input name="pdf" type="file" accept="application/pdf" multiple></label>
-<p class="hint">Carga un estudio para ilustrar una opción o dos para compararlas. También puedes preparar una presentación conceptual.</p>
-<button>Preparar propuesta</button> <button class="secondary" data-conceptual>Preparar sin archivos</button></form>
-<p id="hombre-clave-estado" role="status"></p>
-<form id="hombre-clave-editar"><h2>Personaliza la propuesta</h2>
+<h2>Personaliza la propuesta</h2>
 <label>Títulos sugeridos<select id="hombre-clave-titulos" aria-describedby="hombre-clave-titulos-ayuda"></select></label>
-<p id="hombre-clave-titulos-ayuda" class="hint">Cuatro títulos probados para el tipo de presentación y el enfoque elegidos. Puedes ajustarlo abajo.</p>
+<p id="hombre-clave-titulos-ayuda" class="hint">Cuatro títulos probados para el tipo de presentación y el enfoque elegidos. Cambian al cambiar el enfoque. Puedes ajustarlo abajo.</p>
 <label>Título de enfoque<input id="hombre-clave-titulo" maxlength="140"></label>
 <fieldset id="hombre-clave-portadas" class="portadas"><legend>Texto de portada</legend></fieldset>
 <label>Frase de cierre<textarea id="hombre-clave-frase" maxlength="160" rows="2"></textarea></label>
 <label>Comentarios del asesor<textarea id="hombre-clave-comentarios" maxlength="3000" rows="4" aria-describedby="hombre-clave-comentarios-ayuda" placeholder="Escribe aquí lo que quieres decirle al cliente. Por ejemplo: Trátelo de usted. Don Rafael atiende personalmente a sus tres clientes principales y quiere que su hijo tome la dirección en cinco años."></textarea></label>
 <p id="hombre-clave-comentarios-ayuda" class="hint">Escribe tus notas y pulsa «Redactar con IA»: se reemplazan por un comentario listo para el cliente (hasta 320 caracteres) que puedes editar. Al redactar se comparten tus notas con OpenAI.</p>
 <button id="hombre-clave-redactar" type="button" class="secondary" aria-describedby="hombre-clave-comentarios-ayuda" disabled>Redactar con IA</button>
-<details id="hombre-clave-perfil-fiscal" open hidden>
-<summary>Ejercicio fiscal del cliente: ISR y PTU</summary>
-<p class="hint">Prellenado con ISR 30% y PTU 10% para mostrar la tabla de primas y desembolso neto. Ajusta las tasas del cliente; deja en 0 un efecto para omitirlo.</p>
-<div class="fields perfil-fiscal-campos">
-<label>Tasa marginal de ISR (%)<input data-perfil-fiscal="tasaIsr" type="number" min="0" max="100" step="0.01" placeholder="Ej. 30" value="30"></label>
-<label>Reducción efectiva de PTU (%)<input data-perfil-fiscal="tasaPtu" type="number" min="0" max="100" step="0.01" placeholder="Ej. 10" value="10"></label>
-<label>Parte de la prima deducible para ISR (%)<input data-perfil-fiscal="baseIsr" type="number" min="0" max="100" step="0.01" value="100"></label>
-<label>Parte de la prima aplicable a la base de PTU (%)<input data-perfil-fiscal="basePtu" type="number" min="0" max="100" step="0.01" value="100"></label>
-</div>
-</details>
+<label>Estudios Dotal de GNP (PDF opcionales)<input name="pdf" type="file" accept="application/pdf" multiple></label>
+<p class="hint">Carga un estudio para ilustrar una opción o dos para compararlas. El ejercicio fiscal usa ISR 30% y PTU 10%. También puedes preparar una presentación conceptual.</p>
+<button>Preparar propuesta</button> <button class="secondary" data-conceptual>Preparar sin archivos</button></form>
+<p id="hombre-clave-estado" role="status"></p>
+<form id="hombre-clave-editar">
 <button disabled>Actualizar vista previa</button> <button id="hombre-clave-descargar" type="button" disabled>Descargar propuesta PDF</button>
 </form>
 <p id="hombre-clave-estado-accion" role="status" aria-live="polite"></p>
