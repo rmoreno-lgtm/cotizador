@@ -23,10 +23,6 @@ function celda(h,r){
   if(c.ocupantes||c.exceso)l.push(`<small><b>Total ${pesos(c.total)}</b></small>`);
   l.push(sub(h.celdas.rcExtranjero.incluida,'EUA y Canadá'));
   l.push(sub(h.celdas.extension.incluida,'extensión a otro auto'));
- }else if(r.id==='gmo'){
-  if(c.suma)l.push(`<small>${pesos(c.suma)}</small>`);
-  const k=h.celdas.conductor;
-  l.push(k.incluida?`<small>+ Accidentes al conductor${k.suma?' '+pesos(k.suma):''}</small>`:sub(false,'accidentes al conductor'));
  }else{
   if(c.suma&&r.id!=='dm'&&r.id!=='rt')l.push(`<small>${pesos(c.suma)}</small>`);
   if(c.deducible?.porcentaje!==undefined&&c.deducible?.porcentaje!==null)l.push(`<small>Deducible ${c.deducible.porcentaje}%</small>`);
@@ -66,6 +62,7 @@ function vista(modelo,logos={},opciones={}){
   :`<b class="nombre" style="color:${h.color}">${escapar(h.nombre)}</b>`;
  const sa=h=>h.celdas.dm.suma||h.celdas.rt.suma||0;
  const maxSa=Math.max(...lista.map(sa));
+ const hayMsi=lista.some(h=>MSI_VALIDOS.includes(Number(msi[h.aseguradora])));
  const tarjeta=h=>{
   const formas=h.formas.filter(f=>f.nombre!=='Contado'&&f.total).map(f=>`${f.nombre} ${pesos(f.total)}`).join(' · ');
   const meses=MSI_VALIDOS.includes(Number(msi[h.aseguradora]))?Number(msi[h.aseguradora]):0;
@@ -76,15 +73,15 @@ function vista(modelo,logos={},opciones={}){
    <div class="sellos">${sellos||'&nbsp;'}</div>
    <p class="precio">${pesos(h.contado)}<span>pago de contado · IVA incluido</span></p>
    <p class="formas">${formas||'Pago anual'}</p>
-   ${meses?`<p class="msi">Hasta ${meses} meses sin intereses</p>`:''}
-   <div class="suma${sa(h)===maxSa?' mayor':''}"><span>Suma asegurada</span><b>${pesos(sa(h))}</b>${h.valor?`<i>${escapar(h.valor)}</i>`:''}</div>
+   ${meses?`<p class="msi">Hasta ${meses} meses sin intereses</p>`:hayMsi?'<p class="msi vacio" aria-hidden="true">&nbsp;</p>':''}
+   <div class="suma${sa(h)===maxSa?' mayor':''}"><span>Suma asegurada</span><b>${pesos(sa(h))}</b></div>
    <dl><dt>Deducible DM · Robo</dt><dd>${h.celdas.dm.deducible?.porcentaje??'—'}% · ${h.celdas.rt.deducible?.porcentaje??'—'}%</dd>
    <dt>Servicio</dt><dd class="estrellas" aria-label="${h.servicio} de 5">${'★'.repeat(h.servicio)}<i>${'★'.repeat(5-h.servicio)}</i></dd></dl>
   </article>`;
  };
  const sumas=lista.map(h=>h.celdas.dm.suma||0).filter(Boolean);
  const difSuma=sumas.length>1?Math.max(...sumas)-Math.min(...sumas):0;
- const otras=lista.filter(h=>h.otras.length).map(h=>`<b>${escapar(h.nombre)}:</b> ${escapar(h.otras.map(o=>o.toLowerCase()).join(', '))}`).join(' · ');
+ const otras=lista.filter(h=>h.otras.length).map(h=>`<b>${escapar(h.nombre)}:</b> ${escapar(h.otras.map(o=>o.replace(/\s+x\s+aa$/i,'').toLowerCase()).join(', '))}`).join(' · ');
  const motivos=razones(idRecomendada,recomendada,lista,masBarata,mejorCobertura);
  const vigencias=lista.map(h=>h.vigenciaDias?`${h.nombre} ${h.vigenciaDias} días`:h.vigenciaTexto?`${h.nombre} hasta el ${h.vigenciaTexto.toLowerCase()}`:'').filter(Boolean).join(' · ');
  const cols=lista.length;
@@ -96,14 +93,15 @@ function vista(modelo,logos={},opciones={}){
  .marca{color:#49677e;font-size:9.5px;letter-spacing:.14em;margin-top:8px}
  h1{font-family:Georgia,serif;font-size:24px;margin:3px 0 2px}.sub{margin:0 0 8px;color:#30506a;font-size:12px}
  .tarjetas{display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:8px;margin:4px 0 8px}
- .tarjeta{position:relative;border:1px solid #d3dfe6;border-radius:10px;padding:10px 10px 8px;background:#fbfdfe}
+ .tarjeta{position:relative;border:1px solid #d3dfe6;border-radius:10px;padding:20px 10px 8px;background:#fbfdfe}
  .tarjeta.recomendada{border:2px solid #ec700e;background:#fff8f1;padding-top:20px}
  .cinta{position:absolute;top:-1px;left:-1px;right:-1px;background:#ec700e;color:#fff;font-size:9.5px;font-weight:bold;letter-spacing:.06em;text-align:center;padding:3px;border-radius:9px 9px 0 0;text-transform:uppercase}
  .logo{height:34px;display:flex;align-items:center}.logo img{max-height:32px;max-width:120px;object-fit:contain}.logo .nombre{font-size:20px;letter-spacing:.02em}
  .sellos{min-height:18px;margin:4px 0 2px;display:flex;gap:4px;flex-wrap:wrap}
  .sello{font-size:9px;font-weight:bold;border-radius:999px;padding:2px 7px}.sello.barata{background:#e3f6ea;color:#11743a}.sello.cobertura{background:#e8effa;color:#1d4f91}
  .precio{font-size:22px;font-weight:bold;margin:2px 0 0;color:#092e50}.precio span{display:block;font-size:9px;font-weight:normal;color:#5b6f80}
- .formas{font-size:9.5px;color:#30506a;margin:4px 0 0;min-height:12px}
+ .formas{font-size:9.5px;color:#30506a;margin:4px 0 0;min-height:24px}
+ .msi.vacio{visibility:hidden}
  .msi{display:inline-block;margin:5px 0 0;background:#092e50;color:#fff;border-radius:6px;font-size:9.5px;font-weight:bold;padding:2px 7px}
  .suma{margin:7px 0 0;padding:5px 7px;border-radius:7px;background:#eef4f8;border:1px solid #d3dfe6}.suma span{display:block;font-size:8.5px;color:#49677e;text-transform:uppercase;letter-spacing:.06em}.suma b{font-size:15px}.suma i{display:block;font-style:normal;font-size:8.5px;color:#5b6f80}.suma.mayor{background:#e3f6ea;border-color:#9fd8b4}
  td small.falta{color:#b3392f}
@@ -132,9 +130,9 @@ function vista(modelo,logos={},opciones={}){
  <section class="recomendacion"><h3>Recomendación QUILLUM: ${escapar(recomendada.nombre)}</h3><ul>${motivos.map(m=>`<li>${escapar(m)}</li>`).join('')}</ul></section>
  <h2>Coberturas</h2>
  <table aria-label="Coberturas por aseguradora"><thead><tr><th>Cobertura</th>${lista.map(h=>`<th${h===recomendada?' class="reco"':''}>${escapar(h.nombre)}</th>`).join('')}</tr></thead>
- <tbody><tr class="sa"><th>Suma asegurada<small>Valor por el que se asegura el auto</small></th>${lista.map(h=>`<td><b>${pesos(sa(h))}</b>${h.valor?`<small>${escapar(h.valor)}</small>`:''}</td>`).join('')}</tr>${VISIBLES.map(r=>`<tr><th>${escapar(r.nombre)}<small>${escapar(r.ayuda)}</small></th>${lista.map(h=>celda(h,r)).join('')}</tr>`).join('')}</tbody></table>
+ <tbody><tr class="sa"><th>Suma asegurada<small>Valor por el que se asegura el auto</small></th>${lista.map(h=>`<td><b>${pesos(sa(h))}</b></td>`).join('')}</tr>${VISIBLES.map(r=>`<tr><th>${escapar(r.nombre)}<small>${escapar(r.ayuda)}</small></th>${lista.map(h=>celda(h,r)).join('')}</tr>`).join('')}</tbody></table>
  ${otras?`<p class="nota"><b>Coberturas adicionales:</b> ${otras}.</p>`:''}
- ${difSuma?`<p class="nota"><b>Suma asegurada:</b> cada aseguradora valúa el auto distinto (diferencia de ${pesos(difSuma)}). A mayor suma asegurada, mayor indemnización en pérdida total o robo.${lista.some(h=>h.valor)?' '+lista.filter(h=>h.valor).map(h=>escapar(h.nombre)+': '+escapar(h.valor.toLowerCase())).join(' · ')+'.':''}</p>`:''}
+ ${difSuma?`<p class="nota"><b>Suma asegurada:</b> cada aseguradora valúa el auto distinto (diferencia de ${pesos(difSuma)}). A mayor suma asegurada, mayor indemnización en pérdida total o robo.</p>`:''}
  <p class="nota"><b>Homologación:</b> las coberturas se agrupan por lo que protegen, no por su nombre. Chubb y Quálitas incluyen cristales dentro de Daños materiales. La responsabilidad civil se muestra en una sola fila: la suma a terceros (bienes y personas; en Chubb, la RC Bienes y Personas son sublímites de la RC obligatoria dentro de esa misma suma), más los límites aparte para ocupantes y en exceso para personas cuando la póliza los trae. ✓ incluida · — no incluida en la cotización (puede agregarse con costo).</p>
  <p class="nota">Comparativo ilustrativo elaborado con las cotizaciones de cada aseguradora${vigencias?' (vigencia: '+escapar(vigencias)+')':''}. No es una póliza; aplican las condiciones generales, exclusiones y deducibles de cada compañía. Las promociones de meses sin intereses dependen del banco y de la vigencia de cada campaña.</p>
  <footer>QUILLUM SEGUROS Y FIANZAS · COMPARATIVO ILUSTRATIVO <b>1/1</b></footer>

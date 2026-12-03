@@ -36,9 +36,10 @@ test('Homologa coberturas: cristales incluidos en DM para Chubb y Quálitas, RC 
  assert.deepEqual([h.gnp.celdas.rc.total,h.qualitas.celdas.rc.total],[300000000,300000000]);
  assert.equal(h.gnp.celdas.rcExtranjero.incluida,true);
  assert.equal(h.qualitas.celdas.rcExtranjero.incluida,true);
- assert.equal(h.gnp.celdas.conductor.incluida,false);
+ assert.equal(h.gnp.celdas.conductor,undefined);
+ assert.ok(h.axa.otras.some(o=>/conductor/i.test(o)));
  assert.equal(h.chubb.renglonesIncluidos,RENGLONES.length);
- assert.deepEqual(h.chubb.otras,['RESPONSABILIDAD CIVIL FAMILIAR']);
+ assert.deepEqual(h.chubb.otras,['RESPONSABILIDAD CIVIL FAMILIAR','ACCIDENTES PERSONALES']);
  const r=recomendar(Object.values(h),{});
  assert.equal(r.masBarata,'gnp');
  assert.equal(r.mejorCobertura,'axa');
