@@ -29,8 +29,11 @@ test('Homologa coberturas: cristales incluidos en DM para Chubb y Quálitas, RC 
  assert.equal(h.chubb.celdas.cristales.nota,'Incluido en Daños materiales');
  assert.equal(h.qualitas.celdas.cristales.nota,'Incluido en Daños materiales');
  assert.equal(h.gnp.celdas.cristales.nota,undefined);
- assert.equal(h.chubb.celdas.rcAdicional.suma,15000000); // bienes 50 mil + personas 100 mil
- assert.equal(h.axa.celdas.rcAdicional.suma,300000000);
+ // RC Bienes y Personas de Chubb son sublímites dentro de los 3 millones: no se suman.
+ assert.deepEqual([h.chubb.celdas.rc.suma,h.chubb.celdas.rc.ocupantes,h.chubb.celdas.rc.total],[300000000,100000000,400000000]);
+ assert.equal(h.chubb.celdas.rc.obligatoria,true);
+ assert.deepEqual([h.axa.celdas.rc.exceso,h.axa.celdas.rc.total],[300000000,700000000]);
+ assert.deepEqual([h.gnp.celdas.rc.total,h.qualitas.celdas.rc.total],[300000000,300000000]);
  assert.equal(h.gnp.celdas.rcExtranjero.incluida,true);
  assert.equal(h.qualitas.celdas.rcExtranjero.incluida,true);
  assert.equal(h.gnp.celdas.conductor.incluida,false);
@@ -38,7 +41,7 @@ test('Homologa coberturas: cristales incluidos en DM para Chubb y Quálitas, RC 
  assert.deepEqual(h.chubb.otras,['RESPONSABILIDAD CIVIL FAMILIAR']);
  const r=recomendar(Object.values(h),{});
  assert.equal(r.masBarata,'gnp');
- assert.equal(r.mejorCobertura,'chubb');
+ assert.equal(r.mejorCobertura,'axa');
  assert.equal(recomendar(Object.values(h),{gnp:1,axa:5}).recomendada,'axa');
 });
 
