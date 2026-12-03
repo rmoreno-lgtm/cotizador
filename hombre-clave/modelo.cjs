@@ -9,6 +9,12 @@ const ENFOQUES={
  salida:'Salida del dueño y retiro'
 };
 
+const ETAPAS={
+ inicial:{titulo:'1 · Start-up',texto:'El fundador concentra decisiones y relaciones. Documente lo que solo sabe hacer usted y designe a quien pueda actuar si falta.'},
+ crecimiento:{titulo:'2 · Grow-up',texto:'La operación empieza a depender del equipo. Delegue decisiones, forme relevos y comparta las relaciones con clientes clave.'},
+ escalamiento:{titulo:'3 · Scale-up',texto:'La empresa necesita líderes que dirijan a otros líderes. Pruebe quién puede asumir la dirección y acuerde cómo funcionaría la sucesión.'}
+};
+
 function analizar(texto){
  if(!/T[eé]cnicos\s+y\s+Dirigentes/i.test(texto)||!/D[o0][tf][aá][l!i]\b|D[o0][tf][aá][l!](?=\s)/im.test(texto)){
   throw Error('Adjunta un estudio Dotal de Técnicos y Dirigentes de GNP.');
@@ -23,8 +29,9 @@ function analizar(texto){
 }
 
 async function cargar(files,body){
- const tema=body.tema, enfoque=body.enfoque;
+ const tema=body.tema,enfoque=body.enfoque,etapa=body.etapa??'general';
  if(!Object.hasOwn(TEMAS,tema)||!Object.hasOwn(ENFOQUES,enfoque))throw Error('Selecciona el tipo de presentación y el enfoque.');
+ if(etapa!=='general'&&!Object.hasOwn(ETAPAS,etapa))throw Error('Selecciona una etapa de la empresa.');
  const estudios=[];
  for(const [i,file] of files.entries()){
   let estudio;
@@ -39,7 +46,7 @@ async function cargar(files,body){
   if(moneda(a)!==moneda(b))throw Error('Para el comparativo, los dos estudios deben usar la misma moneda.');
   if(a.sha256===b.sha256)throw Error('Carga dos estudios distintos para preparar el comparativo.');
  }
- return {tema,enfoque,estudios,campos:estudios[0]?.campos||{}};
+ return {tema,enfoque,etapa,estudios,campos:estudios[0]?.campos||{}};
 }
 
-module.exports={analizar,cargar,TEMAS,ENFOQUES};
+module.exports={analizar,cargar,TEMAS,ENFOQUES,ETAPAS};
