@@ -224,11 +224,8 @@ function vista(modelo,logos={},opciones={}){
  ${opciones.parrafo&&opciones.parrafo!==sugeridos.parrafo?`<p>${metrica.texto}</p>`:''}
  <p class="pregunta">${preguntas[enfoque]}</p>
  ${tema==='socios'?'<p class="nota">Un ejemplo documentado en Estados Unidos es el caso Connelly, donde una empresa contrató seguros de vida para financiar la recompra de acciones. En México, el mecanismo debe diseñarse conforme a los estatutos y al tratamiento fiscal local.</p>':''}
- <section class="etapas"><h3>¿En qué etapa está su empresa?</h3>
- <p class="nota">Primeras tres etapas del modelo de Daniel Marcos sobre cómo evoluciona el liderazgo.</p>
- <div class="niveles">${etapas.map(({titulo,texto})=>`<article><b>${titulo}</b><p>${texto}</p></article>`).join('')}</div></section>
  <aside class="dato"><h3>¿Podría seguir operando la empresa si usted faltara?</h3>
- <p>Daniel Marcos plantea que, al crecer, el dueño pasa de ejecutar a delegar y luego a dirigir líderes. La prueba es si el equipo puede tomar decisiones sin depender de usted.</p>
+ <p>La respuesta depende de tres frentes que conviene resolver antes de que haga falta:</p>
  <ul><li><b>Operación.</b> Defina quién atiende clientes, conserva proveedores y puede autorizar compras, nómina y pagos.</li>
  <li><b>Liquidez.</b> Estime el impacto de perder ventas, pagar gastos fijos y formar un relevo. El seguro puede aportar recursos a la empresa ante un siniestro cubierto.</li>
  <li><b>Venta o sucesión.</b> Antes de negociar, documente procesos, contratos y estados financieros. Acuerde quién toma el mando o compra la participación y con qué recursos.</li></ul>
@@ -237,11 +234,14 @@ function vista(modelo,logos={},opciones={}){
  <div class="cifras-clave">
   <div><strong>84%</strong>de las empresas familiares en México no tiene plan de sucesión y 64% no cuenta con planes de emergencia.<span>IFEM · Tecnológico de Monterrey</span></div>
   <div><strong>16%</strong>tiene un plan de sucesión, aunque más de 90% lo considera vital para la continuidad del negocio.<span>PwC · Empresas Familiares en México 2014</span></div>
-  <div><strong>38%</strong>de los pequeños negocios no tendría recursos suficientes para seguir operando si el dueño falleciera de forma inesperada.<span>New York Life · encuesta 2017, EE. UU.</span></div>
+  <div><strong>81%</strong>de las empresas familiares en México no tiene procesos para preparar a la siguiente generación.<span>IFEM · Tecnológico de Monterrey</span></div>
  </div>
  ${carga<=CARGA_COMPLETA?'<p>La empresa asegura su edificio, su inventario y sus vehículos, pero muchas veces no asegura a la persona que genera las ventas, sostiene las relaciones con clientes y bancos o toma las decisiones. El seguro de Hombre Clave no sustituye el plan de sucesión: le da a la empresa liquidez y tiempo para ejecutarlo si esa persona falta antes de lo previsto.</p>':''}
- <p class="nota fuentes">Fuentes · <a href="https://amp.milenio.com/negocios/84-empresas-familiares-carecen-plan-sucesion">IFEM, Tec de Monterrey (vía Milenio)</a> · <a href="https://forbes.com.mx/?p=146279">PwC, Encuesta a Empresas Familiares en México 2014 (vía Forbes México)</a> · <a href="https://insurancenewsnet.com/oarticle/survey-examines-small-business-insurance-gap">New York Life, Small Business Insurance Gap 2017</a></p>
+ <p class="nota fuentes">Fuentes · <a href="https://amp.milenio.com/negocios/84-empresas-familiares-carecen-plan-sucesion">IFEM, Tec de Monterrey (vía Milenio)</a> · <a href="https://forbes.com.mx/?p=146279">PwC, Encuesta a Empresas Familiares en México 2014 (vía Forbes México)</a></p>
  </section>`:''}
+ <section class="etapas"><h3>¿En qué etapa está su empresa?</h3>
+ <p class="nota"><b>Daniel Marcos</b> es empresario formado en el Tec de Monterrey y cofundador de Growth Institute, escuela de negocios en línea para directores de empresas en crecimiento con más de 70 mil miembros en más de 70 países. Su modelo plantea que, al crecer, el dueño pasa de ejecutar a delegar y luego a dirigir líderes: la prueba es si el equipo puede decidir sin depender de usted. ${etapas.length>1?'Estas son sus primeras tres etapas.':'Esta es la etapa que corresponde a su empresa.'}</p>
+ <div class="niveles">${etapas.map(({titulo,texto})=>`<article><b>${titulo}</b><p>${texto}</p></article>`).join('')}</div></section>
  ${opciones.comentarios?`<aside class="comentarios"><h3>Comentarios del asesor</h3><p>${escapar(opciones.comentarios)}</p></aside>`:''}
  ${pie(1)}</section>
  ${detalleAnual.map((html,i)=>`<section class="hoja">${cabecera}${html}${pie(2+i)}</section>`).join('')}
