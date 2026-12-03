@@ -4,24 +4,34 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const crypto=require('node:crypto');
 const multer=require('multer');
-const {almacenLogos,validar}=require('../retiro/logos.cjs');
+const {almacenLogos}=require('../retiro/logos.cjs');
 const {renderizarPdf}=require('../documento-pdf.cjs');
 const {leer,ASEGURADORAS}=require('./modelo.cjs');
 const {vista,MSI_VALIDOS}=require('./vista.cjs');
 
 const MARCAS=['chubb','axa','qualitas'];
 
+// Logos de aseguradoras: se aceptan PNG, JPG o WebP (los que se descargan de internet suelen venir así).
+function tipoImagen(b){
+ if(!b||b.length<16||b.length>2*1024*1024)return null;
+ if(b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&b.toString('ascii',12,16)==='IHDR')return 'image/png';
+ if(b[0]===0xff&&b[1]===0xd8&&b[2]===0xff)return 'image/jpeg';
+ if(b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP')return 'image/webp';
+ return null;
+}
+function validarLogo(b){if(!tipoImagen(b))throw Error('El logo debe ser una imagen PNG, JPG o WebP de máximo 2 MB.');}
+
 function almacenAseguradoras(base){
  const ruta=m=>path.join(base,'logo-'+m+'.png');
  async function leerTodos(){
   const logos={};
-  for(const m of MARCAS)try{const b=await fs.readFile(ruta(m));validar(b);logos[m]='data:image/png;base64,'+b.toString('base64');}catch(e){if(e.code!=='ENOENT')throw e;}
+  for(const m of MARCAS)try{const b=await fs.readFile(ruta(m));const t=tipoImagen(b);if(t)logos[m]='data:'+t+';base64,'+b.toString('base64');}catch(e){if(e.code!=='ENOENT')throw e;}
   return logos;
  }
  async function guardar(archivos){
   const entradas=Object.entries(archivos).filter(([m,b])=>MARCAS.includes(m)&&b);
   if(!entradas.length)throw Error('Selecciona al menos un logo para guardar.');
-  for(const [,b]of entradas)validar(b);
+  for(const [,b]of entradas)validarLogo(b);
   await fs.mkdir(base,{recursive:true});
   for(const [m,b]of entradas){const temp=ruta(m)+'.'+crypto.randomUUID()+'.tmp';try{await fs.writeFile(temp,b);await fs.rename(temp,ruta(m));}finally{await fs.rm(temp,{force:true});}}
   return leerTodos();
