@@ -129,3 +129,16 @@ test('El calendario anual va en la página 2 y el resumen del plan al final',()=
  assert.match(hojas[1],/Primas y desembolso neto[\s\S]*<b>2\/3<\/b>/);
  assert.match(hojas[2],/Resumen del plan[\s\S]*<b>3\/3<\/b>/);
 });
+
+test('La tabla anual muestra el seguro de vida de cada año',()=>{
+ const {validarPerfil}=require('../hombre-clave/neto-fiscal.cjs');
+ const perfil=validarPerfil({baseIsr:100,tasaIsr:30,basePtu:100,tasaPtu:10});
+ const estudio=analizar(ejemplo(200));
+ for(const opciones of [{perfilFiscal:perfil},{}]){
+  const html=vista({tema:'clave',enfoque:'salida',estudios:[estudio]},{},opciones);
+  assert.match(html,/<th>Seguro de vida<\/th>/);
+ }
+ const html=vista({tema:'clave',enfoque:'salida',estudios:[estudio]},{},{perfilFiscal:perfil});
+ const inicio=html.indexOf('class="tabla-fiscal"'),tabla=html.slice(inicio,html.indexOf('</table>',inicio));
+ assert.equal((tabla.match(/<tr[^>]*><th scope="row">/g)||[]).length,estudio.tabla.length);
+});

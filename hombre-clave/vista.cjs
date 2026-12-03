@@ -125,10 +125,12 @@ function hojasAnuales(estudios,perfil){
    <table class="tabla-fiscal" aria-label="${perfil?'Desembolso neto por año':'Primas año por año'}"><thead><tr>
     <th>Año</th><th>Prima GNP</th>
     ${perfil?'<th>Efecto ISR</th><th>Reducción PTU</th><th>Beneficio fiscal total</th><th>Desembolso neto</th>':'<th>Efectivo proyectado</th>'}
+    <th>Seguro de vida</th>
    </tr></thead><tbody>
    ${grupo.map(f=>`<tr${f.anio===ultimoPago.anio?' class="ultimo-pago"':f.aportacion?'':' class="sin-prima"'}><th scope="row">${f.anio}</th>
     <td>${importe(f.aportacion)}</td>
-    ${perfil?`<td>${importe(f.isr)}</td><td>${importe(f.ptu)}</td><td>${importe(f.prima-f.neto)}</td><td class="neto">${importe(f.neto)}</td>`:`<td>${importe(f.efectivo)}</td>`}</tr>`).join('')}
+    ${perfil?`<td>${importe(f.isr)}</td><td>${importe(f.ptu)}</td><td>${importe(f.prima-f.neto)}</td><td class="neto">${importe(f.neto)}</td>`:`<td>${importe(f.efectivo)}</td>`}
+    <td>${importe(f.proteccion)}</td></tr>`).join('')}
    </tbody></table>
    ${inicio+grupo.length===filas.length?`<p class="calendario-cierre"><b>Última aportación · Año ${ultimoPago.anio}.</b> ${ultimoPago.anio<final.anio?`${sinPago} la prima es de ${importe(0)}. `:''}Al vencimiento, GNP proyecta ${importe(final.efectivo)} en efectivo.</p>`:''}
    ${perfil?`<p class="nota">La empresa paga a GNP la prima completa. Una PTU menor también reduce el monto que se resta para determinar el ISR. El efecto en ISR usa la deducción supuesta de la prima menos la reducción estimada de PTU.</p>
