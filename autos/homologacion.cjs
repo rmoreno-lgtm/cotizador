@@ -19,7 +19,8 @@ const RENGLONES=[
   coincide:n=>/DA[ÑN]OS MATERIALES/i.test(n)},
  {id:'cristales',nombre:'Cristales',ayuda:'Parabrisas, laterales y medallón',importancia:1,
   coincide:n=>/CRISTAL/i.test(n),
-  // En sus condiciones generales, Chubb y Quálitas amparan la rotura de cristales dentro de Daños materiales.
+  // En sus condiciones generales, Chubb y Quálitas amparan la rotura de cristales dentro de Daños materiales;
+  // el deducible de cristales es 20%, igual que en GNP y AXA.
   incluidoEn:{chubb:'dm',qualitas:'dm'}},
  {id:'rt',nombre:'Robo total',ayuda:'Robo del auto completo',importancia:3,coincide:n=>/ROBO TOTAL/i.test(n)},
  // Una sola fila de RC. En las condiciones generales:
@@ -64,7 +65,7 @@ function homologar(cotizacion){
    celdas[r.id]={incluida:true,suma:sumas.length?Math.max(...sumas):null,
     deducible:ded,detalle:coincidencias.map(c=>c.nombre)};
   }else if(r.incluidoEn?.[cotizacion.aseguradora]&&cotizacion.coberturas.some(c=>RENGLONES.find(x=>x.id===r.incluidoEn[cotizacion.aseguradora]).coincide(c.nombre))){
-   celdas[r.id]={incluida:true,suma:null,deducible:null,nota:'Incluido en Daños materiales'};
+   celdas[r.id]={incluida:true,suma:null,deducible:{porcentaje:20},dentroDe:'dm'};
   }else celdas[r.id]={incluida:false};
  }
  const otras=cotizacion.coberturas.filter(c=>!usadas.has(c)).map(c=>c.nombre);
