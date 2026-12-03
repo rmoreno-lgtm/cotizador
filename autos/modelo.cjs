@@ -53,7 +53,11 @@ function leerGnp(texto){
  const forma=/Forma de pago\s+(\w+)/i.exec(texto)?.[1]||'Anual';
  const total=pagos?dinero(pagos[3]):null;
  const formas=[{nombre:forma==='Anual'?'Contado':forma,total,primerPago:pagos?dinero(pagos[2]):total,pagos:pagos?Number(pagos[1]):1}];
- const descuentos=[...texto.matchAll(/(Cliente Integral|Campa[ñn]as)\s+\$\s?([\d,]+)/gi)].map(m=>({nombre:m[1],monto:dinero(m[2])}));
+ // Descuentos de la tabla "Descuento Aplicado" (cliente integral, campañas, buen uso, etc.).
+ const bloqueDesc=/Descuento Aplicado[^\n]*\n([\s\S]*?)(?:\n--|DATOS GENERALES|DETALLE DE COBERTURAS|$)/i.exec(texto)?.[1]||'';
+ const descuentos=bloqueDesc.split('\n').map(l=>l.replace(/^\s*(Amplia|Limitada|B[aá]sica|Plus|Premium|Esencial)\s+/i,'').replace(/\s+\d+\s+pagos?\s+de[\s\S]*$/i,''))
+  .map(l=>/^([A-Za-zÁÉÍÓÚÑáéíóúñ][^$\t\d]*?)\s+\$\s?([\d,]+(?:\.\d+)?)\s*$/.exec(l.trim()))
+  .filter(m=>m&&!/prima|total|pago/i.test(m[1])).map(m=>({nombre:m[1].trim(),monto:dinero(m[2])}));
  const vehiculo=/Datos del veh[ií]culo\s*\n.*?\t\s*([^\n]+)/i.exec(texto)?.[1]||'';
  const modelo=/\n(?:SUV|[A-ZÁÉÍÓÚ][\wÁÉÍÓÚ ]*)\s*\t[^\n]*?\t\s*(\d{4})\s*\t/.exec(texto)?.[1]||'';
  const vigencia=/vigencia de (\d+) d[ií]as/i.exec(texto)?.[1];
