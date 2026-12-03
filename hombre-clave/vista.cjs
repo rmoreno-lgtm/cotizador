@@ -90,34 +90,46 @@ function graficaFiscal(filas,importe){
  </figure>`;
 }
 
-function hojasFiscales(estudios,perfil){
- if(!perfil)return [];
+function hojasAnuales(estudios,perfil){
  const hojas=[];
+ const porcentaje=new Intl.NumberFormat('es-MX',{style:'percent',signDisplay:'exceptZero',maximumFractionDigits:2});
  for(const [i,estudio] of estudios.entries()){
-  const {filas,total}=calcularNeto(estudio.tabla.filter(f=>f.aportacion>0),perfil);
-  const importe=formato('MXN');
+  const ejercicio=perfil?calcularNeto(estudio.tabla,perfil):null;
+  const moneda=estudio.campos.moneda.valor.replace(/^DOLARES$/,'USD'),importe=formato(moneda);
   const nombre=estudios.length===1?'GNP':'GNP · Opción '+(i?'B':'A');
-  for(let inicio=0;inicio<filas.length;){
-   const grupo=filas.slice(inicio,inicio+(inicio?18:12));
-   hojas.push(`<div class="marca">EJERCICIO FISCAL ILUSTRATIVO · ${nombre} · MXN</div>
-   <h2>Desembolso neto estimado${inicio?' · Continuación':''}</h2>
-   <p class="nota">Supuestos del perfil: base ISR ${perfil.baseIsr}% de la prima y tasa marginal ${perfil.tasaIsr}%. Base PTU ${perfil.basePtu}% de la prima y reducción efectiva ${perfil.tasaPtu}%.</p>
+  const filas=estudio.tabla.map((f,j)=>{
+   const anterior=estudio.tabla[j-1]?.aportacion;
+   const variacion=f.aportacion&&anterior?porcentaje.format(f.aportacion/anterior-1):'—';
+   return {...f,...ejercicio?.filas[j],variacion};
+  });
+  const total=ejercicio?.total;
+  const resumen=perfil?`
+   <p class="nota">Supuestos del perfil · Base ISR ${perfil.baseIsr}% de la prima y tasa marginal ${perfil.tasaIsr}%. Base PTU ${perfil.basePtu}% de la prima y reducción efectiva ${perfil.tasaPtu}%.</p>
    <div class="totales-fiscales">
     <div>Primas pagadas a GNP<strong>${importe(total.prima)}</strong></div>
     <div>Efecto estimado en ISR<strong>${importe(total.isr)}</strong></div>
     <div>Reducción estimada de PTU<strong>${importe(total.ptu)}</strong></div>
     <div>Beneficio fiscal estimado<strong>${importe(total.prima-total.neto)}</strong></div>
     <div>Desembolso neto del plan<strong>${importe(total.neto)}</strong></div>
-   </div>
-   ${inicio?'':graficaFiscal(filas,importe)}
-   <table class="tabla-fiscal" aria-label="Desembolso neto por año"><thead><tr>
-    <th>Año</th><th>Prima GNP</th><th>Efecto ISR</th><th>Reducción PTU</th><th>Beneficio total</th><th>Desembolso neto</th>
+   </div>`:'';
+  for(let inicio=0;inicio<filas.length;){
+   const grupo=filas.slice(inicio,inicio+(perfil&&!inicio?15:18));
+   hojas.push(`<div class="marca">${perfil?'EJERCICIO FISCAL ILUSTRATIVO':'CALENDARIO DEL PLAN'} · ${nombre} · ${moneda}</div>
+   <h2>${perfil?'Primas y desembolso neto':'Primas año por año'}${inicio?' · Continuación':''}</h2>
+   ${resumen}
+   ${perfil&&!inicio?graficaFiscal(ejercicio.filas.filter(f=>f.prima>0),importe):''}
+   <table class="tabla-fiscal" aria-label="${perfil?'Desembolso neto por año':'Primas año por año'}"><thead><tr>
+    <th>Año</th><th>Prima GNP</th><th>Variación anual</th><th>Prima acumulada</th>
+    ${perfil?'<th>Efecto ISR</th><th>Reducción PTU</th><th>Beneficio total</th><th>Desembolso neto</th>':'<th>Efectivo proyectado</th>'}
    </tr></thead><tbody>
-   ${grupo.map(f=>`<tr><th scope="row">${f.anio}</th><td>${importe(f.prima)}</td><td>${importe(f.isr)}</td><td>${importe(f.ptu)}</td><td>${importe(f.prima-f.neto)}</td><td class="neto">${importe(f.neto)}</td></tr>`).join('')}
+   ${grupo.map(f=>`<tr${f.aportacion?'':' class="sin-prima"'}><th scope="row">${f.anio}</th>
+    <td>${importe(f.aportacion)}</td><td>${f.variacion}</td><td>${importe(f.acumulado)}</td>
+    ${perfil?`<td>${importe(f.isr)}</td><td>${importe(f.ptu)}</td><td>${importe(f.prima-f.neto)}</td><td class="neto">${importe(f.neto)}</td>`:`<td>${importe(f.efectivo)}</td>`}</tr>`).join('')}
    </tbody></table>
-   <p class="nota">La empresa paga a GNP la prima completa. El neto resta el efecto estimado de ISR y de PTU. Una PTU menor también reduce el monto que se resta para determinar el ISR. Por eso el efecto en ISR se calcula sobre la deducción supuesta de la prima menos la reducción estimada de PTU.</p>
-   <p class="nota">El ejercicio aproxima ambos efectos en el mismo periodo. El resultado real depende del régimen, la utilidad, el reparto aplicable y cuándo se paga la PTU. Las cifras suman las primas anuales visibles de GNP y pueden diferir del acumulado impreso por redondeo.</p>
-   <p class="nota fuentes"><a href="${diputado}/pdf/LISR.pdf">LISR, art. 9</a> · <a href="${diputado}/pdf/LFT.pdf">Ley Federal del Trabajo, arts. 117 a 127</a></p>`);
+   <p class="nota">El calendario conserva las primas y los acumulados impresos por GNP. La variación compara dos primas consecutivas con pago. El guion indica que no hay comparación.</p>
+   ${perfil?`<p class="nota">La empresa paga a GNP la prima completa. Una PTU menor también reduce el monto que se resta para determinar el ISR. El efecto en ISR usa la deducción supuesta de la prima menos la reducción estimada de PTU.</p>
+   <p class="nota">El ejercicio aproxima ambos efectos en el mismo periodo. El resultado depende del régimen, la utilidad, el reparto y cuándo se paga la PTU. El total de primas para el ejercicio suma las cuotas anuales y puede diferir del acumulado de GNP por redondeo.</p>
+   <p class="nota fuentes"><a href="${diputado}/pdf/LISR.pdf">LISR, art. 9</a> · <a href="${diputado}/pdf/LFT.pdf">Ley Federal del Trabajo, arts. 117 a 127</a></p>`:''}`);
    inicio+=grupo.length;
   }
  }
@@ -130,9 +142,9 @@ function vista(modelo,logos={},opciones={}){
  const metrica=narrativa[tema],nombre=TEMAS[tema];
  const sugeridos=textosSugeridos(modelo);
  const titulo=opciones.titulo||sugeridos.titulo,cierre=opciones.frase||sugeridos.frase;
- const detalleFiscal=hojasFiscales(estudios,opciones.perfilFiscal);
+ const detalleAnual=hojasAnuales(estudios,opciones.perfilFiscal);
  const cabecera=`<header>${logos.quillum?`<img src="${escapar(logos.quillum)}" alt="QUILLUM">`:'<b>QUILLUM</b>'}${logos.gnp&&estudios.length?`<img src="${escapar(logos.gnp)}" alt="GNP">`:''}</header>`;
- const pie=n=>`<footer>QUILLUM SEGUROS Y FIANZAS · PROPUESTA ILUSTRATIVA <b>${n}/${2+detalleFiscal.length}</b></footer>`;
+ const pie=n=>`<footer>QUILLUM SEGUROS Y FIANZAS · PROPUESTA ILUSTRATIVA <b>${n}/${2+detalleAnual.length}</b></footer>`;
  const referencias=`<p class="nota fuentes">Fuentes · <a href="${diputado}/pdf/LISR.pdf">LISR, arts. 18 y 27</a> · <a href="${diputado}/regley/Reg_LISR_060516.pdf">Reglamento de la LISR, art. 51</a> · <a href="${marcos}">Daniel Marcos · Cómo pasar de emprendedor a CEO</a> · <a href="${venta}">SBA · Preparar la venta de una empresa</a>${tema==='socios'?` · <a href="${connelly}">Corte Suprema de EE. UU. · Connelly (2024)</a>`:''}</p>`;
  const fiscalHtml=`<section class="fiscal"><h3>Implicaciones fiscales en México</h3><p>${metrica.fiscal}</p>${estudios.length?'<p>Las cifras del estudio se presentan antes de efectos fiscales.</p>':''}</section>`;
  const fin=`<p class="cierre">${escapar(cierre)}</p>`;
@@ -183,6 +195,7 @@ function vista(modelo,logos={},opciones={}){
  .grafica-fiscal figcaption span{font-size:10px}.grafica-fiscal i{display:inline-block;width:10px;height:3px;background:#dc650e;vertical-align:middle;margin:0 4px 0 7px}.grafica-fiscal i:nth-of-type(2){background:#103a62}
  .grafica-fiscal svg{height:126px}
  .dato ul{margin:5px 0;padding-left:18px}.dato li{margin:4px 0;line-height:1.35}
+ .tabla-fiscal{font-size:11px}.tabla-fiscal .sin-prima{color:#516679;background:#f7f9fb}
  .tabla-fiscal .neto{font-weight:bold;background:#fff2e5}
  .comentarios{padding:9px 12px;margin:10px 0;background:#f1f6fa;border-left:3px solid #ec700e}.comentarios h3{margin:0}.comentarios p{margin:4px 0 0;font-size:12px}.cierre{background:#092e50;color:white}.nota{font-size:10.5px;color:#465e71}.fuentes a{color:#103a62}footer{position:absolute;bottom:22px;left:35px;right:35px;font-size:10px;color:#456278}footer b{float:right}
  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:12px}tr:nth-child(even){background:#f1f6fa}th,td{text-align:left;padding:7px;border-bottom:1px solid #d3dfe6}thead th{color:white;background:#103a62}svg{width:100%;height:176px;display:block}
@@ -205,7 +218,7 @@ function vista(modelo,logos={},opciones={}){
  </aside>
  ${opciones.comentarios?`<aside class="comentarios"><h3>Comentarios del asesor</h3><p>${escapar(opciones.comentarios)}</p></aside>`:''}
  ${pie(1)}</section>${cifras}
- ${detalleFiscal.map((html,i)=>`<section class="hoja">${cabecera}${html}${pie(3+i)}</section>`).join('')}
+ ${detalleAnual.map((html,i)=>`<section class="hoja">${cabecera}${html}${pie(3+i)}</section>`).join('')}
  </main></body></html>`;
 }
 module.exports={vista,textosSugeridos};
