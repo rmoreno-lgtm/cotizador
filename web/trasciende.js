@@ -34,9 +34,13 @@ for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-aho
  }
  async function guardar(){
   const importe=$('retiro')?.value;
+  const camposFiscales=[...($('perfil-fiscal')?.querySelectorAll('[data-perfil-fiscal]')||[])];
+  const perfilFiscal=camposFiscales.some(campo=>campo.value!=='')
+   ?Object.fromEntries(camposFiscales.map(campo=>[campo.dataset.perfilFiscal,campo.value===''?null:campo.valueAsNumber]))
+   :null;
   await solicitar(api+'/'+id+'/textos',json('PATCH',{
    titulo:$('titulo').value,parrafo:$('parrafo').value,frase:$('frase').value,
-   retiro:importe?Math.round(Number(importe)*100):null
+   retiro:importe?Math.round(Number(importe)*100):null,perfilFiscal
   }));
  }
  $('cargar').addEventListener('submit',evento=>{
@@ -50,6 +54,7 @@ for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-aho
    id=datos.id;iaDisponible=datos.iaDisponible;
    if(datos.nombre)producto=datos.nombre.replaceAll(' ','-');
    $('editar').reset();
+   if($('perfil-fiscal'))$('perfil-fiscal').hidden=!datos.estudios||datos.moneda!=='MXN';
    if($('retiro-opciones'))$('retiro-opciones').hidden=Number(datos.plazoPlan)===10;
    if($('retiro-etiqueta'))$('retiro-etiqueta').textContent='Importe de retiro parcial para comparar (opcional) · '+datos.moneda;
    $('editar').hidden=false;mostrar();

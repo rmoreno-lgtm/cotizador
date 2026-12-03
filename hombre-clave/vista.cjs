@@ -1,11 +1,13 @@
 const {TEMAS,ENFOQUES,ETAPAS}=require('./modelo.cjs');
+const {calcularNeto}=require('./neto-fiscal.cjs');
 const escapar=texto=>String(texto??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const diputado='https://www.diputados.gob.mx/LeyesBiblio';
 const inegi='https://www.inegi.org.mx/contenidos/saladeprensa/boletines/2024/EDN/EDN2023.pdf';
 const connelly='https://www.supremecourt.gov/opinions/23pdf/23-146_i42j.pdf';
 const marcos='https://blog.growthinstitute.com/es/como-pasar-de-emprendedor-a-ceo';
-const becker='https://doi.org/10.1093/rof/rfab015';
+const denue='https://www.inegi.org.mx/app/mapa/denue/';
+const rpc='https://rpc.economia.gob.mx/';
 const narrativa={
  clave:{
   titulo:'¿Quién sostiene el negocio si falta la persona clave?',
@@ -56,14 +58,46 @@ function grafica(estudios,importe){
  <p class="nota">${estudios.length===2?'Azul: estudio A · Naranja: estudio B. ':''}Línea continua: efectivo proyectado · Línea punteada: primas acumuladas.</p>`;
 }
 
+function hojasFiscales(estudios,perfil){
+ if(!perfil)return [];
+ const hojas=[];
+ for(const [i,estudio] of estudios.entries()){
+  const {filas,total}=calcularNeto(estudio.tabla,perfil);
+  const importe=formato('MXN');
+  const nombre=estudios.length===1?'Estudio GNP':'Estudio '+(i?'B':'A');
+  for(let inicio=0;inicio<filas.length;inicio+=18){
+   const grupo=filas.slice(inicio,inicio+18);
+   hojas.push(`<div class="marca">EJERCICIO FISCAL ILUSTRATIVO · ${nombre} · MXN</div>
+   <h2>Desembolso neto estimado${inicio?' · Continuación':''}</h2>
+   <p class="nota">Supuestos del perfil: base ISR ${perfil.baseIsr}% de la prima y tasa marginal ${perfil.tasaIsr}%. Base PTU ${perfil.basePtu}% de la prima y reducción efectiva ${perfil.tasaPtu}%.</p>
+   <div class="totales-fiscales">
+    <div>Primas pagadas a GNP<strong>${importe(total.prima)}</strong></div>
+    <div>Efecto estimado en ISR<strong>${importe(total.isr)}</strong></div>
+    <div>Reducción estimada de PTU<strong>${importe(total.ptu)}</strong></div>
+    <div>Desembolso neto del plan<strong>${importe(total.neto)}</strong></div>
+   </div>
+   <table class="tabla-fiscal" aria-label="Desembolso neto por año"><thead><tr>
+    <th>Año</th><th>Prima GNP</th><th>Efecto ISR</th><th>Reducción PTU</th><th>Desembolso neto</th>
+   </tr></thead><tbody>
+   ${grupo.map(f=>`<tr><th scope="row">${f.anio}</th><td>${importe(f.prima)}</td><td>${importe(f.isr)}</td><td>${importe(f.ptu)}</td><td class="neto">${importe(f.neto)}</td></tr>`).join('')}
+   </tbody></table>
+   <p class="nota">La empresa paga a GNP la prima completa. El neto resta el efecto estimado de ISR y de PTU. Una PTU menor también reduce el monto que se resta para determinar el ISR. Por eso el efecto en ISR se calcula sobre la deducción supuesta de la prima menos la reducción estimada de PTU.</p>
+   <p class="nota">El ejercicio aproxima ambos efectos en el mismo periodo. El resultado real depende del régimen, la utilidad, el reparto aplicable y cuándo se paga la PTU. Las cifras suman las primas anuales visibles de GNP y pueden diferir del acumulado impreso por redondeo.</p>
+   <p class="nota fuentes"><a href="${diputado}/pdf/LISR.pdf">LISR, art. 9</a> · <a href="${diputado}/pdf/LFT.pdf">Ley Federal del Trabajo, arts. 117 a 127</a></p>`);
+  }
+ }
+ return hojas;
+}
+
 function vista(modelo,logos={},opciones={}){
  const {tema,enfoque,estudios,etapa='general'}=modelo;
  const etapas=Object.hasOwn(ETAPAS,etapa)?[ETAPAS[etapa]]:Object.values(ETAPAS);
  const metrica=narrativa[tema],nombre=TEMAS[tema];
  const titulo=opciones.titulo||metrica.titulo, cierre=opciones.frase||(tema==='socios'?'Acordemos quién compraría la participación, cómo se valuaría y de dónde saldría el dinero.':'Revisemos su plan de continuidad y definamos el primer paso.');
+ const detalleFiscal=hojasFiscales(estudios,opciones.perfilFiscal);
  const cabecera=`<header>${logos.quillum?`<img src="${escapar(logos.quillum)}" alt="QUILLUM">`:'<b>QUILLUM</b>'}${logos.gnp&&estudios.length?`<img src="${escapar(logos.gnp)}" alt="GNP">`:''}</header>`;
- const pie=n=>`<footer>QUILLUM SEGUROS Y FIANZAS · PROPUESTA ILUSTRATIVA <b>${n}/2</b></footer>`;
- const referencias=`<p class="nota fuentes">Fuentes: <a href="${inegi}">INEGI · EDN 2023</a> · <a href="${diputado}/pdf/LISR.pdf">LISR, arts. 18 y 27</a> · <a href="${diputado}/regley/Reg_LISR_060516.pdf">Reglamento de la LISR, art. 51</a> · <a href="${marcos}">Daniel Marcos · Cómo pasar de emprendedor a CEO</a> · <a href="${becker}">Becker y Hvide · Review of Finance</a>${tema==='socios'?` · <a href="${connelly}">Corte Suprema de EE. UU. · Connelly (2024)</a>`:''}</p>`;
+ const pie=n=>`<footer>QUILLUM SEGUROS Y FIANZAS · PROPUESTA ILUSTRATIVA <b>${n}/${2+detalleFiscal.length}</b></footer>`;
+ const referencias=`<p class="nota fuentes">Fuentes: <a href="${inegi}">INEGI · EDN 2023</a> · <a href="${diputado}/pdf/LISR.pdf">LISR, arts. 18 y 27</a> · <a href="${diputado}/regley/Reg_LISR_060516.pdf">Reglamento de la LISR, art. 51</a> · <a href="${marcos}">Daniel Marcos · Cómo pasar de emprendedor a CEO</a> · <a href="${denue}">DENUE</a> · <a href="${rpc}">Registro Público de Comercio</a>${tema==='socios'?` · <a href="${connelly}">Corte Suprema de EE. UU. · Connelly (2024)</a>`:''}</p>`;
  const fiscalHtml=`<section class="fiscal"><h3>Implicaciones fiscales en México</h3><p>${metrica.fiscal}</p>${estudios.length?'<p>Las cifras del estudio se presentan antes de efectos fiscales.</p>':''}</section>`;
  const fin=`<p class="cierre">${escapar(cierre)}</p>`;
  const acciones=`<h3>Acuerdos que puede preparar desde hoy</h3>
@@ -103,6 +137,11 @@ function vista(modelo,logos={},opciones={}){
  .pregunta,.dato,.paso,.fiscal,.cierre{padding:10px 12px;border-radius:8px}.pregunta{font-weight:bold;background:#fff1e5;border-left:4px solid #ec700e;margin:16px 0}
  .pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0}.paso{background:#edf5fa}.paso p{font-size:13px}.hoja-datos .pasos{margin:6px 0}.hoja-datos .paso{padding:6px 8px}.hoja-datos .paso h3{font-size:12px;margin:4px 0}.hoja-datos .paso p{font-size:11px;margin:3px 0}
  .etapas{margin:10px 0}.etapas>p{margin:3px 0 6px}.niveles{display:flex;gap:8px}.niveles article{flex:1;background:#f1f6fa;padding:8px;border-radius:7px;font-size:11px}.niveles p{margin:4px 0 0}.dato{background:#edf5fa;font-size:12px}.dato p{margin:4px 0}.dato h3{color:#9c4909}.fiscal{background:#fff4e9;margin:10px 0}.fiscal h3{margin:0 0 6px}.fiscal p{font-size:11px;margin:5px 0}
+ .totales-fiscales{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0}
+ .totales-fiscales>div{padding:9px 7px;background:#edf5fa;border-radius:8px;font-size:10px}
+ .totales-fiscales strong{display:block;font-size:16px;margin-top:5px;overflow-wrap:anywhere}
+ .totales-fiscales>div:last-child{background:#103a62;color:white}.tabla-fiscal td,.tabla-fiscal th{padding:5px 6px}
+ .tabla-fiscal .neto{font-weight:bold;background:#fff2e5}
  .cierre{background:#092e50;color:white}.nota{font-size:10.5px;color:#465e71}.fuentes a{color:#103a62}footer{position:absolute;bottom:22px;left:35px;right:35px;font-size:10px;color:#456278}footer b{float:right}
  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:12px}tr:nth-child(even){background:#f1f6fa}th,td{text-align:left;padding:7px;border-bottom:1px solid #d3dfe6}thead th{color:white;background:#103a62}svg{width:100%;height:176px;display:block}
  @media screen and (max-width:793px){.hoja{width:100%;min-height:100vh}.pasos{grid-template-columns:1fr}}
@@ -118,8 +157,9 @@ function vista(modelo,logos={},opciones={}){
  <div class="niveles">${etapas.map(({titulo,texto})=>`<article><b>${titulo}</b><p>${texto}</p></article>`).join('')}</div></section>
  <aside class="dato"><h3>Qué muestran los datos</h3>
  <p><b>México.</b> INEGI estima que cerraron <b>1.4 millones de establecimientos</b> micro, pequeños y medianos entre mayo de 2019 y mayo de 2023 en manufactura, comercio y servicios privados no financieros. El estudio no permite saber cuántos cierres ocurrieron por la muerte del dueño o de una persona clave.</p>
- <p><b>Noruega.</b> Un estudio analizó cerca de <b>1,500 fallecimientos de emprendedores</b> entre unas 73,500 empresas jóvenes y estimó una caída de <b>10.3 puntos porcentuales</b> en la supervivencia de las empresas analizadas. Es evidencia de Noruega sobre el riesgo de perder a un fundador.</p></aside>
+ <p>Para estudiar ese riesgo en México, se puede dar seguimiento a casos documentados y contrastar la operación de los establecimientos en DENUE con los cambios societarios inscritos en el Registro Público de Comercio.</p></aside>
  ${pie(1)}</section>${cifras}
+ ${detalleFiscal.map((html,i)=>`<section class="hoja">${cabecera}${html}${pie(3+i)}</section>`).join('')}
  </main></body></html>`;
 }
 module.exports={vista};
