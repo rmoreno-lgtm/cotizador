@@ -98,7 +98,9 @@ async function crearApp({env=process.env,ejecutor}={}) {
   require('./retiro/rutas.cjs').registrar(app,{limpiarError,env,base});
   require('./ppr/rutas.cjs').registrar(app,{limpiarError,env,base});
   require('./trasciende/rutas.cjs').registrar(app,{limpiarError,env,base});
+  require('./autos/rutas.cjs').registrar(app,{limpiarError,env,base});
   app.get('/tramites.js',(req,res)=>res.sendFile(path.join(__dirname,'web/tramites.js')));
+  app.get('/autos.js',(req,res)=>res.sendFile(path.join(__dirname,'web/autos.js')));
   require('./tramites/rutas.cjs').registrar(app,{env,base});
   app.post('/api/logo',uploadLogo.single('logo'),async(req,res)=>{
     if(!png(req.file?.buffer))return res.status(400).json({error:'Adjunta tu logo como PNG real, de hasta 2 MB.'});
