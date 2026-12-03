@@ -164,13 +164,13 @@
 <button>Preparar propuesta</button> <button class="secondary" data-conceptual>Preparar sin archivos</button></form>
 <p id="hombre-clave-estado" role="status"></p>
 <form id="hombre-clave-editar"><h2>Personaliza la propuesta</h2>
-<label>¿Qué quiere resolver el dueño o los socios?<textarea id="hombre-clave-contexto" maxlength="3000" rows="4" placeholder="Por ejemplo: Trátelo de usted. Quiere preparar su salida y transferir decisiones a su equipo."></textarea></label>
-<p class="hint">Al generar sugerencias, se envían el contexto y el primer nombre a OpenAI.</p>
-<button id="hombre-clave-sugerir" type="button" disabled>Generar textos personalizados</button>
+<label>¿Qué quiere resolver el dueño o los socios?<textarea id="hombre-clave-contexto" aria-describedby="hombre-clave-contexto-ayuda" maxlength="3000" rows="5" placeholder="Por ejemplo: Trátelo de usted. Quiere preparar su salida y transferir decisiones a su equipo."></textarea></label>
+<p id="hombre-clave-contexto-ayuda" class="hint">Prepara la propuesta para habilitar las sugerencias. La IA usa este contexto y el enfoque elegido para redactar el título, la portada y el cierre. Al generar sugerencias se comparten el contexto y el primer nombre con OpenAI.</p>
+<button id="hombre-clave-sugerir" type="button" aria-describedby="hombre-clave-contexto-ayuda" disabled>Generar textos personalizados</button>
 <label>Título de enfoque<input id="hombre-clave-titulo" maxlength="140"></label>
-<label>Texto de portada<textarea id="hombre-clave-parrafo" maxlength="650" rows="5"></textarea></label>
-<label>Frase de cierre<textarea id="hombre-clave-frase" maxlength="160" rows="2"></textarea></label>
-<label>Comentarios del asesor<textarea id="hombre-clave-comentarios" maxlength="320" rows="3"></textarea></label>
+<label>Texto de portada<textarea id="hombre-clave-parrafo" maxlength="650" rows="7"></textarea></label>
+<label>Frase de cierre<textarea id="hombre-clave-frase" maxlength="160" rows="3"></textarea></label>
+<label>Comentarios del asesor<textarea id="hombre-clave-comentarios" maxlength="320" rows="4"></textarea></label>
 <details id="hombre-clave-perfil-fiscal" hidden>
 <summary>Ejercicio fiscal del cliente: ISR y PTU</summary>
 <p class="hint">Opcional. Usa los porcentajes aplicables al perfil de esta empresa. Completa los cuatro campos para incluir la tabla. Escribe 0 si un efecto no aplica.</p>
