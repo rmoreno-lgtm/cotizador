@@ -188,3 +188,17 @@ test('Redacta el comentario del asesor con IA a partir de sus notas, dentro de 3
  await assert.rejects(redactarComentario({modelo:{},nombreEnfoque:'x',notas:'corto',env,solicitar:responder('x')}),/entre 10 y 3000/);
  await assert.rejects(redactarComentario({modelo:{},nombreEnfoque:'x',notas:'Notas suficientes',env:{},solicitar:responder('x')}),/OPENAI_API_KEY/);
 });
+
+test('Cada enfoque ofrece tres textos de portada fijos y se respeta la opción elegida',()=>{
+ const {PORTADAS,textosSugeridos}=require('../hombre-clave/vista.cjs');
+ for(const tema of ['clave','socios'])for(const enfoque of ['continuidad','sucesion','herencia','salida']){
+  const lista=PORTADAS[tema][enfoque];
+  assert.equal(lista.length,3);
+  assert.equal(new Set(lista).size,3);
+  for(const t of lista)assert.ok(t.length>=180&&t.length<=300,tema+' '+enfoque+' '+t.length);
+  assert.deepEqual(textosSugeridos({tema,enfoque}).portadas,lista);
+  for(const [i,t] of lista.entries())assert.ok(vista({tema,enfoque,estudios:[]},{},{portada:i}).includes(escaparHtml(t)));
+ }
+ assert.ok(vista({tema:'clave',enfoque:'continuidad',estudios:[]},{},{portada:9}).includes('Una ausencia puede dejar pedidos en pausa'));
+});
+function escaparHtml(t){return t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}

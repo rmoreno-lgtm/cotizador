@@ -86,7 +86,8 @@ function registrarPlan(app,{base,env,limpiarError},{ruta,nombre,leer,enfoque,emp
    const crudo=typeof req.body?.comentarios==='string'?req.body.comentarios.replace(/\s+/g,' ').trim():'';
    if(empresa&&crudo.length>320)throw Error('Los comentarios del asesor admiten hasta 320 caracteres. Pulsa «Redactar con IA» para resumir tus notas o recórtalas.');
    const comentarios=empresa?validarParrafo(req.body?.comentarios??''):'';
-   b.opciones={titulo:validarTitulo(titulo)||undefined,parrafo:empresa?'':validarParrafo(parrafo),frase:validarFrase(frase),retiro,perfilFiscal,comentarios};
+   const portada=empresa&&Number.isInteger(req.body?.portada)&&req.body.portada>=0&&req.body.portada<3?req.body.portada:0;
+   b.opciones={titulo:validarTitulo(titulo)||undefined,parrafo:empresa?'':validarParrafo(parrafo),frase:validarFrase(frase),retiro,perfilFiscal,comentarios,portada};
    res.json({ok:true});
   }catch(e){res.status(400).json({error:limpiarError(e,env)});}
  });

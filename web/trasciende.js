@@ -64,7 +64,8 @@ for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-aho
   const perfilFiscal=soloTextos?null:leerPerfilFiscal();
   await solicitar(api+'/'+id+'/textos',json('PATCH',{
    titulo:$('titulo').value,parrafo:$('parrafo')?.value||'',frase:$('frase').value,
-   retiro:importe?Math.round(Number(importe)*100):null,perfilFiscal,comentarios:$('comentarios')?.value
+   retiro:importe?Math.round(Number(importe)*100):null,perfilFiscal,comentarios:$('comentarios')?.value,
+   portada:Number($('portadas')?.querySelector('input:checked')?.value||0)
   }));
  }
  $('cargar').addEventListener('submit',evento=>{
@@ -91,6 +92,17 @@ for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-aho
      if(!$(campo).value||$(campo).value===textosBase[campo]||(campo==='titulo'&&titulosPrevios.includes($(campo).value)))$(campo).value=datos.textos[campo];
     }
     textosBase=datos.textos;
+    const portadas=$('portadas');
+    if(portadas){
+     const actual=Number(portadas.querySelector('input:checked')?.value||0);
+     portadas.replaceChildren(Object.assign(document.createElement('legend'),{textContent:'Texto de portada'}),
+      ...datos.textos.portadas.map((texto,i)=>{
+       const etiqueta=document.createElement('label');
+       const radio=Object.assign(document.createElement('input'),{type:'radio',name:pantalla+'-portada',value:String(i),checked:i===actual});
+       etiqueta.append(radio,' ',Object.assign(document.createElement('span'),{textContent:texto}));
+       return etiqueta;
+      }));
+    }
     const selector=$('titulos');
     if(selector){
      selector.replaceChildren(...datos.textos.titulos.map(t=>new Option(t,t)),new Option('Escribir otro título','',false,false));
