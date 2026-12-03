@@ -3,11 +3,9 @@ const {calcularNeto}=require('./neto-fiscal.cjs');
 const escapar=texto=>String(texto??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const diputado='https://www.diputados.gob.mx/LeyesBiblio';
-const inegi='https://www.inegi.org.mx/contenidos/saladeprensa/boletines/2024/EDN/EDN2023.pdf';
 const connelly='https://www.supremecourt.gov/opinions/23pdf/23-146_i42j.pdf';
 const marcos='https://blog.growthinstitute.com/es/como-pasar-de-emprendedor-a-ceo';
-const denue='https://www.inegi.org.mx/app/mapa/denue/';
-const rpc='https://rpc.economia.gob.mx/';
+const venta='https://www.sba.gov/business-guide/manage-your-business/close-or-sell-your-business';
 const narrativa={
  clave:{
   titulo:'¿Quién sostiene el negocio si falta la persona clave?',
@@ -71,18 +69,36 @@ function grafica(estudios,importe){
  return `<svg viewBox="0 0 680 193" role="img" aria-label="Gráfica anual de primas acumuladas y valor en efectivo proyectado">
  ${[0,0.5,1].map(f=>`<line x1="82" x2="656" y1="${y(max*f)}" y2="${y(max*f)}" stroke="#cbd8e2"/><text x="78" y="${y(max*f)+4}" text-anchor="end" font-size="10">${escapar(importe(Math.round(max*f)))}</text>`).join('')}
  ${lineas}<text x="82" y="182" font-size="11">Inicio</text><text x="656" y="182" font-size="11" text-anchor="end">Año ${ultimo}</text></svg>
- <p class="nota">${estudios.length===2?'Azul: estudio A · Naranja: estudio B. ':''}Línea continua: efectivo proyectado · Línea punteada: primas acumuladas.</p>`;
+ <p class="nota">${estudios.length===2?'Azul: opción A · Naranja: opción B. ':''}Línea continua: efectivo proyectado · Línea punteada: primas acumuladas.</p>`;
+}
+
+function graficaFiscal(filas,importe){
+ const max=Math.max(1,...filas.map(f=>f.prima));
+ const x=i=>85+i/Math.max(1,filas.length-1)*555;
+ const y=valor=>110-valor/max*84;
+ const puntos=campo=>filas.map((f,i)=>`${x(i).toFixed(1)},${y(f[campo]).toFixed(1)}`).join(' ');
+ const ultimo=filas.at(-1);
+ return `<figure class="grafica-fiscal">
+ <figcaption><b>Prima anual y desembolso neto</b><span><i></i> Prima GNP <i></i> Neto estimado</span></figcaption>
+ <svg viewBox="0 0 666 137" role="img" aria-label="Gráfica de la prima y el desembolso neto por año de aportación">
+ ${[0,0.5,1].map(f=>`<path d="M85 ${y(max*f)}H640" stroke="#d3dfe6"/>
+ <text x="80" y="${y(max*f)+4}" text-anchor="end" font-size="10">${escapar(importe(Math.round(max*f)))}</text>`).join('')}
+ <polyline points="${puntos('prima')}" fill="none" stroke="#dc650e" stroke-width="3"/>
+ <polyline points="${puntos('neto')}" fill="none" stroke="#103a62" stroke-width="3"/>
+ <text x="85" y="128" font-size="10">Año ${filas[0].anio}</text>
+ ${filas.length>1?`<text x="640" y="128" font-size="10" text-anchor="end">Año ${ultimo.anio}</text>`:''}</svg>
+ </figure>`;
 }
 
 function hojasFiscales(estudios,perfil){
  if(!perfil)return [];
  const hojas=[];
  for(const [i,estudio] of estudios.entries()){
-  const {filas,total}=calcularNeto(estudio.tabla,perfil);
+  const {filas,total}=calcularNeto(estudio.tabla.filter(f=>f.aportacion>0),perfil);
   const importe=formato('MXN');
-  const nombre=estudios.length===1?'Estudio GNP':'Estudio '+(i?'B':'A');
-  for(let inicio=0;inicio<filas.length;inicio+=18){
-   const grupo=filas.slice(inicio,inicio+18);
+  const nombre=estudios.length===1?'GNP':'GNP · Opción '+(i?'B':'A');
+  for(let inicio=0;inicio<filas.length;){
+   const grupo=filas.slice(inicio,inicio+(inicio?18:12));
    hojas.push(`<div class="marca">EJERCICIO FISCAL ILUSTRATIVO · ${nombre} · MXN</div>
    <h2>Desembolso neto estimado${inicio?' · Continuación':''}</h2>
    <p class="nota">Supuestos del perfil: base ISR ${perfil.baseIsr}% de la prima y tasa marginal ${perfil.tasaIsr}%. Base PTU ${perfil.basePtu}% de la prima y reducción efectiva ${perfil.tasaPtu}%.</p>
@@ -90,16 +106,19 @@ function hojasFiscales(estudios,perfil){
     <div>Primas pagadas a GNP<strong>${importe(total.prima)}</strong></div>
     <div>Efecto estimado en ISR<strong>${importe(total.isr)}</strong></div>
     <div>Reducción estimada de PTU<strong>${importe(total.ptu)}</strong></div>
+    <div>Beneficio fiscal estimado<strong>${importe(total.prima-total.neto)}</strong></div>
     <div>Desembolso neto del plan<strong>${importe(total.neto)}</strong></div>
    </div>
+   ${inicio?'':graficaFiscal(filas,importe)}
    <table class="tabla-fiscal" aria-label="Desembolso neto por año"><thead><tr>
-    <th>Año</th><th>Prima GNP</th><th>Efecto ISR</th><th>Reducción PTU</th><th>Desembolso neto</th>
+    <th>Año</th><th>Prima GNP</th><th>Efecto ISR</th><th>Reducción PTU</th><th>Beneficio total</th><th>Desembolso neto</th>
    </tr></thead><tbody>
-   ${grupo.map(f=>`<tr><th scope="row">${f.anio}</th><td>${importe(f.prima)}</td><td>${importe(f.isr)}</td><td>${importe(f.ptu)}</td><td class="neto">${importe(f.neto)}</td></tr>`).join('')}
+   ${grupo.map(f=>`<tr><th scope="row">${f.anio}</th><td>${importe(f.prima)}</td><td>${importe(f.isr)}</td><td>${importe(f.ptu)}</td><td>${importe(f.prima-f.neto)}</td><td class="neto">${importe(f.neto)}</td></tr>`).join('')}
    </tbody></table>
    <p class="nota">La empresa paga a GNP la prima completa. El neto resta el efecto estimado de ISR y de PTU. Una PTU menor también reduce el monto que se resta para determinar el ISR. Por eso el efecto en ISR se calcula sobre la deducción supuesta de la prima menos la reducción estimada de PTU.</p>
    <p class="nota">El ejercicio aproxima ambos efectos en el mismo periodo. El resultado real depende del régimen, la utilidad, el reparto aplicable y cuándo se paga la PTU. Las cifras suman las primas anuales visibles de GNP y pueden diferir del acumulado impreso por redondeo.</p>
    <p class="nota fuentes"><a href="${diputado}/pdf/LISR.pdf">LISR, art. 9</a> · <a href="${diputado}/pdf/LFT.pdf">Ley Federal del Trabajo, arts. 117 a 127</a></p>`);
+   inicio+=grupo.length;
   }
  }
  return hojas;
@@ -114,7 +133,7 @@ function vista(modelo,logos={},opciones={}){
  const detalleFiscal=hojasFiscales(estudios,opciones.perfilFiscal);
  const cabecera=`<header>${logos.quillum?`<img src="${escapar(logos.quillum)}" alt="QUILLUM">`:'<b>QUILLUM</b>'}${logos.gnp&&estudios.length?`<img src="${escapar(logos.gnp)}" alt="GNP">`:''}</header>`;
  const pie=n=>`<footer>QUILLUM SEGUROS Y FIANZAS · PROPUESTA ILUSTRATIVA <b>${n}/${2+detalleFiscal.length}</b></footer>`;
- const referencias=`<p class="nota fuentes">Fuentes: <a href="${inegi}">INEGI · EDN 2023</a> · <a href="${diputado}/pdf/LISR.pdf">LISR, arts. 18 y 27</a> · <a href="${diputado}/regley/Reg_LISR_060516.pdf">Reglamento de la LISR, art. 51</a> · <a href="${marcos}">Daniel Marcos · Cómo pasar de emprendedor a CEO</a> · <a href="${denue}">DENUE</a> · <a href="${rpc}">Registro Público de Comercio</a>${tema==='socios'?` · <a href="${connelly}">Corte Suprema de EE. UU. · Connelly (2024)</a>`:''}</p>`;
+ const referencias=`<p class="nota fuentes">Fuentes · <a href="${diputado}/pdf/LISR.pdf">LISR, arts. 18 y 27</a> · <a href="${diputado}/regley/Reg_LISR_060516.pdf">Reglamento de la LISR, art. 51</a> · <a href="${marcos}">Daniel Marcos · Cómo pasar de emprendedor a CEO</a> · <a href="${venta}">SBA · Preparar la venta de una empresa</a>${tema==='socios'?` · <a href="${connelly}">Corte Suprema de EE. UU. · Connelly (2024)</a>`:''}</p>`;
  const fiscalHtml=`<section class="fiscal"><h3>Implicaciones fiscales en México</h3><p>${metrica.fiscal}</p>${estudios.length?'<p>Las cifras del estudio se presentan antes de efectos fiscales.</p>':''}</section>`;
  const fin=`<p class="cierre">${escapar(cierre)}</p>`;
  const acciones=`<h3>Acuerdos que puede preparar desde hoy</h3>
@@ -124,8 +143,7 @@ function vista(modelo,logos={},opciones={}){
  if(estudios.length){
   const moneda=estudios[0].campos.moneda.valor.replace(/^DOLARES$/,'USD'),importe=formato(moneda);
   const filas=[
-   ['Tipo de estudio',m=>m.tipoEstudio||'Dotal de GNP'],
-   ['Edad inicial ilustrada',m=>m.tabla[0].edad+' años'],
+   ['Plan',m=>m.tipoEstudio?.replace(/^Dotal de GNP$/,'Dotal')||'Dotal'],
    ['Plazo del plan',m=>m.campos.plazoPlan.valor+' años'],
    ['Plazo de aportaciones',m=>m.campos.plazoPago.valor+' años'],
    ['Prima anual inicial',m=>importe(m.tabla[0].aportacion)],
@@ -137,11 +155,11 @@ function vista(modelo,logos={},opciones={}){
    const acreditadas=m.coberturas.filter(c=>['invalidez','exencion'].includes(c.tipo));
    return acreditadas.length?`<p class="nota"><b>${estudios.length===2?'Estudio '+(i?'B':'A')+' · ':''}Invalidez acreditada</b> · ${acreditadas.map(c=>escapar(c.nombre)+(c.suma?' · suma inicial '+importe(c.suma):'')).join(' · ')}.</p>`:'';
   }).join('');
-  cifras=`<section class="hoja hoja-datos">${cabecera}<div class="marca">ILUSTRACIONES GNP · ${escapar(moneda)}</div>
-  <h2>${estudios.length===2?'Compare los dos estudios':'Qué muestra el estudio'}</h2>
+  cifras=`<section class="hoja hoja-datos">${cabecera}<h2>${estudios.length===2?'Comparativo de planes':'Resumen del plan'}</h2>
+  <p class="nota">Importes en ${escapar(moneda)}.</p>
   ${tema==='socios'?'<p class="nota">Los estudios Dotal ilustran las primas y la protección. El convenio de socios define la compra de participaciones.</p>':''}
   ${estudios.some(m=>m.tipoEstudio==='Dotal de GNP')?'<p class="nota">Los importes del Dotal se usan como referencia. La ilustración por sí sola no acredita una póliza de Técnicos y Dirigentes ni su tratamiento fiscal.</p>':''}
-  <table aria-label="Datos del estudio"><thead><tr><th>Concepto</th>${estudios.map((_,i)=>`<th>${estudios.length===1?'Estudio GNP':i?'Estudio B':'Estudio A'}</th>`).join('')}</tr></thead><tbody>
+  <table aria-label="Datos del estudio"><thead><tr><th>Concepto</th>${estudios.map((_,i)=>`<th>${estudios.length===1?'GNP':i?'GNP · Opción B':'GNP · Opción A'}</th>`).join('')}</tr></thead><tbody>
   ${filas.map(([etiqueta,leer])=>`<tr><th scope="row">${etiqueta}</th>${estudios.map(m=>`<td>${escapar(leer(m))}</td>`).join('')}</tr>`).join('')}</tbody></table>
   <h3>Cómo evolucionan las primas y el efectivo</h3>${grafica(estudios,importe)}
   <p class="nota">La gráfica usa cada horizonte original. El valor en efectivo es proyectado. La protección por fallecimiento es una cobertura separada.</p>
@@ -156,10 +174,15 @@ function vista(modelo,logos={},opciones={}){
  .pregunta,.dato,.paso,.fiscal,.cierre{padding:10px 12px;border-radius:8px}.pregunta{font-weight:bold;background:#fff1e5;border-left:4px solid #ec700e;margin:16px 0}
  .pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0}.paso{background:#edf5fa}.paso p{font-size:13px}.hoja-datos .pasos{margin:6px 0}.hoja-datos .paso{padding:6px 8px}.hoja-datos .paso h3{font-size:12px;margin:4px 0}.hoja-datos .paso p{font-size:11px;margin:3px 0}
  .etapas{margin:10px 0}.etapas>p{margin:3px 0 6px}.niveles{display:flex;gap:8px}.niveles article{flex:1;background:#f1f6fa;padding:8px;border-radius:7px;font-size:11px}.niveles p{margin:4px 0 0}.dato{background:#edf5fa;font-size:12px}.dato p{margin:4px 0}.dato h3{color:#9c4909}.fiscal{background:#fff4e9;margin:10px 0}.fiscal h3{margin:0 0 6px}.fiscal p{font-size:11px;margin:5px 0}
- .totales-fiscales{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0}
+ .totales-fiscales{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:12px 0}
  .totales-fiscales>div{padding:9px 7px;background:#edf5fa;border-radius:8px;font-size:10px}
  .totales-fiscales strong{display:block;font-size:16px;margin-top:5px;overflow-wrap:anywhere}
  .totales-fiscales>div:last-child{background:#103a62;color:white}.tabla-fiscal td,.tabla-fiscal th{padding:5px 6px}
+ .grafica-fiscal{margin:10px 0;padding:9px 10px;background:#f1f6fa;border-radius:8px}
+ .grafica-fiscal figcaption{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:12px}
+ .grafica-fiscal figcaption span{font-size:10px}.grafica-fiscal i{display:inline-block;width:10px;height:3px;background:#dc650e;vertical-align:middle;margin:0 4px 0 7px}.grafica-fiscal i:nth-of-type(2){background:#103a62}
+ .grafica-fiscal svg{height:126px}
+ .dato ul{margin:5px 0;padding-left:18px}.dato li{margin:4px 0;line-height:1.35}
  .tabla-fiscal .neto{font-weight:bold;background:#fff2e5}
  .comentarios{padding:9px 12px;margin:10px 0;background:#f1f6fa;border-left:3px solid #ec700e}.comentarios h3{margin:0}.comentarios p{margin:4px 0 0;font-size:12px}.cierre{background:#092e50;color:white}.nota{font-size:10.5px;color:#465e71}.fuentes a{color:#103a62}footer{position:absolute;bottom:22px;left:35px;right:35px;font-size:10px;color:#456278}footer b{float:right}
  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:12px}tr:nth-child(even){background:#f1f6fa}th,td{text-align:left;padding:7px;border-bottom:1px solid #d3dfe6}thead th{color:white;background:#103a62}svg{width:100%;height:176px;display:block}
@@ -174,9 +197,12 @@ function vista(modelo,logos={},opciones={}){
  <section class="etapas"><h3>¿En qué etapa está su empresa?</h3>
  <p class="nota">Primeras tres etapas del modelo de Daniel Marcos sobre cómo evoluciona el liderazgo.</p>
  <div class="niveles">${etapas.map(({titulo,texto})=>`<article><b>${titulo}</b><p>${texto}</p></article>`).join('')}</div></section>
- <aside class="dato"><h3>Qué muestran los datos</h3>
- <p><b>México.</b> INEGI estima que cerraron <b>1.4 millones de establecimientos</b> micro, pequeños y medianos entre mayo de 2019 y mayo de 2023 en manufactura, comercio y servicios privados no financieros. El estudio no permite saber cuántos cierres ocurrieron por la muerte del dueño o de una persona clave.</p>
- <p>Para estudiar ese riesgo en México, se puede dar seguimiento a casos documentados y contrastar la operación de los establecimientos en DENUE con los cambios societarios inscritos en el Registro Público de Comercio.</p></aside>
+ <aside class="dato"><h3>¿Podría seguir operando la empresa si usted faltara?</h3>
+ <p>Daniel Marcos plantea que, al crecer, el dueño pasa de ejecutar a delegar y luego a dirigir líderes. La prueba es si el equipo puede tomar decisiones sin depender de usted.</p>
+ <ul><li><b>Operación.</b> Defina quién atiende clientes, conserva proveedores y puede autorizar compras, nómina y pagos.</li>
+ <li><b>Liquidez.</b> Estime el impacto de perder ventas, pagar gastos fijos y formar un relevo. El seguro puede aportar recursos a la empresa ante un siniestro cubierto.</li>
+ <li><b>Venta o sucesión.</b> Antes de negociar, documente procesos, contratos y estados financieros. Acuerde quién toma el mando o compra la participación y con qué recursos.</li></ul>
+ </aside>
  ${opciones.comentarios?`<aside class="comentarios"><h3>Comentarios del asesor</h3><p>${escapar(opciones.comentarios)}</p></aside>`:''}
  ${pie(1)}</section>${cifras}
  ${detalleFiscal.map((html,i)=>`<section class="hoja">${cabecera}${html}${pie(3+i)}</section>`).join('')}

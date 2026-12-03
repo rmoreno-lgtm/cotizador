@@ -27,7 +27,7 @@ test('Reconoce el plazo narrado del estudio y compara dos opciones sin mezclar e
   assert.equal(m.campos.plazoPlan.valor,'10');
  }
  const html=vista({tema:'clave',enfoque:'salida',estudios});
- assert.match(html,/Estudio A.*Estudio B/);
+ assert.match(html,/GNP · Opción A.*GNP · Opción B/);
  assert.match(html,/Primas acumuladas al final<\/th><td>\$2,000<\/td><td>\$3,000/);
  assert.match(html,/Efectivo proyectado al vencimiento<\/th><td>\$1,800<\/td><td>\$2,700/);
  assert.equal(html.match(/<polyline /g).length,4);
@@ -50,9 +50,9 @@ test('Selecciona la etapa sin atribuir cierres mexicanos al fallecimiento e iden
  assert.match(html,/2 · Grow-up/);
  assert.doesNotMatch(html,/1 · Start-up|3 · Scale-up|contador/);
  assert.match(html,/hasta el 100% si el plan cumple/);
- assert.match(html,/El estudio no permite saber cuántos cierres/);
- assert.match(html,/Registro Público de Comercio/);
- assert.doesNotMatch(html,/Noruega|Becker/);
+ assert.match(html,/Daniel Marcos plantea/);
+ assert.match(html,/Venta o sucesión/);
+ assert.doesNotMatch(html,/Noruega|Becker|1\.4 millones|INEGI/);
  await assert.rejects(cargar([],{tema:'clave',enfoque:'sucesion',etapa:'desconocida'}),/Selecciona una etapa/);
 });
 
@@ -73,6 +73,8 @@ test('El neto por estudio ajusta el ISR por la reducción estimada de PTU y cons
  assert.equal(html.match(/aria-label="Desembolso neto por año"/g).length,2);
  assert.match(html,/Desembolso neto del plan<strong>\$1,260/);
  assert.match(html,/Desembolso neto del plan<strong>\$1,890/);
+ assert.equal(html.match(/aria-label="Gráfica de la prima y el desembolso neto por año de aportación"/g).length,2);
+ assert.match(html,/Beneficio fiscal estimado<strong>\$740/);
  assert.doesNotMatch(vista({tema:'clave',enfoque:'salida',estudios}),/aria-label="Desembolso neto por año"/);
 });
 
@@ -88,5 +90,8 @@ test('Acepta Dotal general y aplica textos variables con comentarios escapados',
  const html=vista(modelo,{}, {titulo:'Título editable',parrafo:'Texto de portada editable',frase:'Cierre editable',comentarios:'Comentario <privado>'});
  for(const texto of ['Título editable','Texto de portada editable','Cierre editable','Comentarios del asesor','Comentario &lt;privado&gt;'])assert.ok(html.includes(texto));
  assert.match(html,/no acredita una póliza de Técnicos y Dirigentes/);
+ assert.match(html,/<th>GNP<\/th>/);
+ assert.match(html,/<th scope="row">Plan<\/th><td>Dotal<\/td>/);
+ assert.doesNotMatch(html,/ILUSTRACIONES GNP|Edad inicial|Tipo de estudio/);
  assert.throws(()=>analizar('GNP\nTrasciende'),/Dotal GNP/);
 });
