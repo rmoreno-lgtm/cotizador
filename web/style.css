@@ -31,3 +31,7 @@
 #hombre-clave-estado-accion:empty{display:none}
 #hombre-clave-enlaces-propuesta a:not([hidden]){display:inline-block;margin:0 16px 4px 0}
 @media(max-width:650px){#hombre-clave-editar .perfil-fiscal-campos{grid-template-columns:1fr}}
+#hombre-clave-editar .portadas{border:1px solid #d3dfe6;border-radius:8px;padding:10px 14px;margin:0 0 14px}
+#hombre-clave-editar .portadas legend{font-weight:bold;padding:0 6px}
+#hombre-clave-editar .portadas label{display:flex;gap:10px;align-items:flex-start;font-weight:400;line-height:1.4;margin:0 0 10px}
+#hombre-clave-editar .portadas input{width:18px;height:18px;flex:0 0 auto;margin-top:2px}
