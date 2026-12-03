@@ -142,6 +142,7 @@ function hojasAnuales(estudios,perfil){
  return hojas;
 }
 
+const CARGA_COMPLETA=420,CARGA_MAXIMA=900;
 function vista(modelo,logos={},opciones={}){
  const {tema,enfoque,estudios,etapa='general'}=modelo;
  const etapas=Object.hasOwn(ETAPAS,etapa)?[ETAPAS[etapa]]:Object.values(ETAPAS);
@@ -149,6 +150,9 @@ function vista(modelo,logos={},opciones={}){
  const sugeridos=textosSugeridos(modelo);
  const titulo=opciones.titulo||sugeridos.titulo,cierre=opciones.frase||sugeridos.frase;
  const detalleAnual=hojasAnuales(estudios,opciones.perfilFiscal);
+ // Texto variable de la portada: si el asesor escribe mucho, el bloque de datos se reduce para no desbordar la hoja.
+ const propio=opciones.parrafo&&opciones.parrafo!==sugeridos.parrafo;
+ const carga=(propio?opciones.parrafo.length+metrica.texto.length:0)+(opciones.comentarios||'').length+(tema==='socios'?260:0)+Math.max(0,titulo.length-60)*4;
  const cabecera=`<header>${logos.quillum?`<img src="${escapar(logos.quillum)}" alt="QUILLUM">`:'<b>QUILLUM</b>'}${logos.gnp&&estudios.length?`<img src="${escapar(logos.gnp)}" alt="GNP">`:''}</header>`;
  const pie=n=>`<footer>QUILLUM SEGUROS Y FIANZAS · PROPUESTA ILUSTRATIVA <b>${n}/${2+detalleAnual.length}</b></footer>`;
  const referencias=`<p class="nota fuentes">Fuentes · <a href="${diputado}/pdf/LISR.pdf">LISR, arts. 18 y 27</a> · <a href="${diputado}/regley/Reg_LISR_060516.pdf">Reglamento de la LISR, art. 51</a> · <a href="${marcos}">Daniel Marcos · Cómo pasar de emprendedor a CEO</a> · <a href="${venta}">SBA · Preparar la venta de una empresa</a>${tema==='socios'?` · <a href="${connelly}">Corte Suprema de EE. UU. · Connelly (2024)</a>`:''}</p>`;
@@ -205,6 +209,11 @@ function vista(modelo,logos={},opciones={}){
  .dato ul{margin:5px 0;padding-left:18px}.dato li{margin:4px 0;line-height:1.35}
  .tabla-fiscal{font-size:11px}.tabla-fiscal .sin-prima{color:#516679;background:#f7f9fb}
  .tabla-fiscal .neto{font-weight:bold;background:#fff2e5}
+ .por-que{margin:12px 0 0}.por-que h3{margin:0 0 7px}.por-que>p{font-size:12px;margin:7px 0}
+ .cifras-clave{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .cifras-clave>div{background:#fff2e5;border-radius:8px;padding:9px 10px;font-size:11px;line-height:1.35;color:#092e50}
+ .cifras-clave strong{display:block;font-family:Georgia,serif;font-size:26px;color:#c2570c;margin-bottom:3px}
+ .cifras-clave span{display:block;margin-top:5px;font-size:9.5px;color:#5b6f80}
  .comentarios{padding:9px 12px;margin:10px 0;background:#f1f6fa;border-left:3px solid #ec700e}.comentarios h3{margin:0}.comentarios p{margin:4px 0 0;font-size:12px}.cierre{background:#092e50;color:white}.nota{font-size:10.5px;color:#465e71}.fuentes a{color:#103a62}footer{position:absolute;bottom:22px;left:35px;right:35px;font-size:10px;color:#456278}footer b{float:right}
  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:12px}tr:nth-child(even){background:#f1f6fa}th,td{text-align:left;padding:7px;border-bottom:1px solid #d3dfe6}thead th{color:white;background:#103a62}svg{width:100%;height:176px;display:block}
  @media screen and (max-width:793px){.hoja{width:100%;min-height:100vh}.pasos{grid-template-columns:1fr}}
@@ -224,6 +233,15 @@ function vista(modelo,logos={},opciones={}){
  <li><b>Liquidez.</b> Estime el impacto de perder ventas, pagar gastos fijos y formar un relevo. El seguro puede aportar recursos a la empresa ante un siniestro cubierto.</li>
  <li><b>Venta o sucesión.</b> Antes de negociar, documente procesos, contratos y estados financieros. Acuerde quién toma el mando o compra la participación y con qué recursos.</li></ul>
  </aside>
+ ${carga<=CARGA_MAXIMA?`<section class="por-que"><h3>¿Por qué es una decisión de negocio y no un gasto?</h3>
+ <div class="cifras-clave">
+  <div><strong>84%</strong>de las empresas familiares en México no tiene plan de sucesión y 64% no cuenta con planes de emergencia.<span>IFEM · Tecnológico de Monterrey</span></div>
+  <div><strong>16%</strong>tiene un plan de sucesión, aunque más de 90% lo considera vital para la continuidad del negocio.<span>PwC · Empresas Familiares en México 2014</span></div>
+  <div><strong>38%</strong>de los pequeños negocios no tendría recursos suficientes para seguir operando si el dueño falleciera de forma inesperada.<span>New York Life · encuesta 2017, EE. UU.</span></div>
+ </div>
+ ${carga<=CARGA_COMPLETA?'<p>La empresa asegura su edificio, su inventario y sus vehículos, pero muchas veces no asegura a la persona que genera las ventas, sostiene las relaciones con clientes y bancos o toma las decisiones. El seguro de Hombre Clave no sustituye el plan de sucesión: le da a la empresa liquidez y tiempo para ejecutarlo si esa persona falta antes de lo previsto.</p>':''}
+ <p class="nota fuentes">Fuentes · <a href="https://amp.milenio.com/negocios/84-empresas-familiares-carecen-plan-sucesion">IFEM, Tec de Monterrey (vía Milenio)</a> · <a href="https://forbes.com.mx/?p=146279">PwC, Encuesta a Empresas Familiares en México 2014 (vía Forbes México)</a> · <a href="https://insurancenewsnet.com/oarticle/survey-examines-small-business-insurance-gap">New York Life, Small Business Insurance Gap 2017</a></p>
+ </section>`:''}
  ${opciones.comentarios?`<aside class="comentarios"><h3>Comentarios del asesor</h3><p>${escapar(opciones.comentarios)}</p></aside>`:''}
  ${pie(1)}</section>
  ${detalleAnual.map((html,i)=>`<section class="hoja">${cabecera}${html}${pie(2+i)}</section>`).join('')}

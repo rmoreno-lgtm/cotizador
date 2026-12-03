@@ -142,3 +142,12 @@ test('La tabla anual muestra el seguro de vida de cada año',()=>{
  const inicio=html.indexOf('class="tabla-fiscal"'),tabla=html.slice(inicio,html.indexOf('</table>',inicio));
  assert.equal((tabla.match(/<tr[^>]*><th scope="row">/g)||[]).length,estudio.tabla.length);
 });
+
+test('La portada incluye datos de por qué contar con el seguro y se reduce con textos largos',()=>{
+ const corta=vista({tema:'clave',enfoque:'continuidad',estudios:[]});
+ assert.match(corta,/¿Por qué es una decisión de negocio y no un gasto\?/);
+ assert.match(corta,/84%[\s\S]*16%[\s\S]*38%/);
+ assert.match(corta,/no sustituye el plan de sucesión/);
+ const larga=vista({tema:'socios',enfoque:'continuidad',estudios:[]},{},{comentarios:'c'.repeat(320),parrafo:'p'.repeat(650)});
+ assert.doesNotMatch(larga,/¿Por qué es una decisión de negocio/);
+});
