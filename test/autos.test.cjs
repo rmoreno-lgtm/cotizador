@@ -51,7 +51,8 @@ test('La presentación pone a GNP primero, marca estrellas y cabe en una hoja de
  const orden=[...html.matchAll(/<th(?: class="reco")?>(GNP|AXA|Chubb|Quálitas)<\/th>/g)].map(m=>m[1]);
  assert.deepEqual(orden,['GNP','AXA','Chubb','Quálitas']);
  assert.match(html,/★ Más barata/);assert.match(html,/★ Mejor cobertura/);
- assert.match(html,/<b>12<\/b> meses sin intereses/);
+ assert.match(html,/Hasta 12 meses sin intereses/);
+ assert.match(html,/Descuentos aplicados:<\/b> <b>GNP<\/b> Cliente integral \$1,512 · Campañas \$1,769/);
  assert.match(html,/Cliente &lt;prueba&gt;/);
  assert.match(html,/Recomendación QUILLUM: GNP/);
  assert.match(html,/Incluido en Daños materiales/);

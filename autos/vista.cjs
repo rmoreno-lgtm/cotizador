@@ -71,7 +71,7 @@ function vista(modelo,logos={},opciones={}){
    <div class="sellos">${sellos||'&nbsp;'}</div>
    <p class="precio">${pesos(h.contado)}<span>pago de contado · IVA incluido</span></p>
    <p class="formas">${formas||'Pago anual'}</p>
-   ${meses?`<p class="msi"><b>${meses}</b> meses sin intereses</p>`:hayMsi?'<p class="msi vacio" aria-hidden="true">&nbsp;</p>':''}
+   ${meses?`<p class="msi">Hasta ${meses} meses sin intereses</p>`:hayMsi?'<p class="msi vacio" aria-hidden="true">&nbsp;</p>':''}
    <div class="suma${sa(h)===maxSa?' mayor':''}"><span>Suma asegurada</span><b>${pesos(sa(h))}</b></div>
    <dl><dt>Deducible DM · Robo</dt><dd>${h.celdas.dm.deducible?.porcentaje??'—'}% · ${h.celdas.rt.deducible?.porcentaje??'—'}%</dd>
    <dt>Servicio</dt><dd class="estrellas" aria-label="${h.servicio} de 5">${'★'.repeat(h.servicio)}<i>${'★'.repeat(5-h.servicio)}</i></dd></dl>
@@ -80,6 +80,7 @@ function vista(modelo,logos={},opciones={}){
  const sumas=lista.map(h=>h.celdas.dm.suma||0).filter(Boolean);
  const difSuma=sumas.length>1?Math.max(...sumas)-Math.min(...sumas):0;
  const otras=lista.filter(h=>h.otras.length).map(h=>`<b>${escapar(h.nombre)}:</b> ${escapar(h.otras.map(o=>o.replace(/\s+x\s+aa$/i,'').toLowerCase()).join(', '))}`).join(' · ');
+ const descuentos=lista.filter(h=>h.descuentos?.length).map(h=>`<b>${escapar(h.nombre)}</b> ${h.descuentos.map(d=>escapar(d.nombre.toLowerCase().replace(/^\w/,c=>c.toUpperCase()))+' '+pesos(d.monto)).join(' · ')}`).join(' · ');
  const motivos=razones(idRecomendada,recomendada,lista,masBarata,mejorCobertura);
  const vigencias=lista.map(h=>h.vigenciaDias?`${h.nombre} ${h.vigenciaDias} días`:h.vigenciaTexto?`${h.nombre} hasta el ${h.vigenciaTexto.toLowerCase()}`:'').filter(Boolean).join(' · ');
  const cols=lista.length;
@@ -100,7 +101,7 @@ function vista(modelo,logos={},opciones={}){
  .precio{font-size:22px;font-weight:bold;margin:2px 0 0;color:#092e50}.precio span{display:block;font-size:9px;font-weight:normal;color:#5b6f80}
  .formas{font-size:9.5px;color:#30506a;margin:4px 0 0;min-height:24px}
  .msi.vacio{visibility:hidden}
- .msi{display:block;margin:6px 0 0;background:#1f9d55;color:#fff;border-radius:7px;font-size:10.5px;font-weight:bold;padding:4px 6px;text-align:center;box-shadow:0 1px 0 #11743a;white-space:nowrap;height:25px;line-height:17px}.msi b{font-size:14px;line-height:1}
+ .msi{display:inline-block;margin:5px 0 0;background:#1f9d55;color:#fff;border-radius:6px;font-size:9.5px;font-weight:bold;padding:2px 7px;height:18px;line-height:14px}
  .suma{margin:7px 0 0;padding:5px 7px;border-radius:7px;background:#eef4f8;border:1px solid #d3dfe6}.suma span{display:block;font-size:8.5px;color:#49677e;text-transform:uppercase;letter-spacing:.06em}.suma b{font-size:15px}.suma i{display:block;font-style:normal;font-size:8.5px;color:#5b6f80}.suma.mayor{background:#e3f6ea;border-color:#9fd8b4}
  td small.falta{color:#b3392f}
  dl{margin:6px 0 0;display:grid;grid-template-columns:1fr auto;gap:3px 6px;font-size:9.5px}dt{color:#5b6f80}dd{margin:0;font-weight:bold;text-align:right}
@@ -129,6 +130,7 @@ function vista(modelo,logos={},opciones={}){
  <h2>Coberturas</h2>
  <table aria-label="Coberturas por aseguradora"><thead><tr><th>Cobertura</th>${lista.map(h=>`<th${h===recomendada?' class="reco"':''}>${escapar(h.nombre)}</th>`).join('')}</tr></thead>
  <tbody><tr class="sa"><th>Suma asegurada<small>Valor por el que se asegura el auto</small></th>${lista.map(h=>`<td><b>${pesos(sa(h))}</b></td>`).join('')}</tr>${VISIBLES.map(r=>`<tr><th>${escapar(r.nombre)}<small>${escapar(r.ayuda)}</small></th>${lista.map(h=>celda(h,r)).join('')}</tr>`).join('')}</tbody></table>
+ ${descuentos?`<p class="nota"><b>Descuentos aplicados:</b> ${descuentos}. Ya están incluidos en el precio mostrado.</p>`:''}
  ${otras?`<p class="nota"><b>Coberturas adicionales:</b> ${otras}.</p>`:''}
  ${difSuma?`<p class="nota"><b>Suma asegurada:</b> cada aseguradora valúa el auto distinto (diferencia de ${pesos(difSuma)}). A mayor suma asegurada, mayor indemnización en pérdida total o robo.</p>`:''}
  <p class="nota"><b>Extensión de RC:</b> la responsabilidad civil del asegurado lo acompaña cuando maneja otro auto particular que no es el suyo. <b>Accidentes al conductor:</b> indemnización fija para los beneficiarios si el conductor fallece en un accidente con el auto asegurado (según la compañía, también paga una parte por pérdida de miembros o de la vista). Es distinta de Gastos médicos ocupantes, que paga la atención médica de todos los que viajan en el auto.</p>
