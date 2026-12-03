@@ -97,7 +97,8 @@ function registrar(app,{base,env,limpiarError}){
     const s=Number(cuerpo.servicio?.[k]||4);if(!Number.isInteger(s)||s<1||s>5)throw Error('El servicio se califica de 1 a 5.');servicio[k]=s;
    }
    const recomendada=cuerpo.recomendada&&claves.includes(cuerpo.recomendada)?cuerpo.recomendada:'';
-   b.opciones={cliente,msi,servicio,recomendada};
+   const mejorCobertura=cuerpo.mejorCobertura==='ninguna'||claves.includes(cuerpo.mejorCobertura)?cuerpo.mejorCobertura:'';
+   b.opciones={cliente,msi,servicio,recomendada,mejorCobertura};
    res.json({ok:true});
   }catch(e){res.status(400).json({error:limpiarError(e,env)});}
  });

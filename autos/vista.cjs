@@ -50,7 +50,9 @@ function vista(modelo,logos={},opciones={}){
  const {masBarata:idBarata,mejorCobertura:idCobertura,recomendada:idAuto}=recomendar(lista,servicio);
  const idRecomendada=opciones.recomendada&&lista.some(h=>h.aseguradora===opciones.recomendada)?opciones.recomendada:idAuto;
  const por=id=>lista.find(h=>h.aseguradora===id);
- const masBarata=por(idBarata),mejorCobertura=por(idCobertura),recomendada=por(idRecomendada);
+ const elegida=opciones.mejorCobertura;
+ const masBarata=por(idBarata),recomendada=por(idRecomendada);
+ const mejorCobertura=elegida==='ninguna'?null:(elegida&&por(elegida))||por(idCobertura);
  const base=por('gnp')||lista[0];
  const vehiculo=[base.vehiculo,base.modelo].filter(Boolean).join(' ');
  const fecha=new Intl.DateTimeFormat('es-MX',{dateStyle:'long',timeZone:'America/Monterrey'}).format(new Date());
@@ -81,7 +83,7 @@ function vista(modelo,logos={},opciones={}){
  const difSuma=sumas.length>1?Math.max(...sumas)-Math.min(...sumas):0;
  const otras=lista.filter(h=>h.otras.length).map(h=>`<b>${escapar(h.nombre)}:</b> ${escapar(h.otras.map(o=>o.replace(/\s+x\s+aa$/i,'').toLowerCase()).join(', '))}`).join(' · ');
  const descuentos=lista.filter(h=>h.descuentos?.length).map(h=>`<b>${escapar(h.nombre)}</b> ${h.descuentos.map(d=>escapar(d.nombre.toLowerCase().replace(/^\w/,c=>c.toUpperCase()))+' '+pesos(d.monto)).join(' · ')}`).join(' · ');
- const motivos=razones(idRecomendada,recomendada,lista,masBarata,mejorCobertura);
+ const motivos=razones(idRecomendada,recomendada,lista,masBarata,elegida?null:mejorCobertura);
  const vigencias=lista.map(h=>h.vigenciaDias?`${h.nombre} ${h.vigenciaDias} días`:h.vigenciaTexto?`${h.nombre} hasta el ${h.vigenciaTexto.toLowerCase()}`:'').filter(Boolean).join(' · ');
  const cols=lista.length;
  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>QUILLUM · Comparativo de seguro de auto</title><style>

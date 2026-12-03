@@ -28,7 +28,7 @@
  }
  function opciones(){
   const leer=(campo,clave)=>document.querySelector(`[data-autos="${campo}"][data-clave="${clave}"]`)?.value;
-  return {cliente:$('cliente').value,recomendada:$('recomendada').value,
+  return {cliente:$('cliente').value,recomendada:$('recomendada').value,mejorCobertura:$('mejor-cobertura').value,
    msi:Object.fromEntries(aseguradoras.map(a=>[a.clave,Number(leer('msi',a.clave)||0)])),
    servicio:Object.fromEntries(aseguradoras.map(a=>[a.clave,Number(leer('servicio',a.clave)||4)]))};
  }
@@ -47,6 +47,7 @@
    return tr;
   });
   $('aseguradoras').replaceChildren(...filas);
+  $('mejor-cobertura').replaceChildren(new Option('Automática',''),new Option('No mostrar','ninguna'),...aseguradoras.map(a=>new Option(a.nombre,a.clave)));
   $('recomendada').replaceChildren(new Option('Automática (precio, cobertura y servicio)',''),...aseguradoras.map(a=>new Option(a.nombre,a.clave)));
  }
  $('logos-form').addEventListener('submit',e=>{e.preventDefault();void operar(async()=>{

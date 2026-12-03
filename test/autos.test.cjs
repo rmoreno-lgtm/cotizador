@@ -26,9 +26,9 @@ test('Lee precio, formas de pago y coberturas de GNP, Chubb, AXA y Quálitas',()
 
 test('Homologa coberturas: cristales incluidos en DM para Chubb y Quálitas, RC dividida de Chubb en un renglón',()=>{
  const h=Object.fromEntries(calificar(Object.values(cot)).map(x=>[x.aseguradora,x]));
- assert.equal(h.chubb.celdas.cristales.nota,'Incluido en Daños materiales');
- assert.equal(h.qualitas.celdas.cristales.nota,'Incluido en Daños materiales');
- assert.equal(h.gnp.celdas.cristales.nota,undefined);
+ assert.equal(h.chubb.celdas.cristales.dentroDe,'dm');
+ assert.equal(h.qualitas.celdas.cristales.deducible.porcentaje,20);
+ assert.equal(h.gnp.celdas.cristales.dentroDe,undefined);
  // RC Bienes y Personas de Chubb son sublímites dentro de los 3 millones: no se suman.
  assert.deepEqual([h.chubb.celdas.rc.suma,h.chubb.celdas.rc.ocupantes,h.chubb.celdas.rc.total],[300000000,100000000,400000000]);
  assert.equal(h.chubb.celdas.rc.obligatoria,true);
@@ -55,8 +55,16 @@ test('La presentación pone a GNP primero, marca estrellas y cabe en una hoja de
  assert.match(html,/Descuentos aplicados:<\/b> <b>GNP<\/b> Cliente integral \$1,512 · Campañas \$1,769/);
  assert.match(html,/Cliente &lt;prueba&gt;/);
  assert.match(html,/Recomendación QUILLUM: GNP/);
- assert.match(html,/Incluido en Daños materiales/);
+ assert.doesNotMatch(html,/Incluido en Daños materiales/);
  assert.doesNotMatch(html,/correo@|AGENTE DE PRUEBA/);
  const una=vista({cotizaciones:[cot.gnp]},{},{});
  assert.match(una,/1 cotización/);
+});
+
+test('La estrella de mejor cobertura se puede quitar o asignar',()=>{
+ const m={cotizaciones:Object.values(cot)};
+ const con=o=>(vista(m,{},{mejorCobertura:o}).match(/★ Mejor cobertura/g)||[]).length;
+ assert.equal(con(''),1);
+ assert.equal(con('ninguna'),0);
+ assert.match(vista(m,{},{mejorCobertura:'gnp'}),/GNP<\/b><\/div>\s*<div class="sellos"><span class="sello barata">★ Más barata<\/span><span class="sello cobertura">★ Mejor cobertura/);
 });
