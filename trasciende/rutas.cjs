@@ -24,7 +24,7 @@ function registrarPlan(app,{base,env,limpiarError},{ruta,nombre,leer,enfoque,emp
  let leyendo=false,redactando=false,exportando=false,proximaRedaccion=0;
  const limpiar=()=>{for(const [id,b]of borradores)if(b.expira<Date.now())borradores.delete(id);};
  const multerPlan=multer({storage:multer.memoryStorage(),limits:{
-  fileSize:40*1024*1024,files:empresa?2:1,fields:empresa?2:0,fieldSize:100
+  fileSize:40*1024*1024,files:empresa?2:1,fields:empresa?3:0,fieldSize:100
  }});
  const upload=empresa?multerPlan.array('pdf',2):multerPlan.single('pdf');
  function borrador(req,res){
@@ -56,7 +56,7 @@ function registrarPlan(app,{base,env,limpiarError},{ruta,nombre,leer,enfoque,emp
   if(redactando||Date.now()<proximaRedaccion)return res.status(429).json({error:'Espera unos segundos antes de solicitar otra redacción.'});
   redactando=true;
   try{
-   const nombreEnfoque=empresa?empresa.TEMAS[b.modelo.tema]+' · '+empresa.ENFOQUES[b.modelo.enfoque]:enfoque;
+   const nombreEnfoque=empresa?empresa.TEMAS[b.modelo.tema]+' · '+empresa.ENFOQUES[b.modelo.enfoque]+(empresa.ETAPAS[b.modelo.etapa]?' · '+empresa.ETAPAS[b.modelo.etapa].titulo:''):enfoque;
    const textos=await redactarPlan({modelo:b.modelo,nombreEnfoque,contexto:req.body?.contexto,env});
    proximaRedaccion=Date.now()+10000;res.json(textos);
   }catch(e){res.status(e.status||502).json({error:e.status?e.message:'No se pudo redactar la sugerencia.'});}

@@ -1,10 +1,11 @@
-const {TEMAS,ENFOQUES}=require('./modelo.cjs');
+const {TEMAS,ENFOQUES,ETAPAS}=require('./modelo.cjs');
 const escapar=texto=>String(texto??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const diputado='https://www.diputados.gob.mx/LeyesBiblio';
 const inegi='https://www.inegi.org.mx/contenidos/saladeprensa/boletines/2024/EDN/EDN2023.pdf';
 const connelly='https://www.supremecourt.gov/opinions/23pdf/23-146_i42j.pdf';
-const marcos='https://blog.growthinstitute.com/mbd/daniel-marcos-path-to-ceo';
+const marcos='https://blog.growthinstitute.com/es/como-pasar-de-emprendedor-a-ceo';
+const becker='https://doi.org/10.1093/rof/rfab015';
 const narrativa={
  clave:{
   titulo:'¿Quién sostiene el negocio si falta la persona clave?',
@@ -14,7 +15,7 @@ const narrativa={
    ['Ponga un monto al riesgo','Estime el costo de mantener la operación, buscar reemplazo y transferir conocimiento.'],
    ['Prepare quién toma el relevo','Defina facultades, documente procesos y asigne un responsable para la transición.']
   ],
-  fiscal:'Puede haber deducción de primas si el plan cumple el artículo 27, fracción XII, de la LISR y el artículo 51 de su Reglamento. Entre otros requisitos, el contrato debe ser temporal, de hasta veinte años y de prima nivelada; la empresa debe ser contratante y beneficiaria irrevocable, y debe existir la relación laboral o societaria prevista por el Reglamento. Las indemnizaciones y el rescate pueden ser ingresos acumulables.'
+  fiscal:'Las primas pueden ser deducibles hasta el 100% si el plan cumple el artículo 27, fracción XII, de la LISR y el artículo 51 de su Reglamento. Entre otros requisitos, el contrato debe ser temporal, de hasta veinte años y de prima nivelada. La empresa debe ser contratante y beneficiaria irrevocable, y debe existir la relación laboral o societaria prevista por el Reglamento. Las indemnizaciones y el rescate pueden ser ingresos acumulables.'
  },
  socios:{
   titulo:'¿Con quién dirigiría la empresa si su socio faltara?',
@@ -24,7 +25,7 @@ const narrativa={
    ['Definan el precio y quién compra','Acordar hoy la valuación, las condiciones de compra y el comprador reduce decisiones en plena transición.'],
    ['Alineen contrato y seguro','Revisen estatutos y convenio de socios, quién será titular y beneficiario, y cómo se usará la liquidez.']
   ],
-  fiscal:'El tratamiento fiscal depende de quién contrata y quién recibe el pago, del convenio y de cómo se compre o transmita la participación. Una póliza para financiar una compra entre socios requiere su propia revisión fiscal; la deducción prevista para técnicos y dirigentes no se traslada automáticamente.'
+  fiscal:'El tratamiento fiscal depende de quién contrata y quién recibe el pago, del convenio y de cómo se compre o transmita la participación. Una póliza para financiar una compra entre socios tiene un tratamiento propio. La deducción prevista para técnicos y dirigentes no se traslada automáticamente.'
  }
 };
 
@@ -56,15 +57,19 @@ function grafica(estudios,importe){
 }
 
 function vista(modelo,logos={},opciones={}){
- const {tema,enfoque,estudios}=modelo;
+ const {tema,enfoque,estudios,etapa='general'}=modelo;
+ const etapas=Object.hasOwn(ETAPAS,etapa)?[ETAPAS[etapa]]:Object.values(ETAPAS);
  const metrica=narrativa[tema],nombre=TEMAS[tema];
  const titulo=opciones.titulo||metrica.titulo, cierre=opciones.frase||(tema==='socios'?'Acordemos quién compraría la participación, cómo se valuaría y de dónde saldría el dinero.':'Revisemos su plan de continuidad y definamos el primer paso.');
  const cabecera=`<header>${logos.quillum?`<img src="${escapar(logos.quillum)}" alt="QUILLUM">`:'<b>QUILLUM</b>'}${logos.gnp&&estudios.length?`<img src="${escapar(logos.gnp)}" alt="GNP">`:''}</header>`;
- const pie=n=>`<footer>QUILLUM SEGUROS Y FIANZAS · PROPUESTA ILUSTRATIVA <b>${n}/${estudios.length?2:1}</b></footer>`;
- const referencias=`<p class="nota fuentes">Fuentes: <a href="${inegi}">INEGI · EDN 2023</a> · <a href="${diputado}/pdf/LISR.pdf">LISR, arts. 18 y 27</a> · <a href="${diputado}/regley/Reg_LISR_060516.pdf">Reglamento de la LISR, art. 51</a> · <a href="${marcos}">Daniel Marcos · Growth Institute, lectura sobre el rol del CEO</a>${tema==='socios'?` · <a href="${connelly}">Corte Suprema de EE. UU. · Connelly (2024)</a>`:''}</p>`;
- const fiscalHtml=`<section class="fiscal"><h3>Implicaciones fiscales en México</h3><p>${metrica.fiscal}</p>${estudios.length?`<p>${estudios.some(e=>e.tabla.some(f=>f.aportacion>0&&f.aportacion!==e.tabla[0].aportacion))&&tema==='clave'?'Las ilustraciones con primas crecientes requieren confirmar con GNP la estructura contractual y con su contador el requisito de prima nivelada. ':''}El ejercicio presenta cifras de la ilustración antes de considerar efectos fiscales.</p>`:''}</section>`;
+ const pie=n=>`<footer>QUILLUM SEGUROS Y FIANZAS · PROPUESTA ILUSTRATIVA <b>${n}/2</b></footer>`;
+ const referencias=`<p class="nota fuentes">Fuentes: <a href="${inegi}">INEGI · EDN 2023</a> · <a href="${diputado}/pdf/LISR.pdf">LISR, arts. 18 y 27</a> · <a href="${diputado}/regley/Reg_LISR_060516.pdf">Reglamento de la LISR, art. 51</a> · <a href="${marcos}">Daniel Marcos · Cómo pasar de emprendedor a CEO</a> · <a href="${becker}">Becker y Hvide · Review of Finance</a>${tema==='socios'?` · <a href="${connelly}">Corte Suprema de EE. UU. · Connelly (2024)</a>`:''}</p>`;
+ const fiscalHtml=`<section class="fiscal"><h3>Implicaciones fiscales en México</h3><p>${metrica.fiscal}</p>${estudios.length?'<p>Las cifras del estudio se presentan antes de efectos fiscales.</p>':''}</section>`;
  const fin=`<p class="cierre">${escapar(cierre)}</p>`;
- let cifras='';
+ const acciones=`<h3>Acuerdos que puede preparar desde hoy</h3>
+ <div class="pasos">${metrica.pasos.map(([t,p])=>`<article class="paso"><h3>${t}</h3><p>${p}</p></article>`).join('')}</div>`;
+ let cifras=`<section class="hoja hoja-datos">${cabecera}<div class="marca">${escapar(nombre.toUpperCase())}</div>
+ <h2>De la planificación a los acuerdos</h2>${acciones}${fiscalHtml}${fin}${referencias}${pie(2)}</section>`;
  if(estudios.length){
   const moneda=estudios[0].campos.moneda.valor.replace(/^DOLARES$/,'USD'),importe=formato(moneda);
   const filas=[
@@ -80,14 +85,14 @@ function vista(modelo,logos={},opciones={}){
    const acreditadas=m.coberturas.filter(c=>['invalidez','exencion'].includes(c.tipo));
    return acreditadas.length?`<p class="nota"><b>${estudios.length===2?'Estudio '+(i?'B':'A')+' · ':''}Invalidez acreditada</b> · ${acreditadas.map(c=>escapar(c.nombre)+(c.suma?' · suma inicial '+importe(c.suma):'')).join(' · ')}.</p>`:'';
   }).join('');
-  cifras=`<section class="hoja">${cabecera}<div class="marca">ILUSTRACIONES GNP · ${escapar(moneda)}</div>
+  cifras=`<section class="hoja hoja-datos">${cabecera}<div class="marca">ILUSTRACIONES GNP · ${escapar(moneda)}</div>
   <h2>${estudios.length===2?'Compare los dos estudios':'Qué muestra el estudio'}</h2>
   ${tema==='socios'?'<p class="nota">Los estudios Dotal ilustran primas y protección; el convenio de socios define la compra de participaciones.</p>':''}
   <table aria-label="Datos del estudio"><thead><tr><th>Concepto</th>${estudios.map((_,i)=>`<th>${estudios.length===1?'Estudio GNP':i?'Estudio B':'Estudio A'}</th>`).join('')}</tr></thead><tbody>
   ${filas.map(([etiqueta,leer])=>`<tr><th scope="row">${etiqueta}</th>${estudios.map(m=>`<td>${escapar(leer(m))}</td>`).join('')}</tr>`).join('')}</tbody></table>
   <h3>Cómo evolucionan las primas y el efectivo</h3>${grafica(estudios,importe)}
-  <p class="nota">La gráfica usa cada horizonte original. El valor en efectivo es proyectado; la protección por fallecimiento es una cobertura separada.</p>
-  ${cobertura}${fiscalHtml}${fin}${referencias}${pie(2)}</section>`;
+  <p class="nota">La gráfica usa cada horizonte original. El valor en efectivo es proyectado. La protección por fallecimiento es una cobertura separada.</p>
+  ${cobertura}${acciones}${fiscalHtml}${fin}${referencias}${pie(2)}</section>`;
  }
  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>QUILLUM · ${escapar(nombre)}</title>
  <style>
@@ -96,8 +101,8 @@ function vista(modelo,logos={},opciones={}){
  h1,h2{font-family:Georgia,serif;margin:10px 0;overflow-wrap:anywhere}h1{font-size:37px;line-height:1.07}h2{font-size:27px}h3{font-size:16px;margin:8px 0}
  p{line-height:1.4;margin:8px 0;overflow-wrap:anywhere}.marca{color:#49677e;font-size:10px;letter-spacing:.13em}.proposito{font-size:16px}
  .pregunta,.dato,.paso,.fiscal,.cierre{padding:10px 12px;border-radius:8px}.pregunta{font-weight:bold;background:#fff1e5;border-left:4px solid #ec700e;margin:16px 0}
- .pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0}.paso{background:#edf5fa}.paso p{font-size:13px}
- .dato{background:#edf5fa}.dato h3{color:#9c4909}.fiscal{background:#fff4e9;margin:10px 0}.fiscal h3{margin:0 0 6px}.fiscal p{font-size:11px;margin:5px 0}
+ .pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0}.paso{background:#edf5fa}.paso p{font-size:13px}.hoja-datos .pasos{margin:6px 0}.hoja-datos .paso{padding:6px 8px}.hoja-datos .paso h3{font-size:12px;margin:4px 0}.hoja-datos .paso p{font-size:11px;margin:3px 0}
+ .etapas{margin:10px 0}.etapas>p{margin:3px 0 6px}.niveles{display:flex;gap:8px}.niveles article{flex:1;background:#f1f6fa;padding:8px;border-radius:7px;font-size:11px}.niveles p{margin:4px 0 0}.dato{background:#edf5fa;font-size:12px}.dato p{margin:4px 0}.dato h3{color:#9c4909}.fiscal{background:#fff4e9;margin:10px 0}.fiscal h3{margin:0 0 6px}.fiscal p{font-size:11px;margin:5px 0}
  .cierre{background:#092e50;color:white}.nota{font-size:10.5px;color:#465e71}.fuentes a{color:#103a62}footer{position:absolute;bottom:22px;left:35px;right:35px;font-size:10px;color:#456278}footer b{float:right}
  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:12px}tr:nth-child(even){background:#f1f6fa}th,td{text-align:left;padding:7px;border-bottom:1px solid #d3dfe6}thead th{color:white;background:#103a62}svg{width:100%;height:176px;display:block}
  @media screen and (max-width:793px){.hoja{width:100%;min-height:100vh}.pasos{grid-template-columns:1fr}}
@@ -107,11 +112,14 @@ function vista(modelo,logos={},opciones={}){
  <h1>${escapar(titulo)}</h1><p class="proposito">${escapar(opciones.parrafo||metrica.texto)}</p>
  ${opciones.parrafo?`<p>${metrica.texto}</p>`:''}
  <p class="pregunta">${preguntas[enfoque]}</p>
- <h2>Acuerdos que puede preparar desde hoy</h2>
- <div class="pasos">${metrica.pasos.map(([t,p])=>`<article class="paso"><h3>${t}</h3><p>${p}</p></article>`).join('')}</div>
  ${tema==='socios'?'<p class="nota">Un ejemplo documentado en Estados Unidos es el caso Connelly, donde una empresa contrató seguros de vida para financiar la recompra de acciones. En México, el mecanismo debe diseñarse conforme a los estatutos y al tratamiento fiscal local.</p>':''}
- <aside class="dato"><h3>El contexto de las empresas en México</h3><p>INEGI estima que <b>1.4 millones de establecimientos</b> micro, pequeños y medianos cerraron entre mayo de 2019 y mayo de 2023 en manufactura, comercio y servicios privados no financieros. El dato describe la dinámica de los negocios; no identifica la falta de seguro como causa.</p></aside>
- ${!estudios.length?fiscalHtml+fin+referencias:''}${pie(1)}</section>${cifras}
+ <section class="etapas"><h3>¿En qué etapa está su empresa?</h3>
+ <p class="nota">Primeras tres etapas del modelo de Daniel Marcos sobre cómo evoluciona el liderazgo.</p>
+ <div class="niveles">${etapas.map(({titulo,texto})=>`<article><b>${titulo}</b><p>${texto}</p></article>`).join('')}</div></section>
+ <aside class="dato"><h3>Qué muestran los datos</h3>
+ <p><b>México.</b> INEGI estima que cerraron <b>1.4 millones de establecimientos</b> micro, pequeños y medianos entre mayo de 2019 y mayo de 2023 en manufactura, comercio y servicios privados no financieros. El estudio no permite saber cuántos cierres ocurrieron por la muerte del dueño o de una persona clave.</p>
+ <p><b>Noruega.</b> Un estudio analizó cerca de <b>1,500 fallecimientos de emprendedores</b> entre unas 73,500 empresas jóvenes y estimó una caída de <b>10.3 puntos porcentuales</b> en la supervivencia de las empresas analizadas. Es evidencia de Noruega sobre el riesgo de perder a un fundador.</p></aside>
+ ${pie(1)}</section>${cifras}
  </main></body></html>`;
 }
 module.exports={vista};

@@ -42,3 +42,15 @@ test('Seguro de Socios usa una narrativa independiente y admite una presentació
  assert.match(html,/Pongamos por escrito el siguiente paso/);
  assert.doesNotMatch(html,/Compare los dos estudios|<polyline|prima nivelada/);
 });
+
+test('Selecciona la etapa sin atribuir cierres mexicanos al fallecimiento e identifica la deducción condicionada',async()=>{
+ const {cargar}=require('../hombre-clave/modelo.cjs');
+ const modelo=await cargar([],{tema:'clave',enfoque:'sucesion',etapa:'crecimiento'});
+ const html=vista(modelo);
+ assert.match(html,/2 · Grow-up/);
+ assert.doesNotMatch(html,/1 · Start-up|3 · Scale-up|contador/);
+ assert.match(html,/hasta el 100% si el plan cumple/);
+ assert.match(html,/El estudio no permite saber cuántos cierres/);
+ assert.match(html,/10\.3 puntos porcentuales/);
+ await assert.rejects(cargar([],{tema:'clave',enfoque:'sucesion',etapa:'desconocida'}),/Selecciona una etapa/);
+});
