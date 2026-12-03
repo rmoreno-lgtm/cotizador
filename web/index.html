@@ -133,7 +133,7 @@
 <p class="hint">El importe se compara por separado con el efectivo proyectado de cada año. Para estimar el valor después de retirar, se requiere una proyección de GNP.</p>
 <button>Actualizar vista previa</button> <button id="trasciende-descargar" type="button">Descargar propuesta PDF</button>
 </form>
-<iframe id="trasciende-vista" title="Vista previa de Trasciende" sandbox style="width:100%;height:900px;border:0" hidden></iframe>
+<iframe id="trasciende-vista" title="Vista previa de Trasciende" class="vista-propuesta-ahorro" sandbox hidden></iframe>
 </div></section><section data-pantalla="total" data-propuesta-ahorro aria-labelledby="titulo-total" hidden><div class="intro"><span class="eyebrow">VIDA Y AHORRO</span><h1 id="titulo-total" tabindex="-1">Dotal</h1></div><div class="panel">
 <form id="total-cargar"><label>Ilustración Dotal GNP (PDF)<input name="pdf" type="file" accept="application/pdf" required></label><button>Leer ilustración</button></form>
 <p id="total-estado" role="status"></p>
@@ -149,7 +149,7 @@
 <p class="hint">El importe se compara por separado con el efectivo proyectado de cada año. Para estimar el valor después de retirar, se requiere una proyección de GNP.</p></div>
 <button>Actualizar vista previa</button> <button id="total-descargar" type="button">Descargar propuesta PDF</button>
 </form>
-<iframe id="total-vista" title="Vista previa de Dotal" sandbox style="width:100%;height:900px;border:0" hidden></iframe>
+<iframe id="total-vista" title="Vista previa de Dotal" class="vista-propuesta-ahorro" sandbox hidden></iframe>
 </div></section><section data-pantalla="hombre-clave" data-propuesta-ahorro aria-labelledby="titulo-hombre-clave" hidden>
 <div class="intro"><span class="eyebrow">CONTINUIDAD EMPRESARIAL</span><h1 id="titulo-hombre-clave" tabindex="-1">Hombre Clave</h1></div>
 <div class="panel">
@@ -173,14 +173,20 @@
 <label>Comentarios del asesor<textarea id="hombre-clave-comentarios" maxlength="320" rows="4"></textarea></label>
 <details id="hombre-clave-perfil-fiscal" hidden>
 <summary>Ejercicio fiscal del cliente: ISR y PTU</summary>
-<p class="hint">Opcional. Usa los porcentajes aplicables al perfil de esta empresa. Completa los cuatro campos para incluir la tabla. Escribe 0 si un efecto no aplica.</p>
-<div class="fields">
-<label>Parte de la prima deducible para ISR (%)<input data-perfil-fiscal="baseIsr" type="number" min="0" max="100" step="0.01" placeholder="Ej. 100"></label>
-<label>Tasa marginal de ISR aplicable (%)<input data-perfil-fiscal="tasaIsr" type="number" min="0" max="100" step="0.01" placeholder="Ej. 30"></label>
-<label>Parte de la prima aplicable a la base de PTU (%)<input data-perfil-fiscal="basePtu" type="number" min="0" max="100" step="0.01" placeholder="Ej. 100"></label>
-<label>Reducción efectiva de PTU sobre dicha base (%)<input data-perfil-fiscal="tasaPtu" type="number" min="0" max="100" step="0.01" placeholder="Ej. 10"></label>
-</div></details>
+<p class="hint">Ingresa las tasas aplicables al cliente. Deja en blanco o escribe 0 para omitir un efecto. El 100% de la prima es un supuesto editable del ejercicio.</p>
+<div class="fields perfil-fiscal-campos">
+<label>Tasa marginal de ISR (%)<input data-perfil-fiscal="tasaIsr" type="number" min="0" max="100" step="0.01" placeholder="Ej. 30"></label>
+<label>Reducción efectiva de PTU (%)<input data-perfil-fiscal="tasaPtu" type="number" min="0" max="100" step="0.01" placeholder="Ej. 10"></label>
+<label>Parte de la prima deducible para ISR (%)<input data-perfil-fiscal="baseIsr" type="number" min="0" max="100" step="0.01" value="100"></label>
+<label>Parte de la prima aplicable a la base de PTU (%)<input data-perfil-fiscal="basePtu" type="number" min="0" max="100" step="0.01" value="100"></label>
+</div>
+</details>
 <button disabled>Actualizar vista previa</button> <button id="hombre-clave-descargar" type="button" disabled>Descargar propuesta PDF</button>
 </form>
-<iframe id="hombre-clave-vista" title="Vista previa de la propuesta empresarial" sandbox style="width:100%;height:900px;border:0" hidden></iframe>
+<p id="hombre-clave-estado-accion" role="status" aria-live="polite"></p>
+<p id="hombre-clave-enlaces-propuesta" hidden>
+<a id="hombre-clave-abrir-vista" target="_blank" rel="noopener">Abrir vista previa completa</a>
+<a id="hombre-clave-guardar-pdf" download hidden>Guardar PDF preparado</a>
+</p>
+<iframe id="hombre-clave-vista" title="Vista previa de la propuesta empresarial" class="vista-propuesta-ahorro" sandbox hidden></iframe>
 </div></section></main><footer class="workspace-footer">QUILLUM · Seguros y Fianzas</footer></div></div></body></html>
