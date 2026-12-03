@@ -1,6 +1,6 @@
 const money=s=>{const limpio=s.replace(/[$,\s]/g,'');if(!/^\d+(?:\.\d{2})?$/.test(limpio))throw Error('Importe no reconocido.');const n=Math.round(Number(limpio)*100);if(!Number.isSafeInteger(n))throw Error('Importe fuera de rango.');return n;};
 const normal=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/Protecci[6oe]n/gi,'Proteccion').replace(/Exenci[6oe]n/gi,'Exencion');
-function ilustracion(texto,{trasciende=false,dotal=false}={}){
+function ilustracion(texto,{trasciende=false,dotal=false,pagoNarrado=false}={}){
  const t=normal(texto);if(!/Prima\s+Anual\s+Acumulada/i.test(t) || !/Valor en Efectivo[\s\S]{0,100}Proyectado/i.test(t))return null;
  const campos={},incidencias=[];const fuentes={};
  function campo(k,re,convert=v=>v.trim()){
@@ -12,6 +12,13 @@ function ilustracion(texto,{trasciende=false,dotal=false}={}){
  campo('edad',/Edad del solicitante\s*:\s*(?:\|\s*)?(\d{1,3})\s*a(?:n|fi|fh|nh|h|ri|f|ii)?os\b/gi,Number);
  campo('inflacion',/(?:Tasa de )?Inflacion\s*:?\s*(\d{1,2}(?:[.,]\d+)?)\s*%/gi,v=>Number(v.replace(',','.')));
  campo('plazoPago',/Plazo de pago\s*:\s*(\d{1,3})\s*a(?:n|fi|fh|nh|h|ri|f|ii)?os\b/gi,Number);
+ if(pagoNarrado&&!campos.plazoPago){
+  const indice=incidencias.indexOf('Dato ausente o contradictorio: plazoPago.');
+  if(!/Plazo de pago\s*:/i.test(t)){
+   incidencias.splice(indice,1);
+   campo('plazoPago',/aportaci[oe]n de\s*\$[\d,]+(?:\.\d{2})?\s*pesos anuales,?\s*durante\s*(\d{1,3})\s*a(?:n|fi|fh|nh|h|ri|f|ii)?os\b/gi,Number);
+  }
+ }
  if(dotal)campo('plazoPlan',/Plazo\s*:\s*(\d{1,3})\s*a(?:n|fi|fh|nh|h|ri|f|ii)?os\b/gi,Number);
  else campo('edadVencimiento',trasciende?/Plazo\s*:\s*(?:Edad\s*)?(\d{1,3})\s*a(?:n|fi|fh|nh|h|ri|f|ii)?os\b/gi:/Plazo\s*:\s*Edad\s*(\d{1,3})\s*a(?:n|fi|fh|nh|h|ri|f|ii)?os\b/gi,Number);
  campo('moneda',/Moneda\s*:\s*_*\s*(Nacional|MXN|USD|UDIS|Dolares)/gi,v=>/Nacional|MXN/i.test(v)?'MXN':v.toUpperCase());

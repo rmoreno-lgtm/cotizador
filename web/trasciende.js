@@ -1,6 +1,6 @@
 for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-ahorro]')){
  const api='/api/'+pantalla;
- const producto=pantalla==='total'?'Dotal':'Trasciende';
+ let producto=pantalla==='total'?'Dotal':'Trasciende';
  const $=nombre=>document.getElementById(pantalla+'-'+nombre);
  const aviso=texto=>{$('estado').textContent=texto;};
  let id;
@@ -33,7 +33,7 @@ for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-aho
   $('vista').hidden=false;
  }
  async function guardar(){
-  const importe=$('retiro').value;
+  const importe=$('retiro')?.value;
   await solicitar(api+'/'+id+'/textos',json('PATCH',{
    titulo:$('titulo').value,parrafo:$('parrafo').value,frase:$('frase').value,
    retiro:importe?Math.round(Number(importe)*100):null
@@ -44,15 +44,16 @@ for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-aho
   void operar(async()=>{
    if(id)await solicitar(api+'/'+id,{method:'DELETE'});
    id=undefined;$('editar').hidden=true;$('vista').hidden=true;
-   aviso('Leyendo ilustración…');
+   aviso('Preparando propuesta…');
    const res=await solicitar(api+'/preview',{method:'POST',body:new FormData($('cargar'))});
    const datos=await res.json();
    id=datos.id;iaDisponible=datos.iaDisponible;
+   if(datos.nombre)producto=datos.nombre.replaceAll(' ','-');
    $('editar').reset();
    if($('retiro-opciones'))$('retiro-opciones').hidden=Number(datos.plazoPlan)===10;
-   $('retiro-etiqueta').textContent='Importe de retiro parcial para comparar (opcional) · '+datos.moneda;
+   if($('retiro-etiqueta'))$('retiro-etiqueta').textContent='Importe de retiro parcial para comparar (opcional) · '+datos.moneda;
    $('editar').hidden=false;mostrar();
-   aviso(datos.logosListos?'Ilustración leída. Revisa los valores proyectados.':'Ilustración leída. Guarda los logos de QUILLUM y GNP en Retiro para descargar.');
+   aviso(datos.logosListos?'Propuesta lista para revisar.':'Propuesta lista. Guarda los logos requeridos en Retiro para descargar.');
   });
  });
  $('sugerir').addEventListener('click',()=>operar(async()=>{
