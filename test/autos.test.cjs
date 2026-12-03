@@ -68,3 +68,10 @@ test('La estrella de mejor cobertura se puede quitar o asignar',()=>{
  assert.equal(con('ninguna'),0);
  assert.match(vista(m,{},{mejorCobertura:'gnp'}),/GNP<\/b><\/div>\s*<div class="sellos"><span class="sello barata">★ Más barata<\/span><span class="sello cobertura">★ Mejor cobertura/);
 });
+
+test('El archivo se llama con el auto y termina con el nombre del cliente',()=>{
+ const {nombreArchivo}=require('../autos/rutas.cjs');
+ const m={cotizaciones:Object.values(cot)};
+ assert.equal(nombreArchivo(m,'Juan Pérez Núñez'),'Comparativo-QUILLUM-Mazda-CX-5-2025-Juan-Perez-Nunez.pdf');
+ assert.equal(nombreArchivo(m,''),'Comparativo-QUILLUM-Mazda-CX-5-2025.pdf');
+});
