@@ -161,15 +161,16 @@
 <label>Etapa de la empresa<select name="etapa"><option value="general">Panorama de las tres etapas</option><option value="inicial">1 · Start-up</option><option value="crecimiento">2 · Grow-up</option><option value="escalamiento">3 · Scale-up</option></select></label>
 <label>Estudios Dotal de GNP (PDF opcionales)<input name="pdf" type="file" accept="application/pdf" multiple></label>
 <p class="hint">Carga un estudio para ilustrar una opción o dos para compararlas. También puedes preparar una presentación conceptual.</p>
-<button>Preparar propuesta</button></form>
+<button>Preparar propuesta</button> <button class="secondary" data-conceptual>Preparar sin archivos</button></form>
 <p id="hombre-clave-estado" role="status"></p>
-<form id="hombre-clave-editar" hidden>
+<form id="hombre-clave-editar"><h2>Personaliza la propuesta</h2>
 <label>¿Qué quiere resolver el dueño o los socios?<textarea id="hombre-clave-contexto" maxlength="3000" rows="4" placeholder="Por ejemplo: Trátelo de usted. Quiere preparar su salida y transferir decisiones a su equipo."></textarea></label>
 <p class="hint">Al generar sugerencias, se envían el contexto y el primer nombre a OpenAI.</p>
-<button id="hombre-clave-sugerir" type="button">Generar textos personalizados</button>
+<button id="hombre-clave-sugerir" type="button" disabled>Generar textos personalizados</button>
 <label>Título de enfoque<input id="hombre-clave-titulo" maxlength="140"></label>
 <label>Texto de portada<textarea id="hombre-clave-parrafo" maxlength="650" rows="5"></textarea></label>
 <label>Frase de cierre<textarea id="hombre-clave-frase" maxlength="160" rows="2"></textarea></label>
+<label>Comentarios del asesor<textarea id="hombre-clave-comentarios" maxlength="320" rows="3"></textarea></label>
 <details id="hombre-clave-perfil-fiscal" hidden>
 <summary>Ejercicio fiscal del cliente: ISR y PTU</summary>
 <p class="hint">Opcional. Usa los porcentajes aplicables al perfil de esta empresa. Completa los cuatro campos para incluir la tabla. Escribe 0 si un efecto no aplica.</p>
@@ -179,7 +180,7 @@
 <label>Parte de la prima aplicable a la base de PTU (%)<input data-perfil-fiscal="basePtu" type="number" min="0" max="100" step="0.01" placeholder="Ej. 100"></label>
 <label>Reducción efectiva de PTU sobre dicha base (%)<input data-perfil-fiscal="tasaPtu" type="number" min="0" max="100" step="0.01" placeholder="Ej. 10"></label>
 </div></details>
-<button>Actualizar vista previa</button> <button id="hombre-clave-descargar" type="button">Descargar propuesta PDF</button>
+<button disabled>Actualizar vista previa</button> <button id="hombre-clave-descargar" type="button" disabled>Descargar propuesta PDF</button>
 </form>
 <iframe id="hombre-clave-vista" title="Vista previa de la propuesta empresarial" sandbox style="width:100%;height:900px;border:0" hidden></iframe>
 </div></section></main><footer class="workspace-footer">QUILLUM · Seguros y Fianzas</footer></div></div></body></html>

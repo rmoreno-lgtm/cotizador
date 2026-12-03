@@ -75,3 +75,18 @@ test('El neto por estudio ajusta el ISR por la reducción estimada de PTU y cons
  assert.match(html,/Desembolso neto del plan<strong>\$1,890/);
  assert.doesNotMatch(vista({tema:'clave',enfoque:'salida',estudios}),/aria-label="Desembolso neto por año"/);
 });
+
+test('Acepta Dotal general y aplica textos variables con comentarios escapados',()=>{
+ const {textosSugeridos}=require('../hombre-clave/vista.cjs');
+ const dotal=ejemplo(200).replace('Técnicos y Dirigentes','Plazo de pago: 10 años');
+ const m=analizar(dotal);
+ assert.equal(m.tablaValida,true);
+ assert.equal(m.tipoEstudio,'Dotal de GNP');
+ const modelo={tema:'clave',enfoque:'herencia',estudios:[m]};
+ assert.match(textosSugeridos(modelo).titulo,/patrimonio/);
+ assert.notEqual(textosSugeridos(modelo).titulo,textosSugeridos({...modelo,enfoque:'sucesion'}).titulo);
+ const html=vista(modelo,{}, {titulo:'Título editable',parrafo:'Texto de portada editable',frase:'Cierre editable',comentarios:'Comentario <privado>'});
+ for(const texto of ['Título editable','Texto de portada editable','Cierre editable','Comentarios del asesor','Comentario &lt;privado&gt;'])assert.ok(html.includes(texto));
+ assert.match(html,/no acredita una póliza de Técnicos y Dirigentes/);
+ assert.throws(()=>analizar('GNP\nTrasciende'),/Dotal GNP/);
+});

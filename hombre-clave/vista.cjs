@@ -38,6 +38,22 @@ const preguntas={
  salida:'¿Quiere seguir trabajando siempre en la empresa? Defina cuándo quiere salir, quién asumirá sus funciones y qué ingreso necesitará para el retiro.'
 };
 
+function textosSugeridos({tema,enfoque}){
+ const base=narrativa[tema];
+ return {
+  titulo:{
+   continuidad:base.titulo,
+   sucesion:'Prepare el relevo de su empresa',
+   herencia:'Proteja su patrimonio y la continuidad del negocio',
+   salida:'Prepare su salida y el futuro de su empresa'
+  }[enfoque],
+  parrafo:base.texto,
+  frase:tema==='socios'
+   ?'Acordemos quién compraría la participación, cómo se valuaría y de dónde saldría el dinero.'
+   :'Revisemos su plan de continuidad y definamos el primer paso.'
+ };
+}
+
 function formato(moneda){
  if(moneda==='UDIS')return n=>new Intl.NumberFormat('es-MX',{maximumFractionDigits:2}).format(n/100)+' UDIS';
  return n=>new Intl.NumberFormat('es-MX',{style:'currency',currency:moneda,maximumFractionDigits:n%100?2:0}).format(n/100);
@@ -93,7 +109,8 @@ function vista(modelo,logos={},opciones={}){
  const {tema,enfoque,estudios,etapa='general'}=modelo;
  const etapas=Object.hasOwn(ETAPAS,etapa)?[ETAPAS[etapa]]:Object.values(ETAPAS);
  const metrica=narrativa[tema],nombre=TEMAS[tema];
- const titulo=opciones.titulo||metrica.titulo, cierre=opciones.frase||(tema==='socios'?'Acordemos quién compraría la participación, cómo se valuaría y de dónde saldría el dinero.':'Revisemos su plan de continuidad y definamos el primer paso.');
+ const sugeridos=textosSugeridos(modelo);
+ const titulo=opciones.titulo||sugeridos.titulo,cierre=opciones.frase||sugeridos.frase;
  const detalleFiscal=hojasFiscales(estudios,opciones.perfilFiscal);
  const cabecera=`<header>${logos.quillum?`<img src="${escapar(logos.quillum)}" alt="QUILLUM">`:'<b>QUILLUM</b>'}${logos.gnp&&estudios.length?`<img src="${escapar(logos.gnp)}" alt="GNP">`:''}</header>`;
  const pie=n=>`<footer>QUILLUM SEGUROS Y FIANZAS · PROPUESTA ILUSTRATIVA <b>${n}/${2+detalleFiscal.length}</b></footer>`;
@@ -107,6 +124,7 @@ function vista(modelo,logos={},opciones={}){
  if(estudios.length){
   const moneda=estudios[0].campos.moneda.valor.replace(/^DOLARES$/,'USD'),importe=formato(moneda);
   const filas=[
+   ['Tipo de estudio',m=>m.tipoEstudio||'Dotal de GNP'],
    ['Edad inicial ilustrada',m=>m.tabla[0].edad+' años'],
    ['Plazo del plan',m=>m.campos.plazoPlan.valor+' años'],
    ['Plazo de aportaciones',m=>m.campos.plazoPago.valor+' años'],
@@ -121,7 +139,8 @@ function vista(modelo,logos={},opciones={}){
   }).join('');
   cifras=`<section class="hoja hoja-datos">${cabecera}<div class="marca">ILUSTRACIONES GNP · ${escapar(moneda)}</div>
   <h2>${estudios.length===2?'Compare los dos estudios':'Qué muestra el estudio'}</h2>
-  ${tema==='socios'?'<p class="nota">Los estudios Dotal ilustran primas y protección; el convenio de socios define la compra de participaciones.</p>':''}
+  ${tema==='socios'?'<p class="nota">Los estudios Dotal ilustran las primas y la protección. El convenio de socios define la compra de participaciones.</p>':''}
+  ${estudios.some(m=>m.tipoEstudio==='Dotal de GNP')?'<p class="nota">Los importes del Dotal se usan como referencia. La ilustración por sí sola no acredita una póliza de Técnicos y Dirigentes ni su tratamiento fiscal.</p>':''}
   <table aria-label="Datos del estudio"><thead><tr><th>Concepto</th>${estudios.map((_,i)=>`<th>${estudios.length===1?'Estudio GNP':i?'Estudio B':'Estudio A'}</th>`).join('')}</tr></thead><tbody>
   ${filas.map(([etiqueta,leer])=>`<tr><th scope="row">${etiqueta}</th>${estudios.map(m=>`<td>${escapar(leer(m))}</td>`).join('')}</tr>`).join('')}</tbody></table>
   <h3>Cómo evolucionan las primas y el efectivo</h3>${grafica(estudios,importe)}
@@ -142,14 +161,14 @@ function vista(modelo,logos={},opciones={}){
  .totales-fiscales strong{display:block;font-size:16px;margin-top:5px;overflow-wrap:anywhere}
  .totales-fiscales>div:last-child{background:#103a62;color:white}.tabla-fiscal td,.tabla-fiscal th{padding:5px 6px}
  .tabla-fiscal .neto{font-weight:bold;background:#fff2e5}
- .cierre{background:#092e50;color:white}.nota{font-size:10.5px;color:#465e71}.fuentes a{color:#103a62}footer{position:absolute;bottom:22px;left:35px;right:35px;font-size:10px;color:#456278}footer b{float:right}
+ .comentarios{padding:9px 12px;margin:10px 0;background:#f1f6fa;border-left:3px solid #ec700e}.comentarios h3{margin:0}.comentarios p{margin:4px 0 0;font-size:12px}.cierre{background:#092e50;color:white}.nota{font-size:10.5px;color:#465e71}.fuentes a{color:#103a62}footer{position:absolute;bottom:22px;left:35px;right:35px;font-size:10px;color:#456278}footer b{float:right}
  table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:12px}tr:nth-child(even){background:#f1f6fa}th,td{text-align:left;padding:7px;border-bottom:1px solid #d3dfe6}thead th{color:white;background:#103a62}svg{width:100%;height:176px;display:block}
  @media screen and (max-width:793px){.hoja{width:100%;min-height:100vh}.pasos{grid-template-columns:1fr}}
  @media print{.hoja{width:210mm;height:297mm;min-height:0;margin:0;break-after:page}.hoja:last-child{break-after:auto}@page{size:A4;margin:0}}
  </style></head><body><main>
  <section class="hoja">${cabecera}<div class="marca">${escapar(nombre.toUpperCase())} · ${escapar(ENFOQUES[enfoque].toUpperCase())}</div>
  <h1>${escapar(titulo)}</h1><p class="proposito">${escapar(opciones.parrafo||metrica.texto)}</p>
- ${opciones.parrafo?`<p>${metrica.texto}</p>`:''}
+ ${opciones.parrafo&&opciones.parrafo!==sugeridos.parrafo?`<p>${metrica.texto}</p>`:''}
  <p class="pregunta">${preguntas[enfoque]}</p>
  ${tema==='socios'?'<p class="nota">Un ejemplo documentado en Estados Unidos es el caso Connelly, donde una empresa contrató seguros de vida para financiar la recompra de acciones. En México, el mecanismo debe diseñarse conforme a los estatutos y al tratamiento fiscal local.</p>':''}
  <section class="etapas"><h3>¿En qué etapa está su empresa?</h3>
@@ -158,8 +177,9 @@ function vista(modelo,logos={},opciones={}){
  <aside class="dato"><h3>Qué muestran los datos</h3>
  <p><b>México.</b> INEGI estima que cerraron <b>1.4 millones de establecimientos</b> micro, pequeños y medianos entre mayo de 2019 y mayo de 2023 en manufactura, comercio y servicios privados no financieros. El estudio no permite saber cuántos cierres ocurrieron por la muerte del dueño o de una persona clave.</p>
  <p>Para estudiar ese riesgo en México, se puede dar seguimiento a casos documentados y contrastar la operación de los establecimientos en DENUE con los cambios societarios inscritos en el Registro Público de Comercio.</p></aside>
+ ${opciones.comentarios?`<aside class="comentarios"><h3>Comentarios del asesor</h3><p>${escapar(opciones.comentarios)}</p></aside>`:''}
  ${pie(1)}</section>${cifras}
  ${detalleFiscal.map((html,i)=>`<section class="hoja">${cabecera}${html}${pie(3+i)}</section>`).join('')}
  </main></body></html>`;
 }
-module.exports={vista};
+module.exports={vista,textosSugeridos};

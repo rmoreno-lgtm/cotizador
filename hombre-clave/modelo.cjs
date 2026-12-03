@@ -1,5 +1,6 @@
 const {leer:leerIlustracion}=require('../retiro/modelo.cjs');
 const {ilustracion}=require('../retiro/ilustracion.cjs');
+const {analizar:analizarDotal}=require('../dotal/modelo.cjs');
 
 const TEMAS={clave:'Hombre Clave',socios:'Seguro de Socios'};
 const ENFOQUES={
@@ -16,8 +17,10 @@ const ETAPAS={
 };
 
 function analizar(texto){
- if(!/T[eé]cnicos\s+y\s+Dirigentes/i.test(texto)||!/D[o0][tf][aá][l!i]\b|D[o0][tf][aá][l!](?=\s)/im.test(texto)){
-  throw Error('Adjunta un estudio Dotal de Técnicos y Dirigentes de GNP.');
+ const tecnicos=/T[eé]cnicos\s+y\s+Dirigentes/i.test(texto);
+ if(!tecnicos)return {...analizarDotal(texto),tipoEstudio:'Dotal de GNP'};
+ if(!/D[o0][tf][aá][l!i]\b|D[o0][tf][aá][l!](?=\s)/im.test(texto)){
+  throw Error('Adjunta una ilustración Dotal de GNP.');
  }
  const m=ilustracion(texto,{dotal:true,pagoNarrado:true});
  if(!m)return {tablaValida:false,incidencias:['No se reconoció la tabla del estudio.']};
@@ -25,7 +28,7 @@ function analizar(texto){
   m.tablaValida=false;
   m.incidencias.push('Revisa la moneda del estudio.');
  }
- return m;
+ return {...m,tipoEstudio:'Dotal · Técnicos y Dirigentes'};
 }
 
 async function cargar(files,body){

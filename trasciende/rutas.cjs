@@ -5,7 +5,7 @@ const trasciende=require('./modelo.cjs');
 const dotal=require('../dotal/modelo.cjs');
 const {vista}=require('./vista.cjs');
 const hombreClave=require('../hombre-clave/modelo.cjs');
-const {vista:vistaEmpresa}=require('../hombre-clave/vista.cjs');
+const {vista:vistaEmpresa,textosSugeridos}=require('../hombre-clave/vista.cjs');
 const {validarPerfil}=require('../hombre-clave/neto-fiscal.cjs');
 const {almacenLogos}=require('../retiro/logos.cjs');
 const {redactarPlan}=require('../retiro/redaccion.cjs');
@@ -42,7 +42,7 @@ function registrarPlan(app,{base,env,limpiarError},{ruta,nombre,leer,enfoque,emp
    if(!empresa&&!modelo.tablaValida)return res.status(422).json({error:modelo.incidencias.join(' ')});
    const id=randomUUID(),l=await logos.leer();
    borradores.set(id,{modelo,opciones:{},expira:Date.now()+30*60000});
-   const datos=empresa?{estudios:modelo.estudios.length,moneda:modelo.campos.moneda?.valor,nombre:empresa.TEMAS[modelo.tema]}:{
+   const datos=empresa?{estudios:modelo.estudios.length,moneda:modelo.campos.moneda?.valor,nombre:empresa.TEMAS[modelo.tema],textos:textosSugeridos(modelo)}:{
     moneda:modelo.campos.moneda?.valor,plazoPago:modelo.campos.plazoPago.valor,plazoPlan:modelo.campos.plazoPlan.valor,hitos:trasciende.hitos(modelo)
    };
    res.status(201).json({id,...datos,iaDisponible:!!env.OPENAI_API_KEY,
@@ -70,7 +70,9 @@ function registrarPlan(app,{base,env,limpiarError},{ruta,nombre,leer,enfoque,emp
    if(retiro!==null&&(!Number.isSafeInteger(retiro)||retiro<=0))throw Error('Escribe un importe de retiro válido.');
    const perfilFiscal=empresa?validarPerfil(req.body?.perfilFiscal):null;
    if(perfilFiscal&&b.modelo.campos.moneda?.valor!=='MXN')throw Error('El ejercicio fiscal requiere un estudio en pesos mexicanos.');
-   b.opciones={titulo:validarTitulo(titulo)||undefined,parrafo:validarParrafo(parrafo),frase:validarFrase(frase),retiro,perfilFiscal};
+   const comentarios=empresa?validarParrafo(req.body?.comentarios??''):'';
+   if(comentarios.length>320)throw Error('Los comentarios admiten hasta 320 caracteres.');
+   b.opciones={titulo:validarTitulo(titulo)||undefined,parrafo:validarParrafo(parrafo),frase:validarFrase(frase),retiro,perfilFiscal,comentarios};
    res.json({ok:true});
   }catch(e){res.status(400).json({error:limpiarError(e,env)});}
  });
