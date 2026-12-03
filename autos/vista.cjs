@@ -21,7 +21,6 @@ function celda(h,r){
   if(c.ocupantes)l.push(`<small>+ Ocupantes ${pesos(c.ocupantes)}</small>`);
   if(c.exceso)l.push(`<small>+ Exceso personas ${pesos(c.exceso)}</small>`);
   if(c.ocupantes||c.exceso)l.push(`<small><b>Total ${pesos(c.total)}</b></small>`);
-  l.push(sub(h.celdas.rcExtranjero.incluida,'EUA y Canadá'));
  }else{
   if(c.suma&&r.id!=='dm'&&r.id!=='rt')l.push(`<small>${pesos(c.suma)}</small>`);
   if(c.deducible?.porcentaje!==undefined&&c.deducible?.porcentaje!==null)l.push(`<small>Deducible ${c.deducible.porcentaje}%</small>`);
