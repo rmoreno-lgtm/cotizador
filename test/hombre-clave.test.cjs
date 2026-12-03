@@ -1,0 +1,44 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {analizar}=require('../hombre-clave/modelo.cjs');
+const {vista}=require('../hombre-clave/vista.cjs');
+
+function ejemplo(prima){
+ const filas=Array.from({length:10},(_,i)=>{
+  const n=i+1;
+  return `${n} ${55+i} $${prima} $${prima*n} $${prima*i} ${Math.round(100*i/n)}% $${prima*10}`;
+ });
+ return `GNP
+Dotal
+Técnicos y Dirigentes
+Apreciable: Cliente de prueba
+Edad del solicitante: 55 años
+Plazo: 10 años
+Moneda: Nacional
+Con Dotal, realizando una aportación de $${prima} pesos anuales, durante 10 años obtienes.
+Prima Anual Acumulada  Valor en Efectivo Proyectado
+${filas.join('\n')}`;
+}
+test('Reconoce el plazo narrado del estudio y compara dos opciones sin mezclar efectivo con seguro',()=>{
+ const estudios=[analizar(ejemplo(200)),analizar(ejemplo(300))];
+ for(const m of estudios){
+  assert.equal(m.tablaValida,true);
+  assert.equal(m.campos.plazoPago.valor,'10');
+  assert.equal(m.campos.plazoPlan.valor,'10');
+ }
+ const html=vista({tema:'clave',enfoque:'salida',estudios});
+ assert.match(html,/Estudio A.*Estudio B/);
+ assert.match(html,/Primas acumuladas al final<\/th><td>\$2,000<\/td><td>\$3,000/);
+ assert.match(html,/Efectivo proyectado al vencimiento<\/th><td>\$1,800<\/td><td>\$2,700/);
+ assert.equal(html.match(/<polyline /g).length,4);
+ assert.match(html,/prima nivelada/);
+ assert.doesNotMatch(html,/cónyuge|invalidez/i);
+});
+test('Seguro de Socios usa una narrativa independiente y admite una presentación conceptual',()=>{
+ const html=vista({tema:'socios',enfoque:'herencia',estudios:[]},{},{titulo:'Un acuerdo entre socios',frase:'Pongamos por escrito el siguiente paso.'});
+ assert.match(html,/cónyuge o con otros herederos/);
+ assert.match(html,/HERENCIA Y PATRIMONIO/);
+ assert.match(html,/Un acuerdo entre socios/);
+ assert.match(html,/Pongamos por escrito el siguiente paso/);
+ assert.doesNotMatch(html,/Compare los dos estudios|<polyline|prima nivelada/);
+});
