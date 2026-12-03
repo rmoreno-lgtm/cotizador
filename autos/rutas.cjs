@@ -39,6 +39,17 @@ function almacenAseguradoras(base){
  return {leer:leerTodos,guardar};
 }
 
+// Comparativo-QUILLUM-Mazda-CX-5-2025-Juan-Perez.pdf: marca y modelo (de la cotización de GNP si
+// viene), año y, al final, el nombre del cliente. Sin acentos para que abra igual en cualquier equipo.
+function nombreArchivo(modelo,cliente=''){
+ const c=modelo.cotizaciones.find(x=>x.aseguradora==='gnp')||modelo.cotizaciones[0]||{};
+ const limpiar=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
+ const palabras=String(c.vehiculo||'').trim().split(/\s+/).slice(0,2);
+ if(palabras[0])palabras[0]=palabras[0][0].toUpperCase()+palabras[0].slice(1).toLowerCase();
+ const partes=['Comparativo-QUILLUM',limpiar(palabras.join(' ')),c.modelo,limpiar(cliente).slice(0,60)].filter(Boolean);
+ return partes.join('-')+'.pdf';
+}
+
 function registrar(app,{base,env,limpiarError}){
  const api='/api/autos';
  const propios=almacenLogos(base),aseguradoras=almacenAseguradoras(base);
@@ -117,12 +128,10 @@ function registrar(app,{base,env,limpiarError}){
    const l=await logos();
    if(!l.quillum)throw Error('Guarda el logo de QUILLUM (en Retiro) antes de descargar.');
    const pdf=await renderizarPdf(vista(b.modelo,l,b.opciones),env);
-   const c=b.modelo.cotizaciones[0];
-   const nombre=(c.vehiculo||'Auto').replace(/[^\wÁÉÍÓÚÑáéíóúñ-]+/g,'-').replace(/-+/g,'-').slice(0,50);
-   res.type('pdf').attachment('Comparativo-Auto-QUILLUM-'+nombre+'.pdf').send(pdf);
+   res.type('pdf').attachment(nombreArchivo(b.modelo,b.opciones?.cliente)).send(pdf);
   }catch(e){res.status(422).json({error:limpiarError(e,env)});}
   finally{exportando=false;}
  });
 }
 
-module.exports={registrar,ASEGURADORAS};
+module.exports={nombreArchivo,registrar,ASEGURADORAS};

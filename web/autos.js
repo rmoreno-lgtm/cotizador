@@ -69,10 +69,13 @@
  $('opciones').addEventListener('change',()=>{if(!id)return;void operar(async()=>{limpiarDescarga();await guardar();mostrar();},avisoAccion);});
  $('descargar').addEventListener('click',()=>void operar(async()=>{
   limpiarDescarga();avisoAccion('Preparando PDF…');await guardar();
-  const pdf=await (await solicitar(api+'/'+id+'/pdf')).blob();
+  const respuesta=await solicitar(api+'/'+id+'/pdf');
+  const disposicion=respuesta.headers.get('Content-Disposition')||'';
+  const archivo=decodeURIComponent((/filename\*=UTF-8''([^;]+)/i.exec(disposicion)||/filename="?([^";]+)"?/i.exec(disposicion)||[,'Comparativo-QUILLUM.pdf'])[1]);
+  const pdf=await respuesta.blob();
   if(await pdf.slice(0,5).text()!=='%PDF-')throw Error('El servidor no devolvió un PDF válido.');
   urlPdf=URL.createObjectURL(pdf);
-  const enlace=$('guardar-pdf');enlace.href=urlPdf;enlace.download='Comparativo-Auto-QUILLUM.pdf';enlace.hidden=false;enlace.click();
+  const enlace=$('guardar-pdf');enlace.href=urlPdf;enlace.download=archivo;enlace.hidden=false;enlace.click();
   avisoAccion('PDF listo. Si no se descargó, pulsa «Guardar PDF preparado».');
  },avisoAccion));
  void estadoLogos();
