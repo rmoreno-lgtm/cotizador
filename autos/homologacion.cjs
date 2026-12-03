@@ -36,8 +36,6 @@ const RENGLONES=[
   coincide:n=>/EXTENSI[ÓO]N DE (COBERTURA DE )?RESPONSABILIDAD/i.test(n)},
  {id:'gmo',nombre:'Gastos médicos ocupantes',ayuda:'Atención médica de quienes viajan en el auto',importancia:1,
   coincide:n=>/GASTOS M[ÉE]DICOS OCUPANTES/i.test(n)},
- {id:'conductor',visible:false,nombre:'Accidentes al conductor',ayuda:'Indemnización al conductor por accidente',importancia:1,
-  coincide:n=>/ACCIDENTES PERSONALES|ACCIDENTES AUTOMOVIL|MUERTE DEL CONDUCTOR/i.test(n)},
  {id:'legal',nombre:'Asistencia legal',ayuda:'Abogado y fianzas por accidente',importancia:1,
   coincide:n=>/PROTECCI[ÓO]N LEGAL|ASISTENCIA LEGAL|GASTOS LEGALES|DEFENSA LEGAL/i.test(n)},
  {id:'vial',nombre:'Asistencia vial',ayuda:'Grúa, paso de corriente, gasolina, cerrajero',importancia:1,
