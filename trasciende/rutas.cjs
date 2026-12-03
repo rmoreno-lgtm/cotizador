@@ -8,7 +8,7 @@ const hombreClave=require('../hombre-clave/modelo.cjs');
 const {vista:vistaEmpresa,textosSugeridos}=require('../hombre-clave/vista.cjs');
 const {validarPerfil}=require('../hombre-clave/neto-fiscal.cjs');
 const {almacenLogos}=require('../retiro/logos.cjs');
-const {redactarPlan}=require('../retiro/redaccion.cjs');
+const {redactarPlan,redactarComentario}=require('../retiro/redaccion.cjs');
 const {validarTitulo,validarFrase,validarParrafo}=require('../retiro/titulos.cjs');
 const {renderizarPdf}=require('../documento-pdf.cjs');
 
@@ -63,6 +63,19 @@ function registrarPlan(app,{base,env,limpiarError},{ruta,nombre,leer,enfoque,emp
   }catch(e){res.status(e.status||502).json({error:e.status?e.message:'No se pudo redactar la sugerencia.'});}
   finally{redactando=false;}
  });
+ if(empresa){
+  app.post(api+'/:id/comentario',async(req,res)=>{
+   const b=borrador(req,res);if(!b)return;
+   if(redactando||Date.now()<proximaRedaccion)return res.status(429).json({error:'Espera unos segundos antes de solicitar otra redacción.'});
+   redactando=true;
+   try{
+    const nombreEnfoque=empresa.TEMAS[b.modelo.tema]+' · '+empresa.ENFOQUES[b.modelo.enfoque];
+    const textos=await redactarComentario({modelo:b.modelo,nombreEnfoque,notas:req.body?.notas,env});
+    proximaRedaccion=Date.now()+5000;res.json(textos);
+   }catch(e){res.status(e.status||502).json({error:e.status?e.message:'No se pudo redactar el comentario.'});}
+   finally{redactando=false;}
+  });
+ }
  app.patch(api+'/:id/textos',(req,res)=>{
   const b=borrador(req,res);if(!b)return;
   try{
@@ -70,9 +83,10 @@ function registrarPlan(app,{base,env,limpiarError},{ruta,nombre,leer,enfoque,emp
    if(retiro!==null&&(!Number.isSafeInteger(retiro)||retiro<=0))throw Error('Escribe un importe de retiro válido.');
    const perfilFiscal=empresa?validarPerfil(req.body?.perfilFiscal):null;
    if(perfilFiscal&&b.modelo.campos.moneda?.valor!=='MXN')throw Error('El ejercicio fiscal requiere un estudio en pesos mexicanos.');
+   const crudo=typeof req.body?.comentarios==='string'?req.body.comentarios.replace(/\s+/g,' ').trim():'';
+   if(empresa&&crudo.length>320)throw Error('Los comentarios del asesor admiten hasta 320 caracteres. Pulsa «Redactar con IA» para resumir tus notas o recórtalas.');
    const comentarios=empresa?validarParrafo(req.body?.comentarios??''):'';
-   if(comentarios.length>320)throw Error('Los comentarios admiten hasta 320 caracteres.');
-   b.opciones={titulo:validarTitulo(titulo)||undefined,parrafo:validarParrafo(parrafo),frase:validarFrase(frase),retiro,perfilFiscal,comentarios};
+   b.opciones={titulo:validarTitulo(titulo)||undefined,parrafo:empresa?'':validarParrafo(parrafo),frase:validarFrase(frase),retiro,perfilFiscal,comentarios};
    res.json({ok:true});
   }catch(e){res.status(400).json({error:limpiarError(e,env)});}
  });

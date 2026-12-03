@@ -29,6 +29,30 @@ const narrativa={
  }
 };
 
+// Títulos probados: cuatro por tema y enfoque, cada uno con un objetivo distinto
+// (pregunta de riesgo, consecuencia, beneficio y llamado a planear).
+const TITULOS={
+ clave:{
+  continuidad:['¿Quién sostiene el negocio si falta la persona clave?','¿Qué pasa con sus clientes el día que usted no conteste?','Su empresa no debería detenerse si usted falta','Liquidez para que la operación siga, pase lo que pase'],
+  sucesion:['Prepare el relevo de su empresa','¿Quién tomaría hoy sus decisiones si usted no pudiera?','Un relevo ordenado empieza antes de necesitarlo','Forme a su sucesor con tiempo y respaldo'],
+  herencia:['Proteja su patrimonio y la continuidad del negocio','Que su familia reciba una empresa en marcha, no un problema','Lo que construyó debe seguir generando valor para los suyos','Su empresa también es parte de su herencia'],
+  salida:['Prepare su salida y el futuro de su empresa','Una empresa que funciona sin usted vale más','¿Cuándo quiere dejar de operar su empresa?','Planee su retiro sin poner en riesgo el negocio']
+ },
+ socios:{
+  continuidad:['¿Con quién dirigiría la empresa si su socio faltara?','Que la sociedad siga en marcha si falta uno de ustedes','Un acuerdo hoy evita una negociación difícil mañana','Proteja la sociedad que construyeron juntos'],
+  sucesion:['Acuerden hoy cómo cambia la propiedad de la empresa','¿Quién se queda con la participación de cada socio?','Un relevo entre socios sin conflictos','Definan el precio y el comprador antes de necesitarlos'],
+  herencia:['Que su familia reciba valor y la empresa siga operando','Proteja a la familia de cada socio y a la sociedad','La herencia de un socio no tiene que detener la empresa','Valor justo para los herederos, continuidad para la empresa'],
+  salida:['Planeen la salida de cada socio con reglas claras','¿Con qué dinero se compraría la parte de un socio?','Una salida ordenada protege a todos los socios','Que el retiro de un socio no frene a la empresa']
+ }
+};
+
+const preguntasSocios={
+ continuidad:'Si mañana falta uno de los socios, ¿quién decide en la empresa y quién se queda con su participación?',
+ sucesion:'¿Ya acordaron qué pasa con la participación de cada socio cuando llegue el relevo?',
+ herencia:'Si alguno de ustedes falta, ¿qué recibirá su familia y quién tendrá voz en la empresa?',
+ salida:'Si un socio quiere retirarse o falta, ¿a qué precio y con qué dinero se compraría su parte?'
+};
+
 const preguntas={
  continuidad:'Si mañana usted se ausenta, ¿quién tiene la información y la autoridad para mantener el negocio en marcha?',
  sucesion:'¿A quién le está transfiriendo hoy las decisiones que sostienen el futuro de su empresa?',
@@ -38,13 +62,9 @@ const preguntas={
 
 function textosSugeridos({tema,enfoque}){
  const base=narrativa[tema];
+ const titulos=TITULOS[tema][enfoque];
  return {
-  titulo:{
-   continuidad:base.titulo,
-   sucesion:'Prepare el relevo de su empresa',
-   herencia:'Proteja su patrimonio y la continuidad del negocio',
-   salida:'Prepare su salida y el futuro de su empresa'
-  }[enfoque],
+  titulo:titulos[0],titulos,
   parrafo:base.texto,
   frase:tema==='socios'
    ?'Acordemos quién compraría la participación, cómo se valuaría y de dónde saldría el dinero.'
@@ -142,7 +162,7 @@ function hojasAnuales(estudios,perfil){
  return hojas;
 }
 
-const CARGA_COMPLETA=420,CARGA_MAXIMA=900;
+const CARGA_COMPLETA=420,CARGA_MAXIMA=860;
 function vista(modelo,logos={},opciones={}){
  const {tema,enfoque,estudios,etapa='general'}=modelo;
  const etapas=Object.hasOwn(ETAPAS,etapa)?[ETAPAS[etapa]]:Object.values(ETAPAS);
@@ -150,9 +170,8 @@ function vista(modelo,logos={},opciones={}){
  const sugeridos=textosSugeridos(modelo);
  const titulo=opciones.titulo||sugeridos.titulo,cierre=opciones.frase||sugeridos.frase;
  const detalleAnual=hojasAnuales(estudios,opciones.perfilFiscal);
- // Texto variable de la portada: si el asesor escribe mucho, el bloque de datos se reduce para no desbordar la hoja.
- const propio=opciones.parrafo&&opciones.parrafo!==sugeridos.parrafo;
- const carga=(propio?opciones.parrafo.length+metrica.texto.length:0)+(opciones.comentarios||'').length+(tema==='socios'?260:0)+Math.max(0,titulo.length-60)*4;
+ // Texto variable de la portada: si los comentarios del asesor son largos, el bloque de datos se reduce para no desbordar la hoja.
+ const carga=(opciones.comentarios||'').length+(tema==='socios'?260:0)+Math.max(0,titulo.length-60)*4;
  const cabecera=`<header>${logos.quillum?`<img src="${escapar(logos.quillum)}" alt="QUILLUM">`:'<b>QUILLUM</b>'}${logos.gnp&&estudios.length?`<img src="${escapar(logos.gnp)}" alt="GNP">`:''}</header>`;
  const pie=n=>`<footer>QUILLUM SEGUROS Y FIANZAS · PROPUESTA ILUSTRATIVA <b>${n}/${2+detalleAnual.length}</b></footer>`;
  const referencias=`<p class="nota fuentes">Fuentes · <a href="${diputado}/pdf/LISR.pdf">LISR, arts. 18 y 27</a> · <a href="${diputado}/regley/Reg_LISR_060516.pdf">Reglamento de la LISR, art. 51</a> · <a href="${marcos}">Daniel Marcos · Cómo pasar de emprendedor a CEO</a> · <a href="${venta}">SBA · Preparar la venta de una empresa</a>${tema==='socios'?` · <a href="${connelly}">Corte Suprema de EE. UU. · Connelly (2024)</a>`:''}</p>`;
@@ -220,23 +239,29 @@ function vista(modelo,logos={},opciones={}){
  @media print{.hoja{width:210mm;height:297mm;min-height:0;margin:0;break-after:page}.hoja:last-child{break-after:auto}@page{size:A4;margin:0}}
  </style></head><body><main>
  <section class="hoja">${cabecera}<div class="marca">${escapar(nombre.toUpperCase())} · ${escapar(ENFOQUES[enfoque].toUpperCase())}</div>
- <h1>${escapar(titulo)}</h1><p class="proposito">${escapar(opciones.parrafo||metrica.texto)}</p>
- ${opciones.parrafo&&opciones.parrafo!==sugeridos.parrafo?`<p>${metrica.texto}</p>`:''}
- <p class="pregunta">${preguntas[enfoque]}</p>
+ <h1>${escapar(titulo)}</h1><p class="proposito">${metrica.texto}</p>
+ <p class="pregunta">${tema==='socios'?preguntasSocios[enfoque]:preguntas[enfoque]}</p>
  ${tema==='socios'?'<p class="nota">Un ejemplo documentado en Estados Unidos es el caso Connelly, donde una empresa contrató seguros de vida para financiar la recompra de acciones. En México, el mecanismo debe diseñarse conforme a los estatutos y al tratamiento fiscal local.</p>':''}
- <aside class="dato"><h3>¿Podría seguir operando la empresa si usted faltara?</h3>
+ ${tema==='socios'?`<aside class="dato"><h3>¿Qué pasaría con la sociedad si uno de ustedes faltara?</h3>
+ <p>Sin un acuerdo previo, la participación del socio forma parte de su herencia. Conviene resolver tres frentes mientras todos pueden decidir:</p>
+ <ul><li><b>Control.</b> Definan si los herederos entrarían como socios o recibirían el valor de la participación, y cómo lo prevén los estatutos y el convenio.</li>
+ <li><b>Valuación.</b> Acuerden desde hoy cómo se calcula el precio de cada participación, para no negociarlo en plena transición.</li>
+ <li><b>Liquidez.</b> Definan quién compra y con qué recursos. Un seguro sobre la vida de cada socio puede aportar el dinero para la compra ante un siniestro cubierto.</li></ul>
+ </aside>`:`<aside class="dato"><h3>¿Podría seguir operando la empresa si usted faltara?</h3>
  <p>La respuesta depende de tres frentes que conviene resolver antes de que haga falta:</p>
  <ul><li><b>Operación.</b> Defina quién atiende clientes, conserva proveedores y puede autorizar compras, nómina y pagos.</li>
  <li><b>Liquidez.</b> Estime el impacto de perder ventas, pagar gastos fijos y formar un relevo. El seguro puede aportar recursos a la empresa ante un siniestro cubierto.</li>
  <li><b>Venta o sucesión.</b> Antes de negociar, documente procesos, contratos y estados financieros. Acuerde quién toma el mando o compra la participación y con qué recursos.</li></ul>
- </aside>
+ </aside>`}
  ${carga<=CARGA_MAXIMA?`<section class="por-que"><h3>¿Por qué es una decisión de negocio y no un gasto?</h3>
  <div class="cifras-clave">
   <div><strong>84%</strong>de las empresas familiares en México no tiene plan de sucesión y 64% no cuenta con planes de emergencia.<span>IFEM · Tecnológico de Monterrey</span></div>
   <div><strong>16%</strong>tiene un plan de sucesión, aunque más de 90% lo considera vital para la continuidad del negocio.<span>PwC · Empresas Familiares en México 2014</span></div>
   <div><strong>81%</strong>de las empresas familiares en México no tiene procesos para preparar a la siguiente generación.<span>IFEM · Tecnológico de Monterrey</span></div>
  </div>
- ${carga<=CARGA_COMPLETA?'<p>La empresa asegura su edificio, su inventario y sus vehículos, pero muchas veces no asegura a la persona que genera las ventas, sostiene las relaciones con clientes y bancos o toma las decisiones. El seguro de Hombre Clave no sustituye el plan de sucesión: le da a la empresa liquidez y tiempo para ejecutarlo si esa persona falta antes de lo previsto.</p>':''}
+ ${carga<=CARGA_COMPLETA?(tema==='socios'
+  ?'<p>Una sociedad cuida sus contratos con clientes, proveedores y bancos, pero pocas veces deja por escrito qué pasa si uno de los socios falta. El Seguro de Socios no sustituye el convenio: le da a la sociedad la liquidez para cumplirlo.</p>'
+  :'<p>La empresa asegura su edificio, su inventario y sus vehículos, pero muchas veces no asegura a la persona que genera las ventas, sostiene las relaciones con clientes y bancos o toma las decisiones. El seguro de Hombre Clave no sustituye el plan de sucesión: le da a la empresa liquidez y tiempo para ejecutarlo si esa persona falta antes de lo previsto.</p>'):''}
  <p class="nota fuentes">Fuentes · <a href="https://amp.milenio.com/negocios/84-empresas-familiares-carecen-plan-sucesion">IFEM, Tec de Monterrey (vía Milenio)</a> · <a href="https://forbes.com.mx/?p=146279">PwC, Encuesta a Empresas Familiares en México 2014 (vía Forbes México)</a></p>
  </section>`:''}
  <section class="etapas"><h3>¿En qué etapa está su empresa?</h3>
@@ -248,4 +273,4 @@ function vista(modelo,logos={},opciones={}){
  ${cifras}
  </main></body></html>`;
 }
-module.exports={vista,textosSugeridos};
+module.exports={vista,textosSugeridos,TITULOS};

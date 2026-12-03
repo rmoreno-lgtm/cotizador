@@ -88,7 +88,9 @@ test('Acepta Dotal general y aplica textos variables con comentarios escapados',
  assert.match(textosSugeridos(modelo).titulo,/patrimonio/);
  assert.notEqual(textosSugeridos(modelo).titulo,textosSugeridos({...modelo,enfoque:'sucesion'}).titulo);
  const html=vista(modelo,{}, {titulo:'Título editable',parrafo:'Texto de portada editable',frase:'Cierre editable',comentarios:'Comentario <privado>'});
- for(const texto of ['Título editable','Texto de portada editable','Cierre editable','Comentarios del asesor','Comentario &lt;privado&gt;'])assert.ok(html.includes(texto));
+ for(const texto of ['Título editable','Cierre editable','Comentarios del asesor','Comentario &lt;privado&gt;'])assert.ok(html.includes(texto));
+ // El cuerpo de la portada es fijo: un párrafo propio ya no reemplaza el texto curado.
+ assert.ok(!html.includes('Texto de portada editable'));
  assert.match(html,/no acredita una póliza de Técnicos y Dirigentes/);
  assert.match(html,/<th>GNP<\/th>/);
  assert.match(html,/<th scope="row">Plan<\/th><td>Dotal<\/td>/);
@@ -149,6 +151,40 @@ test('La portada incluye datos de por qué contar con el seguro y se reduce con 
  assert.match(corta,/84%[\s\S]*16%[\s\S]*81%/);
  assert.doesNotMatch(corta,/New York/);
  assert.match(corta,/no sustituye el plan de sucesión/);
- const larga=vista({tema:'socios',enfoque:'continuidad',estudios:[]},{},{comentarios:'c'.repeat(320),parrafo:'p'.repeat(650)});
- assert.doesNotMatch(larga,/¿Por qué es una decisión de negocio/);
+ const larga=vista({tema:'socios',enfoque:'continuidad',estudios:[]},{},{comentarios:'c'.repeat(320)});
+ assert.match(larga,/¿Por qué es una decisión de negocio/);
+ assert.doesNotMatch(larga,/no sustituye el convenio/);
+
+});
+
+test('Cada tema y enfoque tiene cuatro títulos probados y Socios usa su propia portada',()=>{
+ const {TITULOS,textosSugeridos}=require('../hombre-clave/vista.cjs');
+ for(const tema of ['clave','socios'])for(const enfoque of ['continuidad','sucesion','herencia','salida']){
+  const t=TITULOS[tema][enfoque];
+  assert.equal(t.length,4);
+  assert.equal(new Set(t).size,4);
+  for(const x of t)assert.ok(x.length<=70,x);
+  assert.equal(textosSugeridos({tema,enfoque}).titulo,t[0]);
+ }
+ const socios=vista({tema:'socios',enfoque:'salida',estudios:[]});
+ assert.match(socios,/¿Qué pasaría con la sociedad si uno de ustedes faltara\?/);
+ assert.match(socios,/a qué precio y con qué dinero se compraría su parte/);
+ assert.match(socios,/no sustituye el convenio/);
+ assert.doesNotMatch(socios,/¿Podría seguir operando la empresa si usted faltara/);
+ const clave=vista({tema:'clave',enfoque:'salida',estudios:[]});
+ assert.match(clave,/¿Podría seguir operando la empresa si usted faltara/);
+ assert.doesNotMatch(clave,/¿Qué pasaría con la sociedad/);
+});
+
+test('Redacta el comentario del asesor con IA a partir de sus notas, dentro de 320 caracteres',async()=>{
+ const {redactarComentario}=require('../retiro/redaccion.cjs');
+ const env={OPENAI_API_KEY:'k'};
+ let pedido;
+ const responder=texto=>async(url,op)=>{pedido=JSON.parse(op.body);return {ok:true,json:async()=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({comentario:texto})}]}]})};};
+ const r=await redactarComentario({modelo:{},nombreEnfoque:'Hombre Clave · Continuidad de la empresa',notas:'Trátelo de usted. Don Rafael atiende a sus tres clientes principales.',env,solicitar:responder('Don Rafael, hoy sus tres clientes principales dependen de usted. Preparemos quién los atendería y con qué recursos.')});
+ assert.match(r.comentario,/Don Rafael/);
+ assert.match(pedido.instructions,/máximo 320 caracteres/);
+ await assert.rejects(redactarComentario({modelo:{},nombreEnfoque:'x',notas:'Notas suficientes',env,solicitar:responder('Le garantizamos rendimientos')}),/no cumplió/);
+ await assert.rejects(redactarComentario({modelo:{},nombreEnfoque:'x',notas:'corto',env,solicitar:responder('x')}),/entre 10 y 3000/);
+ await assert.rejects(redactarComentario({modelo:{},nombreEnfoque:'x',notas:'Notas suficientes',env:{},solicitar:responder('x')}),/OPENAI_API_KEY/);
 });
