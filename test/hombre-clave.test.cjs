@@ -36,7 +36,7 @@ test('Reconoce el plazo narrado del estudio y compara dos opciones sin mezclar e
 });
 test('Seguro de Socios usa una narrativa independiente y admite una presentación conceptual',()=>{
  const html=vista({tema:'socios',enfoque:'herencia',estudios:[]},{},{titulo:'Un acuerdo entre socios',frase:'Pongamos por escrito el siguiente paso.'});
- assert.match(html,/cónyuge o con otros herederos/);
+ assert.match(html,/su familia hereda su participación/);
  assert.match(html,/HERENCIA Y PATRIMONIO/);
  assert.match(html,/Un acuerdo entre socios/);
  assert.match(html,/Pongamos por escrito el siguiente paso/);

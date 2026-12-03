@@ -53,13 +53,13 @@ const PORTADAS={
   continuidad:[null,
    'Hay empresas que no cierran por falta de clientes, sino por la falta de una persona. Si quien vende, negocia o decide ya no está, los ingresos se detienen y los gastos siguen. El seguro de Hombre Clave aporta liquidez para que la empresa resista ese golpe.',
    'Su empresa tiene seguro para el edificio, el inventario y los vehículos. ¿Y para la persona que hace que todo eso produzca? El seguro de Hombre Clave protege el activo más difícil de reemplazar: el talento que sostiene las ventas y las decisiones.'],
-  sucesion:[null,
+  sucesion:['Toda empresa tendrá un relevo; la pregunta es si será planeado o forzado. Si quien dirige falta antes de tiempo, el sucesor hereda decisiones sin preparación y sin recursos. El seguro de Hombre Clave aporta liquidez para que la transición no ponga en riesgo la operación.',
    'Un relevo no se improvisa. Formar a quien tomará las decisiones lleva años, y una ausencia inesperada puede adelantarlo de golpe. El seguro de Hombre Clave da a la empresa recursos y tiempo para completar la transición, aunque llegue antes de lo planeado.',
    'El día que usted falte, alguien tendrá que firmar, decidir y responder a clientes y bancos. Si esa persona no está lista, la empresa lo resentirá. El seguro de Hombre Clave aporta liquidez para sostener la operación mientras el relevo toma el mando.'],
-  herencia:[null,
+  herencia:['Para su familia, la empresa es patrimonio solo si sigue funcionando. Si usted falta, alguien tendrá que pagar nómina, atender clientes y tomar decisiones mientras se resuelve la sucesión. El seguro de Hombre Clave aporta la liquidez para cuidar ese patrimonio.',
    'Una empresa sin rumbo puede pasar de patrimonio a problema para su familia. Deudas, nómina y clientes no esperan a que se resuelva la sucesión. El seguro de Hombre Clave aporta liquidez para que la empresa siga operando y conserve su valor para los suyos.',
    'Lo que construyó durante años puede perder gran parte de su valor en pocos meses si nadie lo dirige. El seguro de Hombre Clave protege la continuidad de la empresa para que su familia herede un negocio en marcha y no una carga.'],
-  salida:[null,
+  salida:['Su retiro depende de que la empresa siga generando valor sin usted. Si falta antes de completar la transición, ese plan puede venirse abajo. El seguro de Hombre Clave protege a la empresa mientras usted prepara su salida y transfiere el mando.',
    'Una empresa que depende de su dueño vale menos y es más difícil de vender. Prepararla para operar sin usted es la mejor forma de proteger su retiro. El seguro de Hombre Clave cubre el riesgo de una ausencia mientras ese plan se completa.',
    '¿Su empresa puede funcionar un mes sin usted? Si la respuesta es no, su retiro depende de que nada le pase antes. El seguro de Hombre Clave da a la empresa liquidez para sostenerse mientras usted prepara su salida.']
  },
@@ -67,18 +67,18 @@ const PORTADAS={
   continuidad:[null,
    'Hoy toman las decisiones entre socios. Mañana podría sentarse a la mesa alguien que nunca eligieron: el cónyuge o los herederos de su socio. Un acuerdo de compra respaldado por un seguro de socios evita que la empresa quede detenida en una negociación.',
    'Una sociedad se construye con confianza, pero se protege con acuerdos. Si uno de los socios falta, la empresa necesita reglas claras y dinero disponible para comprar su parte. El seguro de socios aporta esa liquidez ante un siniestro cubierto.'],
-  sucesion:[null,
+  sucesion:['El relevo entre socios no se resuelve con buena voluntad, sino con reglas y dinero disponible. Si uno de ustedes falta, la empresa necesita saber quién compra su parte y con qué recursos. El seguro de socios aporta la liquidez para cumplir ese acuerdo.',
    'Si no deciden hoy cómo cambia la propiedad, lo decidirán otros después y en el peor momento. Acordar precio, comprador y plazos mientras todos pueden opinar, y respaldarlo con un seguro de socios, convierte una crisis en un proceso ordenado.',
    '¿Quién se queda con la participación de cada socio cuando llegue el relevo? Sin una respuesta por escrito, la sucesión puede dividir a la empresa. El seguro de socios aporta la liquidez para que el acuerdo se cumpla.'],
-  herencia:[null,
+  herencia:['Si su socio fallece, su familia hereda su participación, pero no necesariamente su lugar en la empresa. Un acuerdo de compra respaldado por un seguro de socios permite pagarles un valor justo y que la sociedad siga operando sin conflictos.',
    'La familia de su socio merece recibir un valor justo, y la empresa merece seguir operando. Sin un acuerdo financiado, ambos objetivos chocan. El seguro de socios permite pagar la participación a los herederos sin descapitalizar a la empresa.',
    'Heredar acciones no es lo mismo que saber dirigir una empresa. Un seguro de socios puede financiar la compra de la participación para que la familia reciba su valor en efectivo y la sociedad conserve el control.'],
-  salida:[null,
+  salida:['Toda sociedad cambia algún día por el retiro o el fallecimiento de un socio. Lo que define el resultado es si existe un precio pactado y dinero para pagarlo. El seguro de socios cubre el escenario más difícil: que uno de ustedes falte antes de tiempo.',
    'Cuando un socio quiere salir o falta, la pregunta no es si la empresa puede comprar su parte, sino con qué dinero. Pactar el precio hoy y respaldarlo con un seguro de socios evita que esa compra descapitalice a la sociedad.',
    'Una salida sin reglas puede terminar en una disputa que frene a la empresa. Definir desde ahora precio, plazos y financiamiento protege a quien se va y a quienes se quedan; el seguro de socios respalda el caso de fallecimiento.']
  }
 };
-for(const tema of Object.keys(PORTADAS))for(const lista of Object.values(PORTADAS[tema]))lista[0]=narrativa[tema].texto;
+for(const tema of Object.keys(PORTADAS))for(const lista of Object.values(PORTADAS[tema]))lista[0]??=narrativa[tema].texto;
 const portadaElegida=(tema,enfoque,indice)=>{const lista=PORTADAS[tema][enfoque];return lista[Number.isInteger(indice)&&indice>=0&&indice<lista.length?indice:0];};
 
 const preguntasSocios={
