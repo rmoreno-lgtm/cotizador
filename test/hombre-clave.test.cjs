@@ -50,7 +50,7 @@ test('Selecciona la etapa sin atribuir cierres mexicanos al fallecimiento e iden
  assert.match(html,/2 · Grow-up/);
  assert.doesNotMatch(html,/1 · Start-up|3 · Scale-up|contador/);
  assert.match(html,/hasta el 100% si el plan cumple/);
- assert.match(html,/Daniel Marcos plantea/);
+ assert.match(html,/Daniel Marcos<\/b> es empresario[\s\S]*Esta es la etapa que corresponde/);
  assert.match(html,/Venta o sucesión/);
  assert.doesNotMatch(html,/Noruega|Becker|1\.4 millones|INEGI/);
  await assert.rejects(cargar([],{tema:'clave',enfoque:'sucesion',etapa:'desconocida'}),/Selecciona una etapa/);
@@ -146,7 +146,8 @@ test('La tabla anual muestra el seguro de vida de cada año',()=>{
 test('La portada incluye datos de por qué contar con el seguro y se reduce con textos largos',()=>{
  const corta=vista({tema:'clave',enfoque:'continuidad',estudios:[]});
  assert.match(corta,/¿Por qué es una decisión de negocio y no un gasto\?/);
- assert.match(corta,/84%[\s\S]*16%[\s\S]*38%/);
+ assert.match(corta,/84%[\s\S]*16%[\s\S]*81%/);
+ assert.doesNotMatch(corta,/New York/);
  assert.match(corta,/no sustituye el plan de sucesión/);
  const larga=vista({tema:'socios',enfoque:'continuidad',estudios:[]},{},{comentarios:'c'.repeat(320),parrafo:'p'.repeat(650)});
  assert.doesNotMatch(larga,/¿Por qué es una decisión de negocio/);
