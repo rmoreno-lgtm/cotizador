@@ -51,6 +51,27 @@ test('Selecciona la etapa sin atribuir cierres mexicanos al fallecimiento e iden
  assert.doesNotMatch(html,/1 · Start-up|3 · Scale-up|contador/);
  assert.match(html,/hasta el 100% si el plan cumple/);
  assert.match(html,/El estudio no permite saber cuántos cierres/);
- assert.match(html,/10\.3 puntos porcentuales/);
+ assert.match(html,/Registro Público de Comercio/);
+ assert.doesNotMatch(html,/Noruega|Becker/);
  await assert.rejects(cargar([],{tema:'clave',enfoque:'sucesion',etapa:'desconocida'}),/Selecciona una etapa/);
+});
+
+test('El neto por estudio ajusta el ISR por la reducción estimada de PTU y conserva las primas',()=>{
+ const {validarPerfil,calcularNeto}=require('../hombre-clave/neto-fiscal.cjs');
+ const perfil=validarPerfil({baseIsr:100,tasaIsr:30,basePtu:100,tasaPtu:10});
+ const tabla=[{anio:1,aportacion:20612000},{anio:2,aportacion:0}];
+ const {filas,total}=calcularNeto(tabla,perfil);
+ assert.deepEqual(filas,[{anio:1,prima:20612000,isr:5565240,ptu:2061200,neto:12985560},
+  {anio:2,prima:0,isr:0,ptu:0,neto:0}]);
+ assert.equal(total.neto,12985560);
+ assert.equal(calcularNeto(tabla,{...perfil,tasaPtu:0}).total.neto,14428400);
+ assert.equal(tabla[0].aportacion,20612000);
+ assert.throws(()=>validarPerfil({...perfil,tasaPtu:null}),/cuatro porcentajes/);
+ assert.throws(()=>validarPerfil({...perfil,tasaPtu:100.01}),/cuatro porcentajes/);
+ const estudios=[analizar(ejemplo(200)),analizar(ejemplo(300))];
+ const html=vista({tema:'clave',enfoque:'salida',estudios},{},{perfilFiscal:perfil});
+ assert.equal(html.match(/aria-label="Desembolso neto por año"/g).length,2);
+ assert.match(html,/Desembolso neto del plan<strong>\$1,260/);
+ assert.match(html,/Desembolso neto del plan<strong>\$1,890/);
+ assert.doesNotMatch(vista({tema:'clave',enfoque:'salida',estudios}),/aria-label="Desembolso neto por año"/);
 });
