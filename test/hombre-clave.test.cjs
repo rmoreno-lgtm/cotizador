@@ -96,7 +96,7 @@ test('Acepta Dotal general y aplica textos variables con comentarios escapados',
  assert.throws(()=>analizar('GNP\nTrasciende'),/Dotal GNP/);
 });
 
-test('Muestra variación de primas y años sin pago con o sin ejercicio fiscal',()=>{
+test('Muestra primas, fin de pagos y comparación del neto con el efectivo proyectado',()=>{
  const m=analizar(ejemplo(100));
  m.tabla=[
   {anio:1,edad:55,aportacion:10000,acumulado:10000,efectivo:0,proteccion:100000},
@@ -106,10 +106,17 @@ test('Muestra variación de primas y años sin pago con o sin ejercicio fiscal',
  const modelo={tema:'clave',enfoque:'continuidad',estudios:[m]};
  const normal=vista(modelo);
  assert.match(normal,/aria-label="Primas año por año"/);
- assert.match(normal,/<td>\$110<\/td><td>\+10%<\/td><td>\$210<\/td>\s*<td>\$220<\/td>/);
- assert.match(normal,/class="sin-prima"><th scope="row">3<\/th>\s*<td>\$0<\/td><td>—<\/td><td>\$210<\/td>/);
+ assert.match(normal,/<td>\$110<\/td>\s*<td>\$220<\/td>/);
+ assert.match(normal,/class="sin-prima"><th scope="row">3<\/th>\s*<td>\$0<\/td>\s*<td>\$300<\/td>/);
  const fiscal=vista(modelo,{}, {perfilFiscal:{baseIsr:100,tasaIsr:30,basePtu:0,tasaPtu:0}});
  assert.match(fiscal,/aria-label="Desembolso neto por año"/);
- assert.match(fiscal,/<td>\$110<\/td><td>\+10%<\/td><td>\$210<\/td>\s*<td>\$33<\/td><td>\$0<\/td><td>\$33<\/td><td class="neto">\$77<\/td>/);
+ assert.match(fiscal,/<td>\$110<\/td>\s*<td>\$33<\/td><td>\$0<\/td><td>\$33<\/td><td class="neto">\$77<\/td>/);
  assert.match(fiscal,/class="sin-prima"><th scope="row">3<\/th>/);
+ assert.doesNotMatch(fiscal,/<th>Variación anual|<th>Prima acumulada/);
+ assert.match(fiscal,/Última aportación · Año 2.*En el año 3 la prima es de/);
+ assert.match(fiscal,/Efectivo proyectado al vencimiento<strong>\$300/);
+ assert.match(fiscal,/Diferencia entre el efectivo y el neto <strong>\$153/);
+ assert.match(fiscal,/2\.04 veces.*\+104\.1% sobre el neto/);
+ const sinNeto=vista(modelo,{}, {perfilFiscal:{baseIsr:100,tasaIsr:100,basePtu:0,tasaPtu:0}});
+ assert.doesNotMatch(sinNeto,/veces<\/strong> el desembolso neto/);
 });

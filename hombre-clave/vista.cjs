@@ -92,41 +92,45 @@ function graficaFiscal(filas,importe){
 
 function hojasAnuales(estudios,perfil){
  const hojas=[];
- const porcentaje=new Intl.NumberFormat('es-MX',{style:'percent',signDisplay:'exceptZero',maximumFractionDigits:2});
+ const porcentaje=new Intl.NumberFormat('es-MX',{style:'percent',signDisplay:'exceptZero',maximumFractionDigits:1});
+ const multiple=new Intl.NumberFormat('es-MX',{maximumFractionDigits:2});
  for(const [i,estudio] of estudios.entries()){
   const ejercicio=perfil?calcularNeto(estudio.tabla,perfil):null;
   const moneda=estudio.campos.moneda.valor.replace(/^DOLARES$/,'USD'),importe=formato(moneda);
   const nombre=estudios.length===1?'GNP':'GNP · Opción '+(i?'B':'A');
-  const filas=estudio.tabla.map((f,j)=>{
-   const anterior=estudio.tabla[j-1]?.aportacion;
-   const variacion=f.aportacion&&anterior?porcentaje.format(f.aportacion/anterior-1):'—';
-   return {...f,...ejercicio?.filas[j],variacion};
-  });
+  const filas=estudio.tabla.map((f,j)=>({...f,...ejercicio?.filas[j]}));
+  const final=filas.at(-1), ultimoPago=filas.findLast(f=>f.aportacion>0);
+  const sinPago=ultimoPago.anio+1===final.anio?'En el año '+final.anio:'Del año '+(ultimoPago.anio+1)+' al '+final.anio;
   const total=ejercicio?.total;
+  const diferencia=perfil?final.efectivo-total.neto:0;
   const resumen=perfil?`
    <p class="nota">Supuestos del perfil · Base ISR ${perfil.baseIsr}% de la prima y tasa marginal ${perfil.tasaIsr}%. Base PTU ${perfil.basePtu}% de la prima y reducción efectiva ${perfil.tasaPtu}%.</p>
    <div class="totales-fiscales">
     <div>Primas pagadas a GNP<strong>${importe(total.prima)}</strong></div>
-    <div>Efecto estimado en ISR<strong>${importe(total.isr)}</strong></div>
-    <div>Reducción estimada de PTU<strong>${importe(total.ptu)}</strong></div>
     <div>Beneficio fiscal estimado<strong>${importe(total.prima-total.neto)}</strong></div>
-    <div>Desembolso neto del plan<strong>${importe(total.neto)}</strong></div>
-   </div>`:'';
+    <div class="total-neto">Desembolso neto del plan<strong>${importe(total.neto)}</strong></div>
+    <div class="total-efectivo">Efectivo proyectado al vencimiento<strong>${importe(final.efectivo)}</strong></div>
+   </div>
+   <div class="diferencia-fiscal">
+    <span>Diferencia entre el efectivo y el neto <strong>${importe(diferencia)}</strong></span>
+    ${total.neto>0?`<span><strong>${multiple.format(final.efectivo/total.neto)} veces</strong> el desembolso neto · ${porcentaje.format(diferencia/total.neto)} sobre el neto</span>`:''}
+   </div>
+   <p class="nota">Comparación de importes de todo el plazo antes de impuestos al cobrar. El porcentaje expresa la diferencia sobre el neto. La comparación abarca todo el plazo del plan.</p>`:'';
   for(let inicio=0;inicio<filas.length;){
    const grupo=filas.slice(inicio,inicio+(perfil&&!inicio?15:18));
    hojas.push(`<div class="marca">${perfil?'EJERCICIO FISCAL ILUSTRATIVO':'CALENDARIO DEL PLAN'} · ${nombre} · ${moneda}</div>
    <h2>${perfil?'Primas y desembolso neto':'Primas año por año'}${inicio?' · Continuación':''}</h2>
-   ${resumen}
+   ${inicio?'':resumen}
    ${perfil&&!inicio?graficaFiscal(ejercicio.filas.filter(f=>f.prima>0),importe):''}
    <table class="tabla-fiscal" aria-label="${perfil?'Desembolso neto por año':'Primas año por año'}"><thead><tr>
-    <th>Año</th><th>Prima GNP</th><th>Variación anual</th><th>Prima acumulada</th>
-    ${perfil?'<th>Efecto ISR</th><th>Reducción PTU</th><th>Beneficio total</th><th>Desembolso neto</th>':'<th>Efectivo proyectado</th>'}
+    <th>Año</th><th>Prima GNP</th>
+    ${perfil?'<th>Efecto ISR</th><th>Reducción PTU</th><th>Beneficio fiscal total</th><th>Desembolso neto</th>':'<th>Efectivo proyectado</th>'}
    </tr></thead><tbody>
-   ${grupo.map(f=>`<tr${f.aportacion?'':' class="sin-prima"'}><th scope="row">${f.anio}</th>
-    <td>${importe(f.aportacion)}</td><td>${f.variacion}</td><td>${importe(f.acumulado)}</td>
+   ${grupo.map(f=>`<tr${f.anio===ultimoPago.anio?' class="ultimo-pago"':f.aportacion?'':' class="sin-prima"'}><th scope="row">${f.anio}</th>
+    <td>${importe(f.aportacion)}</td>
     ${perfil?`<td>${importe(f.isr)}</td><td>${importe(f.ptu)}</td><td>${importe(f.prima-f.neto)}</td><td class="neto">${importe(f.neto)}</td>`:`<td>${importe(f.efectivo)}</td>`}</tr>`).join('')}
    </tbody></table>
-   <p class="nota">El calendario conserva las primas y los acumulados impresos por GNP. La variación compara dos primas consecutivas con pago. El guion indica que no hay comparación.</p>
+   ${inicio+grupo.length===filas.length?`<p class="calendario-cierre"><b>Última aportación · Año ${ultimoPago.anio}.</b> ${ultimoPago.anio<final.anio?`${sinPago} la prima es de ${importe(0)}. `:''}Al vencimiento, GNP proyecta ${importe(final.efectivo)} en efectivo.</p>`:''}
    ${perfil?`<p class="nota">La empresa paga a GNP la prima completa. Una PTU menor también reduce el monto que se resta para determinar el ISR. El efecto en ISR usa la deducción supuesta de la prima menos la reducción estimada de PTU.</p>
    <p class="nota">El ejercicio aproxima ambos efectos en el mismo periodo. El resultado depende del régimen, la utilidad, el reparto y cuándo se paga la PTU. El total de primas para el ejercicio suma las cuotas anuales y puede diferir del acumulado de GNP por redondeo.</p>
    <p class="nota fuentes"><a href="${diputado}/pdf/LISR.pdf">LISR, art. 9</a> · <a href="${diputado}/pdf/LFT.pdf">Ley Federal del Trabajo, arts. 117 a 127</a></p>`:''}`);
@@ -186,10 +190,12 @@ function vista(modelo,logos={},opciones={}){
  .pregunta,.dato,.paso,.fiscal,.cierre{padding:10px 12px;border-radius:8px}.pregunta{font-weight:bold;background:#fff1e5;border-left:4px solid #ec700e;margin:16px 0}
  .pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0}.paso{background:#edf5fa}.paso p{font-size:13px}.hoja-datos .pasos{margin:6px 0}.hoja-datos .paso{padding:6px 8px}.hoja-datos .paso h3{font-size:12px;margin:4px 0}.hoja-datos .paso p{font-size:11px;margin:3px 0}
  .etapas{margin:10px 0}.etapas>p{margin:3px 0 6px}.niveles{display:flex;gap:8px}.niveles article{flex:1;background:#f1f6fa;padding:8px;border-radius:7px;font-size:11px}.niveles p{margin:4px 0 0}.dato{background:#edf5fa;font-size:12px}.dato p{margin:4px 0}.dato h3{color:#9c4909}.fiscal{background:#fff4e9;margin:10px 0}.fiscal h3{margin:0 0 6px}.fiscal p{font-size:11px;margin:5px 0}
- .totales-fiscales{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:12px 0}
+ .totales-fiscales{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0}
  .totales-fiscales>div{padding:9px 7px;background:#edf5fa;border-radius:8px;font-size:10px}
  .totales-fiscales strong{display:block;font-size:16px;margin-top:5px;overflow-wrap:anywhere}
- .totales-fiscales>div:last-child{background:#103a62;color:white}.tabla-fiscal td,.tabla-fiscal th{padding:5px 6px}
+ .totales-fiscales .total-neto{background:#103a62;color:white}.totales-fiscales .total-efectivo{background:#fff2e5;color:#8d430c}
+ .diferencia-fiscal{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;padding:7px 10px;background:#edf5fa;border-left:3px solid #ed780b;font-size:12px}
+ .calendario-cierre{font-size:11px;padding:7px 9px;background:#edf5fa}.ultimo-pago th,.ultimo-pago td{border-bottom:2px solid #dc650e}.tabla-fiscal td,.tabla-fiscal th{padding:5px 6px}
  .grafica-fiscal{margin:10px 0;padding:9px 10px;background:#f1f6fa;border-radius:8px}
  .grafica-fiscal figcaption{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:12px}
  .grafica-fiscal figcaption span{font-size:10px}.grafica-fiscal i{display:inline-block;width:10px;height:3px;background:#dc650e;vertical-align:middle;margin:0 4px 0 7px}.grafica-fiscal i:nth-of-type(2){background:#103a62}
