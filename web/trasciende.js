@@ -32,7 +32,7 @@ for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-aho
   catch(error){informar(error.message);}
   finally{
    ocupado=false;
-   botones.forEach(b=>{b.disabled=($('editar').contains(b)&&!id)||(b===$('sugerir')&&!iaDisponible);});
+   botones.forEach(b=>{b.disabled=($('editar').contains(b)&&!id)||((b===$('sugerir')||b===$('redactar'))&&!iaDisponible);});
   }
  }
  function mostrar(){
@@ -63,7 +63,7 @@ for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-aho
   const importe=$('retiro')?.value;
   const perfilFiscal=soloTextos?null:leerPerfilFiscal();
   await solicitar(api+'/'+id+'/textos',json('PATCH',{
-   titulo:$('titulo').value,parrafo:$('parrafo').value,frase:$('frase').value,
+   titulo:$('titulo').value,parrafo:$('parrafo')?.value||'',frase:$('frase').value,
    retiro:importe?Math.round(Number(importe)*100):null,perfilFiscal,comentarios:$('comentarios')?.value
   }));
  }
@@ -86,10 +86,16 @@ for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-aho
    if(datos.nombre)producto=datos.nombre.replaceAll(' ','-');
    if(empresa){
     if(anterior)void solicitar(api+'/'+anterior,{method:'DELETE'}).catch(()=>{});
-    for(const campo of ['titulo','parrafo','frase']){
-     if(!$(campo).value||$(campo).value===textosBase[campo])$(campo).value=datos.textos[campo];
+    const titulosPrevios=textosBase.titulos||[];
+    for(const campo of ['titulo','frase']){
+     if(!$(campo).value||$(campo).value===textosBase[campo]||(campo==='titulo'&&titulosPrevios.includes($(campo).value)))$(campo).value=datos.textos[campo];
     }
     textosBase=datos.textos;
+    const selector=$('titulos');
+    if(selector){
+     selector.replaceChildren(...datos.textos.titulos.map(t=>new Option(t,t)),new Option('Escribir otro título','',false,false));
+     selector.value=datos.textos.titulos.includes($('titulo').value)?$('titulo').value:'';
+    }
    }else $('editar').reset();
    if($('perfil-fiscal'))$('perfil-fiscal').hidden=!datos.estudios||datos.moneda!=='MXN';
    if($('retiro-opciones'))$('retiro-opciones').hidden=Number(datos.plazoPlan)===10;
@@ -99,7 +105,25 @@ for(const {dataset:{pantalla}} of document.querySelectorAll('[data-propuesta-aho
    aviso(datos.logosListos?'Propuesta lista para revisar.':'Propuesta lista. Guarda los logos requeridos en Retiro para descargar.');
   });
  });
- $('sugerir').addEventListener('click',()=>operar(async()=>{
+ $('titulos')?.addEventListener('change',()=>{
+  if($('titulos').value)$('titulo').value=$('titulos').value;
+  else $('titulo').focus();
+  $('editar').dispatchEvent(new Event('input'));
+ });
+ $('titulo')?.addEventListener('input',()=>{
+  if($('titulos'))$('titulos').value=textosBase.titulos?.includes($('titulo').value)?$('titulo').value:'';
+ });
+ $('redactar')?.addEventListener('click',()=>operar(async()=>{
+  avisoAccion('Redactando comentario…');
+  const res=await solicitar(api+'/'+id+'/comentario',json('POST',{notas:$('comentarios').value}));
+  const datos=await res.json();
+  $('comentarios').value=datos.comentario;
+  limpiarDescarga();
+  await guardar();
+  mostrar();
+  avisoAccion('Comentario redactado. Revísalo; puedes editarlo antes de descargar.');
+ },avisoAccion));
+ $('sugerir')?.addEventListener('click',()=>operar(async()=>{
   aviso('Redactando…');
   const res=await solicitar(api+'/'+id+'/sugerir',json('POST',{contexto:$('contexto').value}));
   const datos=await res.json();
