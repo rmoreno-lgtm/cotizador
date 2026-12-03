@@ -120,3 +120,12 @@ test('Muestra primas, fin de pagos y comparación del neto con el efectivo proye
  const sinNeto=vista(modelo,{}, {perfilFiscal:{baseIsr:100,tasaIsr:100,basePtu:0,tasaPtu:0}});
  assert.doesNotMatch(sinNeto,/veces<\/strong> el desembolso neto/);
 });
+
+test('El calendario anual va en la página 2 y el resumen del plan al final',()=>{
+ const {validarPerfil}=require('../hombre-clave/neto-fiscal.cjs');
+ const perfil=validarPerfil({baseIsr:100,tasaIsr:30,basePtu:100,tasaPtu:10});
+ const html=vista({tema:'clave',enfoque:'salida',estudios:[analizar(ejemplo(200))]},{},{perfilFiscal:perfil});
+ const hojas=html.split('<section class="hoja').slice(1);
+ assert.match(hojas[1],/Primas y desembolso neto[\s\S]*<b>2\/3<\/b>/);
+ assert.match(hojas[2],/Resumen del plan[\s\S]*<b>3\/3<\/b>/);
+});
