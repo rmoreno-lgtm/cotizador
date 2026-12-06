@@ -109,17 +109,18 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
     return syncSnapshot;
   }
 
-  async function ejecutarSync(seccionesSolicitadas=['gmm_dinamica','vida'],fechaDesde='') {
+  async function ejecutarSync(seccionesSolicitadas=['gmm_dinamica','gmm','vida'],fechaDesde='',conObservaciones=true) {
     try {
       const leer=leerPortal || require('./lector.cjs').leerSecciones;
       const pedidos={};
       for(const sec of seccionesSolicitadas){
         if(sec==='gmm_dinamica' || sec==='vida' || sec==='gmm'){
-          pedidos[sec]={fechaDesde:fechaDesde || '',observaciones:false};
+          pedidos[sec]={fechaDesde:fechaDesde || '',observaciones:Boolean(conObservaciones && (sec==='gmm' || sec==='vida'))};
         }
       }
       if(!Object.keys(pedidos).length){
         pedidos.gmm_dinamica={fechaDesde:'',observaciones:false};
+        pedidos.gmm={fechaDesde:'',observaciones:Boolean(conObservaciones)};
         pedidos.vida={fechaDesde:'',observaciones:false};
       }
       const resultado=await leer(env,pedidos,paso=>syncProgreso.push(paso),{captura:path.join(base,'tramites-sync-error.png')});
@@ -155,12 +156,13 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
     if(!configurado)return res.status(503).json({error:'La consulta requiere las credenciales de GNP en Railway.'});
     if(syncEnCurso)return res.status(409).json({error:'Ya hay una sincronización en curso.'});
     const body=req.body || {};
-    const secciones=Array.isArray(body.secciones) && body.secciones.length?body.secciones:['gmm_dinamica','vida'];
+    const secciones=Array.isArray(body.secciones) && body.secciones.length?body.secciones:['gmm_dinamica','gmm','vida'];
     const fechaDesde=typeof body.fechaDesde==='string'?body.fechaDesde:'';
+    const conObservaciones=body.observaciones!==false;
     syncEnCurso=true;
     syncError=null;
     syncProgreso=[];
-    void ejecutarSync(secciones,fechaDesde);
+    void ejecutarSync(secciones,fechaDesde,conObservaciones);
     res.status(202).json({ok:true,enCurso:true});
   });
 }
