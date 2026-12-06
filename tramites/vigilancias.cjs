@@ -131,6 +131,14 @@ function crearVigilancias({env,base,leer,enviar=avisos.enviarAviso,reloj=()=>new
           datos.avisos.unshift({id:randomUUID(),regla:regla.id,nombre:regla.nombre,fecha:ahora.toISOString(),
             asunto:aviso.asunto,lineas:inicial?[]:cambios.map(reglas.describirCambio),envio,forzado:forzar});
           datos.avisos.length=Math.min(datos.avisos.length,MAX_AVISOS);
+          if(env.PORTAL_WEBHOOK_URL && !inicial && cambios.length){
+            void fetch(env.PORTAL_WEBHOOK_URL,{
+              method:'POST',
+              headers:{'Content-Type':'application/json'},
+              body:JSON.stringify({secret:env.PORTAL_WEBHOOK_SECRET || '',consultadoEn:ahora.toISOString(),regla:regla.nombre,seccion:regla.seccion,cambios,tramites:Object.values(vista)}),
+              signal:AbortSignal.timeout(15000)
+            }).catch(()=>{});
+          }
         }
       }
       await guardar();

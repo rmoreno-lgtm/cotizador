@@ -6,6 +6,10 @@ const SECCIONES={
     nombre:'Gastos Médicos · Servicios asistidos',
     estatus:['En Registro','En Proceso','Activada','Reprocesada','Rechazada','Cancelada','Terminada']
   },
+  gmm_dinamica:{
+    nombre:'Gastos Médicos · Solicitud Dinámica GMMI',
+    estatus:['FIRMADA','EN PROCESO','ACTIVADA','EMITIDA','RECHAZADA','CANCELADA','CANCELADAS','TERMINADA','EN REGISTRO']
+  },
   vida:{
     nombre:'Vida individual · Servicios asistidos',
     estatus:['EN REGISTRO','EN PROCESO','ACTIVADA','RECHAZADA','CANCELADA','TERMINADA','CANCELADA SIN ENVÍO','CANCELADA POR ACTIVACIÓN']
@@ -13,6 +17,7 @@ const SECCIONES={
 };
 const ABIERTOS={
   gmm:['En Registro','En Proceso','Activada','Reprocesada'],
+  gmm_dinamica:['FIRMADA','EN PROCESO','ACTIVADA','EN REGISTRO'],
   vida:['EN REGISTRO','EN PROCESO','ACTIVADA']
 };
 const DIAS=[1,2,3,4,5,6,7]; // ISO: 1 = lunes … 7 = domingo

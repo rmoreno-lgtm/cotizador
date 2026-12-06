@@ -95,5 +95,73 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
   }
   app.post('/api/tramites/vista',(req,res)=>iniciar('vista',res));
   app.post('/api/tramites/actualizar',(req,res)=>iniciar('reporte',res));
+
+  const archivoSnapshot=path.join(base,'tramites-snapshot.json');
+  let syncEnCurso=false;
+  let syncError=null;
+  let syncProgreso=[];
+  let syncSnapshot=null;
+
+  async function cargarSnapshot() {
+    if(syncSnapshot)return syncSnapshot;
+    try {syncSnapshot=JSON.parse(await fs.readFile(archivoSnapshot,'utf8'));}
+    catch(e){if(e.code!=='ENOENT')throw e;}
+    return syncSnapshot;
+  }
+
+  async function ejecutarSync(seccionesSolicitadas=['gmm_dinamica','vida'],fechaDesde='') {
+    try {
+      const leer=leerPortal || require('./lector.cjs').leerSecciones;
+      const pedidos={};
+      for(const sec of seccionesSolicitadas){
+        if(sec==='gmm_dinamica' || sec==='vida' || sec==='gmm'){
+          pedidos[sec]={fechaDesde:fechaDesde || '',observaciones:false};
+        }
+      }
+      if(!Object.keys(pedidos).length){
+        pedidos.gmm_dinamica={fechaDesde:'',observaciones:false};
+        pedidos.vida={fechaDesde:'',observaciones:false};
+      }
+      const resultado=await leer(env,pedidos,paso=>syncProgreso.push(paso),{captura:path.join(base,'tramites-sync-error.png')});
+      const consultadoEn=new Date().toISOString();
+      const nuevo={consultadoEn,secciones:resultado};
+      syncSnapshot=nuevo;
+      const temporal=archivoSnapshot+'.'+randomUUID()+'.tmp';
+      try {
+        await fs.writeFile(temporal,JSON.stringify(nuevo),{mode:0o600});
+        await fs.rename(temporal,archivoSnapshot);
+      } finally {
+        await fs.rm(temporal,{force:true});
+      }
+      if(env.PORTAL_WEBHOOK_URL){
+        await fetch(env.PORTAL_WEBHOOK_URL,{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({secret:env.PORTAL_WEBHOOK_SECRET || '',consultadoEn,secciones:resultado}),
+          signal:AbortSignal.timeout(20000)
+        }).catch(()=>{});
+      }
+    } catch(causa) {
+      syncError=causa instanceof ConsultaIncompleta?causa.message:'No se pudo sincronizar con GNP.';
+    } finally {syncEnCurso=false;}
+  }
+
+  app.get('/api/tramites/snapshot',async(req,res)=>{
+    const snap=await cargarSnapshot();
+    res.json({configurado,enCurso:syncEnCurso,error:syncError,progreso:syncProgreso,snapshot:snap});
+  });
+
+  app.post('/api/tramites/sincronizar',(req,res)=>{
+    if(!configurado)return res.status(503).json({error:'La consulta requiere las credenciales de GNP en Railway.'});
+    if(syncEnCurso)return res.status(409).json({error:'Ya hay una sincronización en curso.'});
+    const body=req.body || {};
+    const secciones=Array.isArray(body.secciones) && body.secciones.length?body.secciones:['gmm_dinamica','vida'];
+    const fechaDesde=typeof body.fechaDesde==='string'?body.fechaDesde:'';
+    syncEnCurso=true;
+    syncError=null;
+    syncProgreso=[];
+    void ejecutarSync(secciones,fechaDesde);
+    res.status(202).json({ok:true,enCurso:true});
+  });
 }
 module.exports={registrar};

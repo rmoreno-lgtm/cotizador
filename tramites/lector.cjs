@@ -10,7 +10,11 @@ const {ConsultaIncompleta}=require('./portal.cjs');
 const {esAbierto,normalizar}=require('./reglas.cjs');
 
 const PORTAL='https://portalintermediarios.gnp.com.mx';
-const MARCOS={gmm:/^https:\/\/wf-da-busqueda\.gnp\.com\.mx\//,vida:/^https:\/\/wf-dasvida\.gnp\.com\.mx\//};
+const MARCOS={
+  gmm:/^https:\/\/wf-da-busqueda\.gnp\.com\.mx\//,
+  gmm_dinamica:/^https:\/\/solicituddigital-gmm\.gnp\.com\.mx\//,
+  vida:/^https:\/\/wf-dasvida\.gnp\.com\.mx\//
+};
 const DETALLE=/^https:\/\/wf-da\.gnp\.com\.mx\//;
 const MAX_DETALLES=30;
 
@@ -41,6 +45,30 @@ function mapearFila(seccion,encabezados,celdas) {
   const c={};
   encabezados.forEach((h,i)=>{c[normalizar(h)]=celdas[i];});
   const col=(...nombres)=>{for(const n of nombres){const v=c[normalizar(n)];if(v!==undefined)return limpio(v);}return '';};
+  if(seccion==='gmm_dinamica'){
+    const numeroSolicitud=col('No. de solicitud');
+    const estatusSolicitud=col('Estatus');
+    const otTransaccion=col('Número de OT/Transacción','Numero de OT/Transaccion');
+    const estatusOt=col('Estatus de OT/Transacción','Estatus de OT/Transaccion');
+    return {
+      ot:otTransaccion || numeroSolicitud,
+      numeroSolicitud,
+      estatusSolicitud,
+      estatus:estatusOt || estatusSolicitud,
+      estatusOt,
+      fechaCompromiso:limpio(col('Fecha de expiración','Fecha de expiracion')),
+      poliza:col('No. de póliza','No. de poliza'),
+      agente:col('CUA de Agente'),
+      nombreAgente:col('Agente'),
+      contratante:col('Contratante y/o asegurado'),
+      tipo:'Solicitud Dinámica GMMI',
+      producto:'Gastos Médicos Mayores',
+      fechaRegistro:fechaIso(col('Fecha')),
+      primerIngreso:col('Fecha'),
+      ultimoIngreso:col('Fecha'),
+      origen:'gmm_dinamica'
+    };
+  }
   if(seccion==='gmm'){
     return {
       ot:col('OT'),usuarioCreador:col('Usuario Creador'),estatus:col('Estatus'),
@@ -116,6 +144,26 @@ const RUTAS={
   vida:{pestana:0,tarjeta:'sera_vid_ind_vida',consulta:'sera_vid_ind_vidaconsulta',nombre:'Vida'}
 };
 async function abrirConsulta(page,seccion,informar) {
+  if(seccion==='gmm_dinamica'){
+    await page.goto(PORTAL+'/home/gestion-negocio/solicitud',{waitUntil:'domcontentloaded'});
+    informar('Solicitudes Digitales');
+    const tarjeta=page.locator('mat-card#gestneg_solidig_soldinamicagmmi')
+      .or(page.locator('mat-card').filter({hasText:/Solicitud\s+Din[aá]mica\s+GMMI/i})).first();
+    await esperar(async()=>await tarjeta.isVisible(),'No apareció la tarjeta Solicitud Dinámica GMMI.');
+    await tarjeta.click();
+    informar('Solicitud Dinámica GMMI');
+    const marco=await esperar(async()=>{
+      const f=marcoDe(page,'gmm_dinamica');
+      if(!f)return null;
+      if(await f.locator('table, [role="table"], [role="grid"]').count())return f;
+      const btnOpciones=f.getByRole('button',{name:/^\s*opciones\s*$/i}).first();
+      if(await btnOpciones.isVisible().catch(()=>false)){
+        await btnOpciones.click().catch(()=>{});
+      }
+      return null;
+    },'No cargó la bandeja de Solicitud Dinámica GMMI.',30000);
+    return marco;
+  }
   const ruta=RUTAS[seccion];
   await page.goto(PORTAL+'/home/servicios',{waitUntil:'domcontentloaded'});
   const pestanas=page.locator('.mat-mdc-tab-labels [role="tab"], .mat-mdc-tab-labels .mat-mdc-tab');
@@ -192,6 +240,30 @@ async function siguientePagina(marco) {
 
 // Ejecuta la búsqueda y lee todas las páginas.
 async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas') {
+  if(seccion==='gmm_dinamica'){
+    const numeroSolicitud=col('No. de solicitud');
+    const estatusSolicitud=col('Estatus');
+    const otTransaccion=col('Número de OT/Transacción','Numero de OT/Transaccion');
+    const estatusOt=col('Estatus de OT/Transacción','Estatus de OT/Transaccion');
+    return {
+      ot:otTransaccion || numeroSolicitud,
+      numeroSolicitud,
+      estatusSolicitud,
+      estatus:estatusOt || estatusSolicitud,
+      estatusOt,
+      fechaCompromiso:limpio(col('Fecha de expiración','Fecha de expiracion')),
+      poliza:col('No. de póliza','No. de poliza'),
+      agente:col('CUA de Agente'),
+      nombreAgente:col('Agente'),
+      contratante:col('Contratante y/o asegurado'),
+      tipo:'Solicitud Dinámica GMMI',
+      producto:'Gastos Médicos Mayores',
+      fechaRegistro:fechaIso(col('Fecha')),
+      primerIngreso:col('Fecha'),
+      ultimoIngreso:col('Fecha'),
+      origen:'gmm_dinamica'
+    };
+  }
   if(seccion==='gmm'){
     await elegir(marco,'Estatus',estatus);
     if(fechaDesde){
@@ -204,11 +276,15 @@ async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas') {
         await campo.press('Tab',{timeout:2000}).catch(()=>{});
       }
     }
-  } else {
+  } else if(seccion==='vida') {
     await elegir(marco,'Estatus',estatus==='Todas'?'TODAS':estatus);
   }
-  await marco.getByRole('button',{name:/^\s*buscar\s*$/i}).first().click();
-  informar('Búsqueda');
+  if(seccion==='gmm' || seccion==='vida'){
+    await marco.getByRole('button',{name:/^\s*buscar\s*$/i}).first().click();
+    informar('Búsqueda');
+  } else {
+    informar('Bandeja GMMI');
+  }
   // Esperar a que la tabla se estabilice.
   let previo='';
   await esperar(async()=>{
@@ -301,7 +377,31 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
         const avisosLectura=[];
         // En GMM, la búsqueda «Todas» de GNP no incluye los trámites «En Registro»: se buscan aparte.
         const enTabla=new Set(tramites.map(t=>t.ot));
-        if(seccion==='gmm'){
+        if(seccion==='gmm_dinamica'){
+    const numeroSolicitud=col('No. de solicitud');
+    const estatusSolicitud=col('Estatus');
+    const otTransaccion=col('Número de OT/Transacción','Numero de OT/Transaccion');
+    const estatusOt=col('Estatus de OT/Transacción','Estatus de OT/Transaccion');
+    return {
+      ot:otTransaccion || numeroSolicitud,
+      numeroSolicitud,
+      estatusSolicitud,
+      estatus:estatusOt || estatusSolicitud,
+      estatusOt,
+      fechaCompromiso:limpio(col('Fecha de expiración','Fecha de expiracion')),
+      poliza:col('No. de póliza','No. de poliza'),
+      agente:col('CUA de Agente'),
+      nombreAgente:col('Agente'),
+      contratante:col('Contratante y/o asegurado'),
+      tipo:'Solicitud Dinámica GMMI',
+      producto:'Gastos Médicos Mayores',
+      fechaRegistro:fechaIso(col('Fecha')),
+      primerIngreso:col('Fecha'),
+      ultimoIngreso:col('Fecha'),
+      origen:'gmm_dinamica'
+    };
+  }
+  if(seccion==='gmm'){
           try {
             const registro=await buscarYLeer(marco,'gmm',pedido.fechaDesde,informar,'En Registro');
             tramites=tramites.concat(registro.filter(t=>!enTabla.has(t.ot)));
@@ -312,7 +412,7 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
             await buscarYLeer(marco,'gmm',pedido.fechaDesde,()=>{});
           }
         }
-        if(pedido.observaciones){
+        if(pedido.observaciones && (seccion==='gmm' || seccion==='vida')){
           // Solo trámites ya enviados a GNP (no «En Registro»), con prioridad a las OT en seguimiento puntual.
           const prioridad=new Set(pedido.ots || []);
           const candidatos=tramites
