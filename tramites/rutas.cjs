@@ -177,7 +177,6 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
     const revisarPendientesPortal=async()=>{
       if(syncEnCurso)return;
       const {dia,hora}=partesLocales(new Date(),zona);
-      const enHorarioHabil=dia>=1 && dia<=5 && hora>='08:00' && hora<'20:00';
       try {
         const res=await fetch(portalBase+'/api/solicitudes.php?action=gnp_auto_schedule',{
           headers:{Authorization:'Bearer '+env.APP_SECRET,Accept:'application/json'},
@@ -186,10 +185,19 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
         if(!res.ok)return;
         const data=await res.json();
         const pending=Number(data?.pending || 0);
-        const intervalMin=Number(data?.interval_minutes || 240);
+        const sched=data?.schedule || {};
+        const dia1Min=Number(sched.dia1_min || 240);
+        const intervalMin=Number(data?.interval_minutes || dia1Min);
         if(pending<=0)return;
-        // Día 1 (240 min) corre incluso fuera de horario hábil; Día 2 (120) y Día 3+ (60) en horas hábiles.
-        if(intervalMin<240 && !enHorarioHabil)return;
+        const lvDesde=sched.lv_desde || '08:00';
+        const lvHasta=sched.lv_hasta || '20:00';
+        const sabActivo=sched.sabado!==false;
+        const sabDesde=sched.sab_desde || '08:00';
+        const sabHasta=sched.sab_hasta || '14:00';
+        const enHorarioHabil=(dia>=1 && dia<=5 && hora>=lvDesde && hora<lvHasta) ||
+          (sabActivo && dia===6 && hora>=sabDesde && hora<sabHasta);
+        // Día 1 corre incluso fuera de horario hábil; Día 2 y Día 3+ respetan horario hábil (incluyendo sábados si está activo).
+        if(intervalMin<dia1Min && !enHorarioHabil)return;
         if((Date.now()-ultimoAutoSync)<intervalMin*60000)return;
         ultimoAutoSync=Date.now();
         syncEnCurso=true;
