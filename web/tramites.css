@@ -70,11 +70,14 @@
 #vig-tramites td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid #e2e8f0}
 #vig-tramites tr.vig-fila-bandera{background:#fffbeb}
 #vig-tramites td:nth-child(8){min-width:260px}
-#vig-tramites table{font-size:.84rem}
-#vig-tramites th{white-space:nowrap;padding:8px 10px;font-size:.8rem}
-#vig-tramites td{padding:8px 10px}
-#vig-tramites td:last-child{white-space:nowrap}
-#vig-tramites td:last-child button{padding:5px 10px;font-size:.8rem;min-height:auto}
+#vig-tramites table{font-size:.82rem}
+#vig-tramites th{white-space:nowrap;padding:7px 8px;font-size:.78rem}
+#vig-tramites td{padding:7px 8px}
+#vig-tramites th:nth-child(7),#vig-tramites td:nth-child(7),
+#vig-tramites th:nth-child(8),#vig-tramites td:nth-child(8){white-space:nowrap;min-width:96px}
+#vig-tramites th:nth-child(9),#vig-tramites td:nth-child(9){min-width:170px}
+#vig-tramites th:last-child,#vig-tramites td:last-child{white-space:nowrap;text-align:center}
+#vig-tramites td:last-child button{padding:4px 8px;font-size:.9rem;min-height:auto}
 .vig-paginacion{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:.86rem;color:#475569}
 .vig-pag-controles,.vig-pag-botones{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .vig-pag-botones button{padding:4px 10px;font-size:.84rem;border-radius:6px}

@@ -275,14 +275,14 @@
       fila.insertCell().textContent=t.fechaRegistro || '—';
       fila.insertCell().textContent=t.fechaCompromiso || '—';
       fila.insertCell().textContent=t.observacionGnp?t.observacionGnp.fecha+': '+t.observacionGnp.texto:(t.observacionesLeidas?'Sin observaciones de GNP':'—');
-      const botones=el('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},
-        el('button',{type:'button',className:'secondary',textContent:'⭐ Seguir',title:'Seguir esta OT de cerca',
+      const botones=el('div',{style:'display:flex;gap:4px;justify-content:center'},
+        el('button',{type:'button',className:'secondary',textContent:'⭐',title:'Seguir esta OT de cerca',ariaLabel:'Seguir esta OT',
           onclick:()=>abrirFormulario({puntual:true,nombre:'Seguimiento '+t.ot+' · '+(t.contratante || '').slice(0,40),seccion:r.seccion,
             estatus:estado.secciones[r.seccion].estatus,ots:[t.ot],cadaMinutos:60,autoPausarTerminados:true,
             avisar:{nuevos:false,estatus:true,observaciones:true,compromiso:true,salidas:true},correos:r.correos,whatsapp:r.whatsapp})})
       );
       if(r.ots?.includes(t.ot)){
-        botones.append(el('button',{type:'button',className:'secondary vig-btn-peligro',textContent:'🔕 Quitar',title:'Quitar OT de la regla',
+        botones.append(el('button',{type:'button',className:'secondary vig-btn-peligro',textContent:'🔕',title:'Quitar OT de la regla',ariaLabel:'Quitar OT',
           onclick:()=>{
             const restantes=r.ots.filter(o=>o!==t.ot);
             const cuerpo=restantes.length?{...r,ots:restantes}:{...r,activa:false};
