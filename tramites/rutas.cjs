@@ -110,17 +110,18 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
     return syncSnapshot;
   }
 
-  async function ejecutarSync(seccionesSolicitadas=['gmm_dinamica','gmm','vida'],fechaDesde='',conObservaciones=true) {
+  async function ejecutarSync(seccionesSolicitadas=['gmm_dinamica','gmm','vida'],fechaDesde='',conObservaciones=true,soloPortalFlag=false) {
     try {
       const leer=leerPortal || require('./lector.cjs').leerSecciones;
-      const soloPortal=!seccionesSolicitadas.includes('gmm');
+      const soloPortal=soloPortalFlag || !seccionesSolicitadas.includes('gmm');
       const pedidos={};
       for(const sec of seccionesSolicitadas){
         if(sec==='gmm_dinamica' || sec==='vida' || sec==='gmm'){
           pedidos[sec]={
             fechaDesde:fechaDesde || '',
             observaciones:Boolean(conObservaciones && (sec==='gmm' || sec==='vida')),
-            ...(sec==='vida' && soloPortal?{soloNuevoNegocio:true}:{})
+            ...(sec==='vida' && soloPortal?{soloNuevoNegocio:true}:{}),
+            ...(sec==='gmm' && soloPortal?{soloEmision:true}:{})
           };
         }
       }
@@ -167,10 +168,11 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
     const secciones=Array.isArray(body.secciones) && body.secciones.length?body.secciones:['gmm_dinamica','gmm','vida'];
     const fechaDesde=typeof body.fechaDesde==='string'?body.fechaDesde:'';
     const conObservaciones=body.observaciones!==false;
+    const soloPortal=Boolean(body.soloPortal);
     syncEnCurso=true;
     syncError=null;
     syncProgreso=[];
-    void ejecutarSync(secciones,fechaDesde,conObservaciones);
+    void ejecutarSync(secciones,fechaDesde,conObservaciones,soloPortal);
     res.status(202).json({ok:true,enCurso:true});
   });
 
@@ -209,7 +211,7 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
         syncEnCurso=true;
         syncError=null;
         syncProgreso=[];
-        void ejecutarSync(['gmm_dinamica','vida'],'',true);
+        void ejecutarSync(['gmm_dinamica','gmm','vida'],'',true,true);
       } catch {}
     };
     const timer=setInterval(()=>{void revisarPendientesPortal();},10*60*1000);

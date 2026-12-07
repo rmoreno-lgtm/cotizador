@@ -351,7 +351,7 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
         let marco=await abrirConsulta(page,seccion,informar);
         let tramites=await buscarYLeer(marco,seccion,pedido.fechaDesde,informar);
         if(seccion==='vida' && pedido.soloNuevoNegocio){
-          tramites=tramites.filter(t=>normalizar(t.tipo).includes('nuevo negocio'));
+          tramites=tramites.filter(t=>normalizar(t.tipo).includes('nuevo negocio') || normalizar(t.tipo).includes('emision'));
         } else if(seccion==='vida' && pedido.excluirNuevoNegocio){
           tramites=tramites.filter(t=>!normalizar(t.tipo).includes('nuevo negocio'));
         }
@@ -367,6 +367,9 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
             avisosLectura.push('No se pudieron leer los trámites En Registro: '+primeraLinea(error));
             marco=await abrirConsulta(page,'gmm',()=>{});
             await buscarYLeer(marco,'gmm',pedido.fechaDesde,()=>{});
+          }
+          if(pedido.soloEmision){
+            tramites=tramites.filter(t=>normalizar(t.tipo).includes('emision') || normalizar(t.tipo).includes('nuevo negocio'));
           }
         }
         if(pedido.observaciones && (seccion==='gmm' || seccion==='vida')){
