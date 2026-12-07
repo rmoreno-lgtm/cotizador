@@ -134,11 +134,13 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
       } finally {
         await fs.rm(temporal,{force:true});
       }
-      if(env.PORTAL_WEBHOOK_URL){
-        await fetch(env.PORTAL_WEBHOOK_URL,{
+      const webhookUrl=env.PORTAL_WEBHOOK_URL || ((env.PORTAL_BASE_URL || 'https://portal.quillum.com').replace(/\/$/,'')+'/api/solicitudes.php?action=gnp_webhook');
+      const webhookSecret=env.PORTAL_WEBHOOK_SECRET || env.APP_SECRET || '';
+      if(webhookUrl){
+        await fetch(webhookUrl,{
           method:'POST',
-          headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({secret:env.PORTAL_WEBHOOK_SECRET || '',consultadoEn,secciones:resultado}),
+          headers:{'Content-Type':'application/json',...(webhookSecret?{Authorization:'Bearer '+webhookSecret}:{})},
+          body:JSON.stringify({secret:webhookSecret,consultadoEn,secciones:resultado}),
           signal:AbortSignal.timeout(20000)
         }).catch(()=>{});
       }
@@ -165,5 +167,39 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
     void ejecutarSync(secciones,fechaDesde,conObservaciones);
     res.status(202).json({ok:true,enCurso:true});
   });
+
+  // Programador automático para solicitudes nuevas de portal.quillum.com (Día 1: 4h, Día 2: 2h hábiles, Día 3+: 1h hábiles)
+  if(programar && configurado && env.APP_SECRET){
+    const {partesLocales}=require('./reglas.cjs');
+    const zona=env.AVISOS_ZONA_HORARIA || 'America/Monterrey';
+    const portalBase=(env.PORTAL_BASE_URL || 'https://portal.quillum.com').replace(/\/$/,'');
+    let ultimoAutoSync=0;
+    const revisarPendientesPortal=async()=>{
+      if(syncEnCurso)return;
+      const {dia,hora}=partesLocales(new Date(),zona);
+      const enHorarioHabil=dia>=1 && dia<=5 && hora>='08:00' && hora<'20:00';
+      try {
+        const res=await fetch(portalBase+'/api/solicitudes.php?action=gnp_auto_schedule',{
+          headers:{Authorization:'Bearer '+env.APP_SECRET,Accept:'application/json'},
+          signal:AbortSignal.timeout(12000)
+        });
+        if(!res.ok)return;
+        const data=await res.json();
+        const pending=Number(data?.pending || 0);
+        const intervalMin=Number(data?.interval_minutes || 240);
+        if(pending<=0)return;
+        // Día 1 (240 min) corre incluso fuera de horario hábil; Día 2 (120) y Día 3+ (60) en horas hábiles.
+        if(intervalMin<240 && !enHorarioHabil)return;
+        if((Date.now()-ultimoAutoSync)<intervalMin*60000)return;
+        ultimoAutoSync=Date.now();
+        syncEnCurso=true;
+        syncError=null;
+        syncProgreso=[];
+        void ejecutarSync(['gmm_dinamica','vida'],'',true);
+      } catch {}
+    };
+    const timer=setInterval(()=>{void revisarPendientesPortal();},10*60*1000);
+    timer.unref?.();
+  }
 }
 module.exports={registrar};
