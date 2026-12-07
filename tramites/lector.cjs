@@ -257,8 +257,13 @@ async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas',tip
       }
     }
   } else if(seccion==='vida') {
-    if(tipoConsulta)await elegir(marco,'Tipo de consulta',tipoConsulta);
-    await elegir(marco,'Estatus',estatus==='Todas'?'TODAS':estatus);
+    if(tipoConsulta){
+      await elegir(marco,'Tipo de consulta',tipoConsulta);
+      await pausa(500);
+      await elegir(marco,'Estatus',estatus==='Todas'?'TODAS':estatus).catch(()=>{});
+    } else {
+      await elegir(marco,'Estatus',estatus==='Todas'?'TODAS':estatus);
+    }
   }
   if(seccion==='gmm' || seccion==='vida'){
     await marco.getByRole('button',{name:/^\s*buscar\s*$/i}).first().click();
