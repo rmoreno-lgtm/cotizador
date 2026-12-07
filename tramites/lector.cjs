@@ -212,7 +212,8 @@ async function elegir(marco,etiqueta,opcion) {
   if(indice<0)throw new ConsultaIncompleta('No se encontró el filtro «'+etiqueta+'» en la consulta de GNP.');
   const selector=marco.locator('mat-select').nth(indice);
   await selector.click();
-  const op=marco.getByRole('option',{name:new RegExp('^\\s*'+opcion.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$','i')});
+  const patron=opcion instanceof RegExp?opcion:new RegExp('^\\s*'+String(opcion).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$','i');
+  const op=marco.getByRole('option',{name:patron});
   await op.first().click();
   await marco.locator('.cdk-overlay-backdrop').click({timeout:1000}).catch(()=>{});
 }
@@ -239,7 +240,7 @@ async function siguientePagina(marco) {
 }
 
 // Ejecuta la búsqueda y lee todas las páginas.
-async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas') {
+async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas',tipoConsulta=null) {
   if(seccion==='gmm'){
     await elegir(marco,'Estatus',estatus);
     if(fechaDesde){
@@ -253,6 +254,7 @@ async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas') {
       }
     }
   } else if(seccion==='vida') {
+    if(tipoConsulta)await elegir(marco,'Tipo de consulta',tipoConsulta);
     await elegir(marco,'Estatus',estatus==='Todas'?'TODAS':estatus);
   }
   if(seccion==='gmm' || seccion==='vida'){
@@ -350,12 +352,21 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
       try {
         let marco=await abrirConsulta(page,seccion,informar);
         let tramites=await buscarYLeer(marco,seccion,pedido.fechaDesde,informar);
+        const avisosLectura=[];
+        if(seccion==='vida'){
+          try {
+            const autoVida=await buscarYLeer(marco,'vida',pedido.fechaDesde,informar,'Todas',/emisiones\s*autom[aá]ticas/i);
+            const ya=new Set(tramites.map(t=>t.ot));
+            tramites=tramites.concat(autoVida.filter(t=>!ya.has(t.ot)));
+          } catch(error) {
+            avisosLectura.push('No se pudieron leer Emisiones Automáticas de Vida: '+primeraLinea(error));
+          }
+        }
         if(seccion==='vida' && pedido.soloNuevoNegocio){
-          tramites=tramites.filter(t=>normalizar(t.tipo).includes('nuevo negocio') || normalizar(t.tipo).includes('emision'));
+          tramites=tramites.filter(t=>!/en registro/i.test(t.estatus || '') && (normalizar(t.tipo).includes('nuevo negocio') || normalizar(t.tipo).includes('emision')));
         } else if(seccion==='vida' && pedido.excluirNuevoNegocio){
           tramites=tramites.filter(t=>!normalizar(t.tipo).includes('nuevo negocio'));
         }
-        const avisosLectura=[];
         // En GMM, la búsqueda «Todas» de GNP no incluye los trámites «En Registro»: se buscan aparte.
         const enTabla=new Set(tramites.map(t=>t.ot));
         if(seccion==='gmm'){
