@@ -240,30 +240,6 @@ async function siguientePagina(marco) {
 
 // Ejecuta la búsqueda y lee todas las páginas.
 async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas') {
-  if(seccion==='gmm_dinamica'){
-    const numeroSolicitud=col('No. de solicitud');
-    const estatusSolicitud=col('Estatus');
-    const otTransaccion=col('Número de OT/Transacción','Numero de OT/Transaccion');
-    const estatusOt=col('Estatus de OT/Transacción','Estatus de OT/Transaccion');
-    return {
-      ot:otTransaccion || numeroSolicitud,
-      numeroSolicitud,
-      estatusSolicitud,
-      estatus:estatusOt || estatusSolicitud,
-      estatusOt,
-      fechaCompromiso:limpio(col('Fecha de expiración','Fecha de expiracion')),
-      poliza:col('No. de póliza','No. de poliza'),
-      agente:col('CUA de Agente'),
-      nombreAgente:col('Agente'),
-      contratante:col('Contratante y/o asegurado'),
-      tipo:'Solicitud Dinámica GMMI',
-      producto:'Gastos Médicos Mayores',
-      fechaRegistro:fechaIso(col('Fecha')),
-      primerIngreso:col('Fecha'),
-      ultimoIngreso:col('Fecha'),
-      origen:'gmm_dinamica'
-    };
-  }
   if(seccion==='gmm'){
     await elegir(marco,'Estatus',estatus);
     if(fechaDesde){
@@ -374,34 +350,15 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
       try {
         let marco=await abrirConsulta(page,seccion,informar);
         let tramites=await buscarYLeer(marco,seccion,pedido.fechaDesde,informar);
+        if(seccion==='vida' && pedido.soloNuevoNegocio){
+          tramites=tramites.filter(t=>normalizar(t.tipo).includes('nuevo negocio'));
+        } else if(seccion==='vida' && pedido.excluirNuevoNegocio){
+          tramites=tramites.filter(t=>!normalizar(t.tipo).includes('nuevo negocio'));
+        }
         const avisosLectura=[];
         // En GMM, la búsqueda «Todas» de GNP no incluye los trámites «En Registro»: se buscan aparte.
         const enTabla=new Set(tramites.map(t=>t.ot));
-        if(seccion==='gmm_dinamica'){
-    const numeroSolicitud=col('No. de solicitud');
-    const estatusSolicitud=col('Estatus');
-    const otTransaccion=col('Número de OT/Transacción','Numero de OT/Transaccion');
-    const estatusOt=col('Estatus de OT/Transacción','Estatus de OT/Transaccion');
-    return {
-      ot:otTransaccion || numeroSolicitud,
-      numeroSolicitud,
-      estatusSolicitud,
-      estatus:estatusOt || estatusSolicitud,
-      estatusOt,
-      fechaCompromiso:limpio(col('Fecha de expiración','Fecha de expiracion')),
-      poliza:col('No. de póliza','No. de poliza'),
-      agente:col('CUA de Agente'),
-      nombreAgente:col('Agente'),
-      contratante:col('Contratante y/o asegurado'),
-      tipo:'Solicitud Dinámica GMMI',
-      producto:'Gastos Médicos Mayores',
-      fechaRegistro:fechaIso(col('Fecha')),
-      primerIngreso:col('Fecha'),
-      ultimoIngreso:col('Fecha'),
-      origen:'gmm_dinamica'
-    };
-  }
-  if(seccion==='gmm'){
+        if(seccion==='gmm'){
           try {
             const registro=await buscarYLeer(marco,'gmm',pedido.fechaDesde,informar,'En Registro');
             tramites=tramites.concat(registro.filter(t=>!enTabla.has(t.ot)));

@@ -95,14 +95,14 @@ function crearVigilancias({env,base,leer,enviar=avisos.enviarAviso,reloj=()=>new
     try {
       const pedidos={};
       for(const r of lista){
-        const p=pedidos[r.seccion] ||= {fechas:[],observaciones:false,ots:[]};
+        const p=pedidos[r.seccion] ||= {fechas:[],observaciones:false,ots:[],...(r.seccion==='vida'?{excluirNuevoNegocio:true}:{})};
         p.ots.push(...(r.ots || []));
         p.fechas.push(r.fechaDesde || '');
         p.observaciones ||= r.leerObservaciones;
       }
-      // Se consulta desde la fecha más antigua que pida alguna regla ('' = sin límite).
+      // Se consulta desde la fecha más antigua que pida alguna regla (por defecto desde hace una semana: 2026-11-29).
       for(const p of Object.values(pedidos)){
-        p.fechaDesde=p.fechas.includes('')?'':p.fechas.sort()[0];
+        p.fechaDesde=p.fechas.includes('')?(p.ots.length?'':'2026-11-29'):p.fechas.sort()[0];
         delete p.fechas;
       }
       let leido;

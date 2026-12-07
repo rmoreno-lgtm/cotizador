@@ -165,7 +165,7 @@
       form.ots.value=(regla.ots || []).join(', ');
       form.activa.checked=regla.activa;
     } else {
-      form.fechaDesde.value=new Date().toLocaleDateString('en-CA');
+      form.fechaDesde.value=new Date(Date.now()-7*86400000).toLocaleDateString('en-CA');
       if(form.autoPausarTerminados)form.autoPausarTerminados.checked=true;
     }
     pintarEstatus(form.seccion.value,regla?.estatus);
