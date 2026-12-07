@@ -268,13 +268,16 @@ async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas',tip
   if(seccion==='gmm' || seccion==='vida'){
     await marco.getByRole('button',{name:/^\s*buscar\s*$/i}).first().click();
     informar('Búsqueda');
+    if(tipoConsulta)await pausa(2500);
   } else {
     informar('Bandeja GMMI');
   }
   // Esperar a que la tabla se estabilice.
   let previo='';
+  const t0Tabla=Date.now();
   await esperar(async()=>{
     const d=await filasVisibles(marco);
+    if(tipoConsulta && d && !d.filas.length && Date.now()-t0Tabla<8000){await pausa(700);return null;}
     const firma=JSON.stringify(d);
     const listo=firma===previo && d;
     previo=firma;
