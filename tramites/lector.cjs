@@ -378,9 +378,9 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
           }
         }
         if(seccion==='vida' && pedido.soloNuevoNegocio){
-          tramites=tramites.filter(t=>!/en registro/i.test(t.estatus || '') && (normalizar(t.tipo).includes('nuevo negocio') || normalizar(t.tipo).includes('emision')));
+          tramites=tramites.filter(t=>!/en registro/i.test(t.estatus || '') && /(nuevo[\s_]+negocio|emision)/.test(normalizar(t.tipo)));
         } else if(seccion==='vida' && pedido.excluirNuevoNegocio){
-          tramites=tramites.filter(t=>!normalizar(t.tipo).includes('nuevo negocio'));
+          tramites=tramites.filter(t=>!/(nuevo[\s_]+negocio)/.test(normalizar(t.tipo)));
         }
         // En GMM, la búsqueda «Todas» de GNP no incluye los trámites «En Registro»: se buscan aparte.
         const enTabla=new Set(tramites.map(t=>t.ot));

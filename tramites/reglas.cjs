@@ -120,7 +120,7 @@ function filtrar(regla,tramites) {
   const ots=new Set(regla.ots || []);
   const desde=regla.fechaDesde || (!ots.size?FECHA_CORTE_COTIZADOR:'');
   return tramites.filter(t=>(!ots.size || ots.has(String(t.ot).toUpperCase())) && estatus.has(normalizar(t.estatus)) &&
-    (regla.seccion==='gmm_dinamica' || ots.size>0 || !normalizar(t.tipo).includes('nuevo negocio')) &&
+    (regla.seccion==='gmm_dinamica' || ots.size>0 || !/(nuevo[\s_]+negocio)/.test(normalizar(t.tipo))) &&
     (!desde || !t.fechaRegistro || t.fechaRegistro>=desde) &&
     (!regla.claveAgente || !t.agente || t.agente===regla.claveAgente));
 }
