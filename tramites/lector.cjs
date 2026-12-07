@@ -79,10 +79,10 @@ function mapearFila(seccion,encabezados,celdas) {
     };
   }
   return {
-    ot:col('OT'),estatus:col('Estatus'),tipo:col('Tipo de solicitud'),fechaCompromiso:col('Fecha compromiso'),
-    poliza:col('Póliza'),agente:'',nombreAgente:col('Nombre agente'),contratante:col('Nombre del contratante'),
-    area:col('Área'),producto:col('Producto'),
-    fechaRegistro:fechaIso(col('Fecha y hora de primer ingreso')),primerIngreso:col('Fecha y hora de primer ingreso'),
+    ot:col('OT','No. OT','No. de OT','Folio','Número de OT','Numero de OT','Solicitud'),estatus:col('Estatus'),tipo:col('Tipo de solicitud'),fechaCompromiso:col('Fecha compromiso'),
+    poliza:col('Póliza','Poliza'),agente:'',nombreAgente:col('Nombre agente'),contratante:col('Nombre del contratante','Contratante'),
+    area:col('Área','Area'),producto:col('Producto'),
+    fechaRegistro:fechaIso(col('Fecha y hora de primer ingreso','Fecha de ingreso','Fecha')),primerIngreso:col('Fecha y hora de primer ingreso','Fecha de ingreso','Fecha'),
     ultimoIngreso:col('Fecha y hora del último ingreso')
   };
 }
@@ -299,7 +299,7 @@ async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas',tip
     await esperar(async()=>{const n=await filasVisibles(marco);return n && JSON.stringify(n.filas[0] || [])!==firma;},'La tabla no avanzó de página.',15000)
       .catch(()=>null);
   }
-  informar(vistos.size+' trámites leídos');
+  informar(vistos.size+' trámites leídos'+(tipoConsulta && !vistos.size?' ['+encabezados.join('|')+']':''));
   return [...vistos.values()];
 }
 
