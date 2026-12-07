@@ -118,6 +118,17 @@
 
   const el=(tag,props={},...hijos)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...hijos);return e;};
   const fecha=v=>v?formato.format(new Date(v)):'—';
+  const norm=s=>String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const badgeEstatus=estatus=>{
+    const s=norm(estatus);
+    if(s.includes('activad'))return {cls:'vig-badge vig-badge-bandera',txt:'🚩 '+estatus};
+    if(s.includes('reproces'))return {cls:'vig-badge vig-badge-bandera',txt:'⚠️ '+estatus};
+    if(s.includes('terminad') || s.includes('emitid'))return {cls:'vig-badge vig-badge-ok',txt:'✅ '+estatus};
+    if(s.includes('rechaz') || s.includes('cancel'))return {cls:'vig-badge vig-badge-cerrado',txt:'❌ '+estatus};
+    if(s.includes('proceso') || s.includes('firmad'))return {cls:'vig-badge vig-badge-proceso',txt:'🔄 '+estatus};
+    if(s.includes('registro'))return {cls:'vig-badge vig-badge-registro',txt:'📝 '+estatus};
+    return {cls:'vig-badge vig-badge-pausa',txt:estatus || '—'};
+  };
 
   function pintarEstatus(seccion,marcados) {
     const info=estado.secciones[seccion];
@@ -129,13 +140,15 @@
   function abrirFormulario(regla) {
     editando=regla?.id || null;
     if(regla && !regla.id)regla={horario:{dias:[1,2,3,4,5],desde:'08:00',hasta:'20:00'},avisar:{nuevos:true,estatus:true,observaciones:true,compromiso:true,salidas:true},
-      leerObservaciones:true,correos:[],whatsapp:[],claveAgente:'',activa:true,fechaDesde:'',...regla};
+      leerObservaciones:true,autoPausarTerminados:true,correos:[],whatsapp:[],claveAgente:'',activa:true,fechaDesde:'',...regla};
     form.reset();
-    $('vig-form-titulo').textContent=editando?'Editar regla':'Nueva regla';
-    $('vig-seccion').replaceChildren(...Object.entries(estado.secciones).map(([k,v])=>el('option',{value:k,textContent:v.nombre})));
+    $('vig-form-titulo').textContent=editando?'Editar regla de vigilancia':'Nueva regla de vigilancia';
+    $('vig-seccion').replaceChildren(...Object.entries(estado.secciones)
+      .filter(([k])=>k==='gmm' || k==='vida')
+      .map(([k,v])=>el('option',{value:k,textContent:v.nombre})));
     if(regla){
       form.nombre.value=regla.nombre;
-      form.seccion.value=regla.seccion;
+      form.seccion.value=regla.seccion==='gmm_dinamica'?'gmm':regla.seccion;
       form.fechaDesde.value=regla.fechaDesde || '';
       form.cadaMinutos.value=String(regla.cadaMinutos);
       if(form.cadaMinutos.value!==String(regla.cadaMinutos))
@@ -145,6 +158,7 @@
       for(const c of form.querySelectorAll('[name=dias]'))c.checked=regla.horario.dias.includes(Number(c.value));
       for(const c of form.querySelectorAll('[name=avisar]'))c.checked=regla.avisar[c.value];
       form.leerObservaciones.checked=regla.leerObservaciones;
+      if(form.autoPausarTerminados)form.autoPausarTerminados.checked=Boolean(regla.autoPausarTerminados);
       form.correos.value=regla.correos.join(', ');
       form.whatsapp.value=regla.whatsapp.join(', ');
       form.claveAgente.value=regla.claveAgente || '';
@@ -152,6 +166,7 @@
       form.activa.checked=regla.activa;
     } else {
       form.fechaDesde.value=new Date().toLocaleDateString('en-CA');
+      if(form.autoPausarTerminados)form.autoPausarTerminados.checked=true;
     }
     pintarEstatus(form.seccion.value,regla?.estatus);
     form.hidden=false;
@@ -166,6 +181,7 @@
       estatus:marcados('estatus'),cadaMinutos:Number(form.cadaMinutos.value),
       horario:{dias:marcados('dias').map(Number),desde:form.desde.value,hasta:form.hasta.value},
       avisar,leerObservaciones:form.leerObservaciones.checked,
+      autoPausarTerminados:Boolean(form.autoPausarTerminados?.checked),
       correos:form.correos.value,whatsapp:form.whatsapp.value,claveAgente:form.claveAgente.value,ots:form.ots.value,
       activa:form.activa.checked
     };
@@ -189,21 +205,42 @@
   }
 
   function tarjeta(r) {
-    const s=estado.secciones[r.seccion];
-    const destinos=[r.correos.length?r.correos.length+' correo'+(r.correos.length>1?'s':''):'',r.whatsapp.length?r.whatsapp.length+' WhatsApp':''].filter(Boolean).join(' · ') || 'Sin destinatarios';
+    const s=estado.secciones[r.seccion] || {nombre:r.seccion};
+    const esGmm=r.seccion==='gmm' || r.seccion==='gmm_dinamica';
+    const destinos=[
+      ...r.correos.map(c=>el('span',{className:'vig-chip-destino vig-chip-mail',textContent:'✉️ '+c})),
+      ...r.whatsapp.map(w=>el('span',{className:'vig-chip-destino vig-chip-wa',textContent:'📱 '+w}))
+    ];
     const acciones=el('div',{className:'vig-acciones'},
-      el('button',{type:'button',textContent:'Revisar ahora',disabled:!estado.configurado || estado.ocupado,onclick:()=>accion(()=>pedir('/api/tramites/vigilancias/'+r.id+'/ejecutar',{method:'POST'}),'Revisando GNP…')}),
-      el('button',{type:'button',className:'secondary',textContent:'Ver trámites',onclick:()=>verTramites(r)}),
-      el('button',{type:'button',className:'secondary',textContent:'Editar',onclick:()=>abrirFormulario(r)}),
-      el('button',{type:'button',className:'secondary',textContent:r.activa?'Pausar':'Activar',onclick:()=>accion(()=>pedir('/api/tramites/vigilancias/'+r.id,{method:'PUT',body:JSON.stringify({...r,activa:!r.activa})}))}),
-      el('button',{type:'button',className:'secondary',textContent:'Eliminar',onclick:()=>{if(confirm('¿Eliminar la regla «'+r.nombre+'»?'))accion(()=>pedir('/api/tramites/vigilancias/'+r.id,{method:'DELETE'}));}}));
-    return el('article',{className:'vig-regla'+(r.activa?'':' vig-pausada')},
-      el('h3',{textContent:r.nombre+(r.activa?'':' · en pausa')}),
-      el('p',{className:'hint',textContent:s.nombre+' · '+r.estatus.join(', ')+(r.fechaDesde?' · desde '+r.fechaDesde:'')+(r.claveAgente?' · clave '+r.claveAgente:'')}),
-      el('p',{textContent:frecuencia(r.cadaMinutos)+' · '+r.horario.dias.map(d=>dias[d]).join(' ')+' · '+r.horario.desde+'–'+r.horario.hasta+' · '+destinos}),
+      el('button',{type:'button',textContent:'▶ Revisar ahora',disabled:!estado.configurado || estado.ocupado,onclick:()=>accion(()=>pedir('/api/tramites/vigilancias/'+r.id+'/ejecutar',{method:'POST'}),'Revisando GNP…')}),
+      el('button',{type:'button',className:'secondary',textContent:'📋 Ver trámites',onclick:()=>verTramites(r)}),
+      el('button',{type:'button',className:'secondary',textContent:'✏️ Editar',onclick:()=>abrirFormulario(r)}),
+      el('button',{type:'button',className:'secondary',textContent:r.activa?'⏸ Pausar':'▶ Activar',onclick:()=>accion(()=>pedir('/api/tramites/vigilancias/'+r.id,{method:'PUT',body:JSON.stringify({...r,activa:!r.activa})}))}),
+      el('button',{type:'button',className:'secondary vig-btn-peligro',textContent:'🗑 Dar de baja',onclick:()=>{if(confirm('¿Dar de baja y eliminar la regla «'+r.nombre+'»?'))accion(()=>pedir('/api/tramites/vigilancias/'+r.id,{method:'DELETE'}));}}));
+
+    const head=el('div',{className:'vig-regla-head'},
+      el('h3',{},
+        el('span',{className:'vig-badge '+(esGmm?'vig-badge-gmm':'vig-badge-vida'),textContent:esGmm?'GMM · Asistidos':'Vida · Asistidos'}),
+        el('span',{textContent:r.nombre})
+      ),
+      el('div',{},
+        el('span',{className:'vig-badge '+(r.activa?'vig-badge-activa':'vig-badge-pausa'),textContent:r.activa?'● Activa':'⏸ En pausa'+(r.ultimoResultado?.autoPausada?' (auto-baja al terminar)':'')})
+      )
+    );
+
+    const conteoChips=(r.ultimoResultado?.conteo || []).map(c=>{
+      const b=badgeEstatus(c.estatus);
+      return el('span',{className:b.cls,textContent:b.txt+': '+c.total});
+    });
+
+    return el('article',{className:'vig-regla '+(esGmm?'vig-regla-gmm ':'vig-regla-vida ')+(r.activa?'':'vig-pausada')},
+      head,
+      el('p',{className:'hint',textContent:'Estatus vigilados: '+r.estatus.join(', ')+(r.fechaDesde?' · desde '+r.fechaDesde:'')+(r.claveAgente?' · clave '+r.claveAgente:'')+(r.autoPausarTerminados?' · Auto-baja al terminar':'')}),
+      el('p',{textContent:'⏰ '+frecuencia(r.cadaMinutos)+' · '+r.horario.dias.map(d=>dias[d]).join(' ')+' · '+r.horario.desde+'–'+r.horario.hasta}),
+      el('div',{className:'vig-destinos'},...(destinos.length?destinos:[el('span',{className:'vig-chip-destino',textContent:'Sin destinatarios configurados'})])),
       el('p',{className:'hint',textContent:'Última: '+fecha(r.ultimaEjecucion)+' · Próxima: '+(r.activa?fecha(r.proximaEjecucion):'—')+' · '+resultado(r)}),
-      ...(r.ultimoResultado?.conteo?.length?[el('p',{className:'vig-conteo'},...r.ultimoResultado.conteo.map(c=>el('span',{textContent:c.estatus+': '+c.total})))]:[]),
-      ...(r.ots?.length?[el('p',{className:'hint',textContent:'Seguimiento puntual: '+r.ots.join(', ')})]:[]),
+      ...(conteoChips.length?[el('div',{className:'vig-conteo'},...conteoChips)]:[]),
+      ...(r.ots?.length?[el('p',{className:'hint',textContent:'Seguimiento puntual (OTs): '+r.ots.join(', ')})]:[]),
       ...(r.ultimoResultado?.advertencias?.length?[el('p',{className:'hint',textContent:'Advertencias: '+r.ultimoResultado.advertencias.join(' · ')})]:[]),
       ...(r.ultimoResultado && !r.ultimoResultado.ok?[el('p',{className:'hint'},el('a',{href:'/api/tramites/vigilancias/captura-error?'+Date.now(),target:'_blank',rel:'noopener',textContent:'Ver captura de GNP al momento del error'}))]:[]),
       acciones);
@@ -216,22 +253,53 @@
     $('vig-tramites-titulo').textContent='Trámites en la vista · '+r.nombre+' · '+(d.actualizado?fecha(d.actualizado):'sin revisar');
     $('vig-tramites-filas').replaceChildren(...(d.tramites.length?d.tramites.map(t=>{
       const fila=document.createElement('tr');
-      for(const v of [t.ot,t.contratante,t.tipoMovimiento || t.tipo,t.poliza,t.estatus,t.fechaRegistro,t.fechaCompromiso || '—',
-        t.observacionGnp?t.observacionGnp.fecha+': '+t.observacionGnp.texto:(t.observacionesLeidas?'Sin observaciones de GNP':'—')])
-        fila.insertCell().textContent=v || '—';
-      fila.insertCell().append(el('button',{type:'button',className:'secondary',textContent:'Seguir de cerca',
-        onclick:()=>abrirFormulario({nombre:'Seguimiento '+t.ot+' · '+(t.contratante || '').slice(0,40),seccion:r.seccion,
-          estatus:estado.secciones[r.seccion].estatus,ots:[t.ot],cadaMinutos:60})}));
+      const b=badgeEstatus(t.estatus);
+      if(norm(t.estatus).includes('activad') || norm(t.estatus).includes('reproces'))fila.className='vig-fila-bandera';
+      fila.insertCell().textContent=t.ot || '—';
+      fila.insertCell().textContent=t.contratante || '—';
+      fila.insertCell().textContent=t.tipoMovimiento || t.tipo || '—';
+      fila.insertCell().textContent=t.poliza || '—';
+      fila.insertCell().append(el('span',{className:b.cls,textContent:b.txt}));
+      fila.insertCell().textContent=t.fechaRegistro || '—';
+      fila.insertCell().textContent=t.fechaCompromiso || '—';
+      fila.insertCell().textContent=t.observacionGnp?t.observacionGnp.fecha+': '+t.observacionGnp.texto:(t.observacionesLeidas?'Sin observaciones de GNP':'—');
+      const botones=el('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},
+        el('button',{type:'button',className:'secondary',textContent:'⭐ Seguir de cerca',
+          onclick:()=>abrirFormulario({nombre:'Seguimiento '+t.ot+' · '+(t.contratante || '').slice(0,40),seccion:r.seccion,
+            estatus:estado.secciones[r.seccion].estatus,ots:[t.ot],cadaMinutos:60,autoPausarTerminados:true,correos:r.correos,whatsapp:r.whatsapp})})
+      );
+      if(r.ots?.includes(t.ot)){
+        botones.append(el('button',{type:'button',className:'secondary vig-btn-peligro',textContent:'🔕 Quitar OT',
+          onclick:()=>{
+            const restantes=r.ots.filter(o=>o!==t.ot);
+            const cuerpo=restantes.length?{...r,ots:restantes}:{...r,activa:false};
+            void accion(()=>pedir('/api/tramites/vigilancias/'+r.id,{method:'PUT',body:JSON.stringify(cuerpo)}),'OT '+t.ot+' dada de baja de la regla.');
+          }}));
+      }
+      fila.insertCell().append(botones);
       return fila;
     }):[el('tr',{},el('td',{colSpan:9,textContent:'No hay trámites que cumplan la regla.'}))]));
   }
 
   function pintar() {
     const c=estado.canales;
+    const activas=estado.reglas.filter(r=>r.activa).length;
+    const pausadas=estado.reglas.length-activas;
+    const totalVista=estado.reglas.reduce((sum,r)=>sum+(r.tramitesEnVista || 0),0);
+    const totalGmm=estado.reglas.filter(r=>r.seccion==='gmm').reduce((sum,r)=>sum+(r.tramitesEnVista || 0),0);
+    const totalVida=estado.reglas.filter(r=>r.seccion==='vida').reduce((sum,r)=>sum+(r.tramitesEnVista || 0),0);
+    if($('vig-kpis')){
+      $('vig-kpis').replaceChildren(
+        el('div',{className:'vig-kpi vig-kpi-azul'},el('span',{className:'vig-kpi-label',textContent:'GMM · Servicios Asistidos'}),el('span',{className:'vig-kpi-val',textContent:String(totalGmm)}),el('span',{className:'vig-kpi-sub',textContent:'Deducibles, endosos y ajustes'})),
+        el('div',{className:'vig-kpi vig-kpi-verde'},el('span',{className:'vig-kpi-label',textContent:'Vida · Servicios Asistidos'}),el('span',{className:'vig-kpi-val',textContent:String(totalVida)}),el('span',{className:'vig-kpi-sub',textContent:'Movimientos post-emisión'})),
+        el('div',{className:'vig-kpi vig-kpi-ambar'},el('span',{className:'vig-kpi-label',textContent:'Reglas activas'}),el('span',{className:'vig-kpi-val',textContent:activas+' / '+estado.reglas.length}),el('span',{className:'vig-kpi-sub',textContent:pausadas?pausadas+' en pausa':'Todas activas'})),
+        el('div',{className:'vig-kpi vig-kpi-morado'},el('span',{className:'vig-kpi-label',textContent:'Canales de aviso'}),el('span',{className:'vig-kpi-val',textContent:(c.correo?'✉️':'—')+' '+(c.whatsapp?'📱':'—')}),el('span',{className:'vig-kpi-sub',textContent:'En vista: '+totalVista+' · '+estado.zona}))
+      );
+    }
     $('vig-canales').textContent=(estado.configurado?'':'Faltan las credenciales de GNP en Railway. ')+
       'Correo: '+(c.correo?'listo':'sin configurar')+' · WhatsApp: '+(c.whatsapp?'listo':'sin configurar')+' · Horario: '+estado.zona+
       (estado.ocupado?' · Revisando GNP ahora: '+(estado.progreso.at(-1) || 'iniciando'):'');
-    $('vig-lista').replaceChildren(...(estado.reglas.length?estado.reglas.map(tarjeta):[el('p',{className:'hint',textContent:'Todavía no hay reglas. Crea la primera con «Nueva regla».'})]));
+    $('vig-lista').replaceChildren(...(estado.reglas.length?estado.reglas.map(tarjeta):[el('p',{className:'hint',textContent:'Todavía no hay reglas. Crea la primera con «+ Nueva regla».'})]));
     $('vig-avisos').replaceChildren(...(estado.avisos.length?estado.avisos.map(a=>{
       const envio=[a.envio?.correo?(a.envio.correo.ok?'correo enviado':'correo: '+a.envio.correo.error):'',
         ...(a.envio?.whatsapp || []).map(w=>w.ok?'WhatsApp '+w.numero+' enviado':'WhatsApp '+w.numero+': '+w.error)].filter(Boolean).join(' · ');
@@ -265,6 +333,11 @@
   $('vig-cancelar').addEventListener('click',()=>{form.hidden=true;});
   $('vig-seccion').addEventListener('change',()=>pintarEstatus(form.seccion.value));
   $('vig-abiertos').addEventListener('click',()=>pintarEstatus(form.seccion.value));
+  $('vig-todos-estatus')?.addEventListener('click',()=>pintarEstatus(form.seccion.value,estado.secciones[form.seccion.value].estatus));
+  $('vig-solo-activada')?.addEventListener('click',()=>{
+    const lista=estado.secciones[form.seccion.value].estatus.filter(e=>/activad|proceso/i.test(e));
+    pintarEstatus(form.seccion.value,lista);
+  });
   form.addEventListener('submit',event=>{
     event.preventDefault();
     const datos=leerFormulario();

@@ -140,6 +140,11 @@ function crearVigilancias({env,base,leer,enviar=avisos.enviarAviso,reloj=()=>new
             }).catch(()=>{});
           }
         }
+        const listaVista=Object.values(vista);
+        if(regla.autoPausarTerminados && !inicial && listaVista.length>0 && listaVista.every(t=>reglas.esTerminado(t.estatus))){
+          regla.activa=false;
+          regla.ultimoResultado.autoPausada=true;
+        }
       }
       await guardar();
       return true;

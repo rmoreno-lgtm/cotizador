@@ -50,8 +50,9 @@
 <iframe id="autos-vista" title="Vista previa del comparativo de autos" class="vista-propuesta-ahorro" sandbox hidden></iframe>
 </div></section><section data-pantalla="tramites" aria-labelledby="titulo-tramites" hidden>
   <div class="intro">
-    <h1 id="titulo-tramites" tabindex="-1">Trámites</h1>
-    <p>GNP · Servicios asistidos · Gastos Médicos</p>
+    <span class="eyebrow">SERVICIOS ASISTIDOS · POST-EMISIÓN</span>
+    <h1 id="titulo-tramites" tabindex="-1">Trámites de Pólizas Vigentes</h1>
+    <p>Seguimiento puntual en GNP para cambios de deducible, beneficiarios, ajustes y endosos (Gastos Médicos y Vida), con alertas por horario a tu equipo.</p>
   </div>
   <div class="panel">
     <button id="tramites-actualizar" type="button" disabled>Ver tabla de GNP</button>
@@ -83,11 +84,12 @@
   <section class="panel vig" aria-labelledby="vig-titulo">
     <div class="vig-encabezado">
       <div>
-        <h2 id="vig-titulo">Vigilancias automáticas</h2>
-        <p class="hint">Reglas que revisan GNP cada cierto tiempo y avisan a tu equipo por correo o WhatsApp cuando algo cambia. Solo lectura: nunca se modifica nada en GNP.</p>
+        <h2 id="vig-titulo">Vigilancias automáticas y reglas de alerta</h2>
+        <p class="hint">Configura reglas por ramo, estatus, frecuencia y horario para avisar por correo y WhatsApp a quien tú elijas del equipo. Solo lectura: nunca se modifica nada en GNP.</p>
       </div>
-      <button id="vig-nueva" type="button">Nueva regla</button>
+      <button id="vig-nueva" type="button">+ Nueva regla</button>
     </div>
+    <div id="vig-kpis" class="vig-kpis"></div>
     <p id="vig-canales" class="hint"></p>
     <p id="vig-mensaje" role="status"></p>
     <div id="vig-lista"></div>
@@ -99,8 +101,13 @@
         <label>Sección de GNP<select name="seccion" id="vig-seccion"></select></label>
         <label>Registrados desde<input name="fechaDesde" type="date"></label>
       </div>
-      <fieldset class="vig-estatus"><legend>Estatus a vigilar</legend><div id="vig-estatus"></div>
-        <button type="button" class="secondary" id="vig-abiertos">Solo abiertos</button></fieldset>
+      <fieldset class="vig-estatus"><legend>Estatus que disparan aviso</legend><div id="vig-estatus"></div>
+        <div class="vig-estatus-atajos">
+          <button type="button" class="secondary" id="vig-abiertos">Solo abiertos</button>
+          <button type="button" class="secondary" id="vig-todos-estatus">Todos los estatus</button>
+          <button type="button" class="secondary" id="vig-solo-activada">Solo ACTIVADA + EN PROCESO</button>
+        </div>
+      </fieldset>
       <div class="fields">
         <label>Revisar cada<select name="cadaMinutos">
           <option value="30">30 minutos</option><option value="60">1 hora</option><option value="120">2 horas</option>
@@ -127,7 +134,8 @@
         <label>WhatsApp<textarea name="whatsapp" rows="2" placeholder="5218180202414"></textarea><small>Con lada de país (52 + 1 + 10 dígitos). Máximo 5.</small></label>
         <label>Solo clave de agente<input name="claveAgente" inputmode="numeric" maxlength="10" placeholder="Todas"><small>Opcional, 10 dígitos.</small></label>
       </div>
-      <label class="vig-ots">Seguimiento puntual: solo estas OT<textarea name="ots" rows="2" placeholder="26O27G5338, 26N13V4332"></textarea><small>Opcional. Si escribes OT, la regla solo vigila esos trámites (máximo 20). Útil para cierres: ponle una frecuencia corta.</small></label>
+      <label class="vig-ots">Seguimiento puntual: solo estas OT<textarea name="ots" rows="2" placeholder="26O27G5338, 26N13V4332"></textarea><small>Opcional. Si escribes OT, la regla solo vigila esos trámites específicos (máximo 20). Puedes quitar cada OT cuando termine.</small></label>
+      <label class="vig-activa"><input type="checkbox" name="autoPausarTerminados" checked>Dar de baja / pausar automáticamente la regla cuando todas sus OT queden TERMINADAS, CANCELADAS o RECHAZADAS</label>
       <label class="vig-activa"><input type="checkbox" name="activa" checked>Regla activa</label>
       <div class="vig-acciones"><button type="submit">Guardar regla</button><button type="button" class="secondary" id="vig-cancelar">Cancelar</button></div>
     </form>

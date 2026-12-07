@@ -95,6 +95,7 @@ function validarRegla(entrada={}) {
     horario:{dias,desde,hasta},
     correos,whatsapp,claveAgente,ots,avisar,
     leerObservaciones:entrada.leerObservaciones!==false,
+    autoPausarTerminados:Boolean(entrada.autoPausarTerminados),
     activa:entrada.activa!==false
   };
 }
@@ -208,4 +209,6 @@ function armarAviso(regla,{cambios,vista,inicial,fecha,zona}) {
   return {asunto,texto:textoPlano,html,whatsapp};
 }
 
-module.exports={conteo,textoConteo,SECCIONES,ABIERTOS,MINIMO_MINUTOS,ReglaInvalida,validarRegla,enHorario,partesLocales,filtrar,instantanea,comparar,armarAviso,describirCambio,esAbierto,normalizar,ultimaObservacionGnp};
+const esTerminado=estatus=>['terminada','cancelada','rechazada','cancelada sin envio','cancelada por activacion'].includes(normalizar(estatus));
+
+module.exports={conteo,textoConteo,SECCIONES,ABIERTOS,MINIMO_MINUTOS,ReglaInvalida,validarRegla,enHorario,partesLocales,filtrar,instantanea,comparar,armarAviso,describirCambio,esAbierto,esTerminado,normalizar,ultimaObservacionGnp};
