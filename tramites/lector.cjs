@@ -259,8 +259,7 @@ async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas',tip
   } else if(seccion==='vida') {
     if(tipoConsulta){
       await elegir(marco,'Tipo de consulta',tipoConsulta);
-      await pausa(500);
-      await elegir(marco,'Estatus',estatus==='Todas'?'TODAS':estatus).catch(()=>{});
+      await pausa(400);
     } else {
       await elegir(marco,'Estatus',estatus==='Todas'?'TODAS':estatus);
     }
