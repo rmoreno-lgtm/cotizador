@@ -211,9 +211,16 @@ async function elegir(marco,etiqueta,opcion) {
   },etiqueta);
   if(indice<0)throw new ConsultaIncompleta('No se encontró el filtro «'+etiqueta+'» en la consulta de GNP.');
   const selector=marco.locator('mat-select').nth(indice);
+  await marco.keyboard.press('Escape').catch(()=>{});
   await selector.click();
   const patron=opcion instanceof RegExp?opcion:new RegExp('^\\s*'+String(opcion).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$','i');
-  const op=marco.getByRole('option',{name:patron});
+  let op=marco.getByRole('option',{name:patron});
+  if(opcion instanceof RegExp && await op.count()===0){
+    const opciones=await marco.locator('mat-option').allInnerTexts().catch(()=>[]);
+    const alt=opciones.find(o=>/autom|emisi/i.test(o) && !/workflow/i.test(o));
+    if(alt)op=marco.getByRole('option',{name:alt,exact:true});
+    else throw new ConsultaIncompleta('Opción no encontrada en «'+etiqueta+'». Disponibles: '+opciones.join(' | '));
+  }
   await op.first().click();
   await marco.locator('.cdk-overlay-backdrop').click({timeout:1000}).catch(()=>{});
 }
@@ -355,7 +362,7 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
         const avisosLectura=[];
         if(seccion==='vida'){
           try {
-            const autoVida=await buscarYLeer(marco,'vida',pedido.fechaDesde,informar,'Todas',/emisiones\s*autom[aá]ticas/i);
+            const autoVida=await buscarYLeer(marco,'vida',pedido.fechaDesde,informar,'Todas',/emisi[oó]n(es)?\s*autom[aá]t/i);
             const ya=new Set(tramites.map(t=>t.ot));
             tramites=tramites.concat(autoVida.filter(t=>!ya.has(t.ot)));
           } catch(error) {
