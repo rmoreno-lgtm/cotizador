@@ -75,3 +75,4 @@
 .vig-pag-controles,.vig-pag-botones{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .vig-pag-botones button{padding:4px 10px;font-size:.84rem;border-radius:6px}
 .vig-pag-botones button.vig-pag-activa{background:#1b365d;color:#fff;border-color:#1b365d}
+#vig-form.vig-modo-puntual .vig-campo-avanzado{display:none}

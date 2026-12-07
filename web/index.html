@@ -98,10 +98,10 @@
       <h3 id="vig-form-titulo">Nueva regla</h3>
       <div class="fields">
         <label>Nombre de la regla<input name="nombre" maxlength="80" required placeholder="GMM abiertos desde noviembre"></label>
-        <label>Sección de GNP<select name="seccion" id="vig-seccion"></select></label>
-        <label>Registrados desde<input name="fechaDesde" type="date"></label>
+        <label class="vig-campo-avanzado">Sección de GNP<select name="seccion" id="vig-seccion"></select></label>
+        <label class="vig-campo-avanzado">Registrados desde<input name="fechaDesde" type="date"></label>
       </div>
-      <fieldset class="vig-estatus"><legend>Estatus que disparan aviso</legend><div id="vig-estatus"></div>
+      <fieldset class="vig-estatus vig-campo-avanzado"><legend>Estatus que disparan aviso</legend><div id="vig-estatus"></div>
         <div class="vig-estatus-atajos">
           <button type="button" class="secondary" id="vig-abiertos">Solo abiertos</button>
           <button type="button" class="secondary" id="vig-todos-estatus">Todos los estatus</button>
@@ -121,7 +121,7 @@
         <label><input type="checkbox" name="dias" value="3" checked>Mié</label><label><input type="checkbox" name="dias" value="4" checked>Jue</label>
         <label><input type="checkbox" name="dias" value="5" checked>Vie</label><label><input type="checkbox" name="dias" value="6">Sáb</label>
         <label><input type="checkbox" name="dias" value="7">Dom</label></fieldset>
-      <fieldset class="vig-avisar"><legend>Avisar cuando</legend>
+      <fieldset class="vig-avisar vig-campo-avanzado"><legend>Avisar cuando</legend>
         <label><input type="checkbox" name="avisar" value="nuevos" checked>Aparezca un trámite nuevo</label>
         <label><input type="checkbox" name="avisar" value="estatus" checked>Cambie el estatus</label>
         <label><input type="checkbox" name="avisar" value="observaciones" checked>GNP agregue una observación</label>
@@ -132,17 +132,17 @@
       <div class="fields">
         <label>Correos del equipo<textarea name="correos" rows="2" placeholder="r.moreno@quillum.com.mx, equipo@quillum.com.mx"></textarea><small>Separados por coma. Máximo 10.</small></label>
         <label>WhatsApp<textarea name="whatsapp" rows="2" placeholder="5218180202414"></textarea><small>Con lada de país (52 + 1 + 10 dígitos). Máximo 5.</small></label>
-        <label>Solo clave de agente<input name="claveAgente" inputmode="numeric" maxlength="10" placeholder="Todas"><small>Opcional, 10 dígitos.</small></label>
+        <label class="vig-campo-avanzado">Solo clave de agente<input name="claveAgente" inputmode="numeric" maxlength="10" placeholder="Todas"><small>Opcional, 10 dígitos.</small></label>
       </div>
-      <label class="vig-ots">Seguimiento puntual: solo estas OT<textarea name="ots" rows="2" placeholder="26O27G5338, 26N13V4332"></textarea><small>Opcional. Si escribes OT, la regla solo vigila esos trámites específicos (máximo 20). Puedes quitar cada OT cuando termine.</small></label>
-      <label class="vig-activa"><input type="checkbox" name="autoPausarTerminados" checked>Dar de baja / pausar automáticamente la regla cuando todas sus OT queden TERMINADAS, CANCELADAS o RECHAZADAS</label>
+      <label class="vig-ots vig-campo-avanzado">Seguimiento puntual: solo estas OT<textarea name="ots" rows="2" placeholder="26O27G5338, 26N13V4332"></textarea><small>Opcional. Si escribes OT, la regla solo vigila esos trámites específicos (máximo 20). Puedes quitar cada OT cuando termine.</small></label>
+      <label class="vig-activa vig-campo-avanzado"><input type="checkbox" name="autoPausarTerminados" checked>Dar de baja / pausar automáticamente la regla cuando todas sus OT queden TERMINADAS, CANCELADAS o RECHAZADAS</label>
       <label class="vig-activa"><input type="checkbox" name="activa" checked>Regla activa</label>
       <div class="vig-acciones"><button type="submit">Guardar regla</button><button type="button" class="secondary" id="vig-cancelar">Cancelar</button></div>
     </form>
 
     <details id="vig-tramites" hidden><summary id="vig-tramites-titulo">Trámites en la vista</summary>
       <div class="tramites-vista-tabla" tabindex="0" role="region" aria-label="Trámites en la vista de la regla">
-        <table><thead><tr><th scope="col">OT</th><th scope="col">Contratante</th><th scope="col">Tipo</th><th scope="col">Póliza</th><th scope="col">Estatus</th><th scope="col">Registro</th><th scope="col">Compromiso</th><th scope="col">Última observación de GNP</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
+        <table><thead><tr><th scope="col">Ramo</th><th scope="col">OT</th><th scope="col">Contratante</th><th scope="col">Tipo</th><th scope="col">Póliza</th><th scope="col">Estatus</th><th scope="col">Registro</th><th scope="col">Compromiso</th><th scope="col">Última observación de GNP</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
         <tbody id="vig-tramites-filas"></tbody></table>
       </div>
       <div id="vig-tramites-paginacion" class="vig-paginacion"></div>

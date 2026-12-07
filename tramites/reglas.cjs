@@ -16,9 +16,9 @@ const SECCIONES={
   }
 };
 const ABIERTOS={
-  gmm:['En Registro','En Proceso','Activada','Reprocesada'],
-  gmm_dinamica:['FIRMADA','EN PROCESO','ACTIVADA','EN REGISTRO'],
-  vida:['EN REGISTRO','EN PROCESO','ACTIVADA']
+  gmm:['En Proceso','Activada','Reprocesada'],
+  gmm_dinamica:['FIRMADA','EN PROCESO','ACTIVADA'],
+  vida:['EN PROCESO','ACTIVADA']
 };
 const DIAS=[1,2,3,4,5,6,7]; // ISO: 1 = lunes … 7 = domingo
 const MINIMO_MINUTOS=30;

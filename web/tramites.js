@@ -142,7 +142,8 @@
     if(regla && !regla.id)regla={horario:{dias:[1,2,3,4,5],desde:'08:00',hasta:'20:00'},avisar:{nuevos:true,estatus:true,observaciones:true,compromiso:true,salidas:true},
       leerObservaciones:true,autoPausarTerminados:true,correos:[],whatsapp:[],claveAgente:'',activa:true,fechaDesde:'',...regla};
     form.reset();
-    $('vig-form-titulo').textContent=editando?'Editar regla de vigilancia':'Nueva regla de vigilancia';
+    form.classList.toggle('vig-modo-puntual',Boolean(regla?.puntual));
+    $('vig-form-titulo').textContent=editando?'Editar regla de vigilancia':(regla?.puntual?'⭐ Seguimiento puntual · '+(regla.ots?.[0] || ''):'Nueva regla de vigilancia');
     $('vig-seccion').replaceChildren(...Object.entries(estado.secciones)
       .filter(([k])=>k==='gmm' || k==='vida')
       .map(([k,v])=>el('option',{value:k,textContent:v.nombre})));
@@ -263,7 +264,9 @@
     $('vig-tramites-filas').replaceChildren(...(pagina.length?pagina.map(t=>{
       const fila=document.createElement('tr');
       const b=badgeEstatus(t.estatus);
+      const esGmm=r.seccion==='gmm' || r.seccion==='gmm_dinamica';
       if(norm(t.estatus).includes('activad') || norm(t.estatus).includes('reproces'))fila.className='vig-fila-bandera';
+      fila.insertCell().append(el('span',{className:'vig-badge '+(esGmm?'vig-badge-gmm':'vig-badge-vida'),textContent:esGmm?'GMM · Asistidos':'Vida · Asistidos'}));
       fila.insertCell().textContent=t.ot || '—';
       fila.insertCell().textContent=t.contratante || '—';
       fila.insertCell().textContent=t.tipoMovimiento || t.tipo || '—';
@@ -274,8 +277,9 @@
       fila.insertCell().textContent=t.observacionGnp?t.observacionGnp.fecha+': '+t.observacionGnp.texto:(t.observacionesLeidas?'Sin observaciones de GNP':'—');
       const botones=el('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},
         el('button',{type:'button',className:'secondary',textContent:'⭐ Seguir de cerca',
-          onclick:()=>abrirFormulario({nombre:'Seguimiento '+t.ot+' · '+(t.contratante || '').slice(0,40),seccion:r.seccion,
-            estatus:estado.secciones[r.seccion].estatus,ots:[t.ot],cadaMinutos:60,autoPausarTerminados:true,correos:r.correos,whatsapp:r.whatsapp})})
+          onclick:()=>abrirFormulario({puntual:true,nombre:'Seguimiento '+t.ot+' · '+(t.contratante || '').slice(0,40),seccion:r.seccion,
+            estatus:estado.secciones[r.seccion].estatus,ots:[t.ot],cadaMinutos:60,autoPausarTerminados:true,
+            avisar:{nuevos:false,estatus:true,observaciones:true,compromiso:true,salidas:true},correos:r.correos,whatsapp:r.whatsapp})})
       );
       if(r.ots?.includes(t.ot)){
         botones.append(el('button',{type:'button',className:'secondary vig-btn-peligro',textContent:'🔕 Quitar OT',
@@ -287,7 +291,7 @@
       }
       fila.insertCell().append(botones);
       return fila;
-    }):[el('tr',{},el('td',{colSpan:9,textContent:'No hay trámites que cumplan la regla.'}))]));
+    }):[el('tr',{},el('td',{colSpan:10,textContent:'No hay trámites que cumplan la regla.'}))]));
 
     const pag=$('vig-tramites-paginacion');
     if(!pag)return;
