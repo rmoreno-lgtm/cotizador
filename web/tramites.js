@@ -246,12 +246,21 @@
       acciones);
   }
 
-  async function verTramites(r) {
-    const d=await pedir('/api/tramites/vigilancias/'+r.id+'/tramites');
-    $('vig-tramites').hidden=false;
-    $('vig-tramites').open=true;
-    $('vig-tramites-titulo').textContent='Trámites en la vista · '+r.nombre+' · '+(d.actualizado?fecha(d.actualizado):'sin revisar');
-    $('vig-tramites-filas').replaceChildren(...(d.tramites.length?d.tramites.map(t=>{
+  let tramitesLista=[];
+  let tramitesRegla=null;
+  let tramitesPagina=1;
+  let tramitesPorPagina=8;
+
+  function pintarTablaTramites() {
+    const r=tramitesRegla;
+    if(!r)return;
+    const total=tramitesLista.length;
+    const totalPaginas=Math.max(1,Math.ceil(total/tramitesPorPagina));
+    tramitesPagina=Math.min(Math.max(1,tramitesPagina),totalPaginas);
+    const inicio=(tramitesPagina-1)*tramitesPorPagina;
+    const pagina=tramitesLista.slice(inicio,inicio+tramitesPorPagina);
+
+    $('vig-tramites-filas').replaceChildren(...(pagina.length?pagina.map(t=>{
       const fila=document.createElement('tr');
       const b=badgeEstatus(t.estatus);
       if(norm(t.estatus).includes('activad') || norm(t.estatus).includes('reproces'))fila.className='vig-fila-bandera';
@@ -279,6 +288,42 @@
       fila.insertCell().append(botones);
       return fila;
     }):[el('tr',{},el('td',{colSpan:9,textContent:'No hay trámites que cumplan la regla.'}))]));
+
+    const pag=$('vig-tramites-paginacion');
+    if(!pag)return;
+    if(!total){pag.replaceChildren();return;}
+    const selector=el('select',{onchange:e=>{tramitesPorPagina=Number(e.target.value);tramitesPagina=1;pintarTablaTramites();}},
+      ...[5,8,10,15].map(n=>el('option',{value:String(n),textContent:n+' por página',selected:n===tramitesPorPagina}))
+    );
+    const info=el('div',{className:'vig-pag-controles'},
+      el('span',{textContent:'Mostrando '+(inicio+1)+'–'+Math.min(inicio+tramitesPorPagina,total)+' de '+total+' trámites'}),
+      selector
+    );
+    const btns=el('div',{className:'vig-pag-botones'});
+    if(totalPaginas>1){
+      btns.append(el('button',{type:'button',className:'secondary',textContent:'← Anterior',disabled:tramitesPagina<=1,
+        onclick:()=>{tramitesPagina=Math.max(1,tramitesPagina-1);pintarTablaTramites();}}));
+      const paginas=Array.from({length:totalPaginas},(_,i)=>i+1).filter(p=>p===1 || p===totalPaginas || Math.abs(p-tramitesPagina)<=2);
+      paginas.forEach((p,idx)=>{
+        if(idx>0 && p-paginas[idx-1]>1)btns.append(el('span',{textContent:'…'}));
+        btns.append(el('button',{type:'button',className:p===tramitesPagina?'vig-pag-activa':'secondary',textContent:String(p),
+          onclick:()=>{tramitesPagina=p;pintarTablaTramites();}}));
+      });
+      btns.append(el('button',{type:'button',className:'secondary',textContent:'Siguiente →',disabled:tramitesPagina>=totalPaginas,
+        onclick:()=>{tramitesPagina=Math.min(totalPaginas,tramitesPagina+1);pintarTablaTramites();}}));
+    }
+    pag.replaceChildren(info,btns);
+  }
+
+  async function verTramites(r) {
+    const d=await pedir('/api/tramites/vigilancias/'+r.id+'/tramites');
+    $('vig-tramites').hidden=false;
+    $('vig-tramites').open=true;
+    $('vig-tramites-titulo').textContent='Trámites en la vista · '+r.nombre+' · '+(d.actualizado?fecha(d.actualizado):'sin revisar');
+    tramitesRegla=r;
+    tramitesLista=d.tramites || [];
+    tramitesPagina=1;
+    pintarTablaTramites();
   }
 
   function pintar() {

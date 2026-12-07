@@ -71,3 +71,7 @@
 #vig-tramites tr.vig-fila-bandera{background:#fffbeb}
 #vig-tramites td:nth-child(8){min-width:260px}
 #vig-tramites td:last-child{white-space:nowrap}
+.vig-paginacion{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:.86rem;color:#475569}
+.vig-pag-controles,.vig-pag-botones{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.vig-pag-botones button{padding:4px 10px;font-size:.84rem;border-radius:6px}
+.vig-pag-botones button.vig-pag-activa{background:#1b365d;color:#fff;border-color:#1b365d}
