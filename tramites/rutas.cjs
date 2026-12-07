@@ -22,6 +22,7 @@ function registrarVigilancias(app,{env,base,leer,enviar,programar}) {
     const regla=await vigilancias.actualizar(req.params.id,req.body);
     regla?res.json(regla):res.status(404).json({error:'La regla no existe.'});
   }));
+  app.delete('/api/tramites/vigilancias/avisos',manejar(async(req,res)=>{await vigilancias.limpiarAvisos();res.sendStatus(204);}));
   app.delete('/api/tramites/vigilancias/:id',manejar(async(req,res)=>{
     (await vigilancias.eliminar(req.params.id))?res.sendStatus(204):res.status(404).json({error:'La regla no existe.'});
   }));

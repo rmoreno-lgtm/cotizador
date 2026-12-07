@@ -345,14 +345,50 @@
       'Correo: '+(c.correo?'listo':'sin configurar')+' · WhatsApp: '+(c.whatsapp?'listo':'sin configurar')+' · Horario: '+estado.zona+
       (estado.ocupado?' · Revisando GNP ahora: '+(estado.progreso.at(-1) || 'iniciando'):'');
     $('vig-lista').replaceChildren(...(estado.reglas.length?estado.reglas.map(tarjeta):[el('p',{className:'hint',textContent:'Todavía no hay reglas. Crea la primera con «+ Nueva regla».'})]));
-    $('vig-avisos').replaceChildren(...(estado.avisos.length?estado.avisos.map(a=>{
+    pintarAvisos();
+  }
+
+  let avisosPagina=1;
+  const AVISOS_POR_PAGINA=5;
+  function pintarAvisos() {
+    const sel=$('vig-avisos-filtro');
+    const filtroVal=sel?sel.value:'';
+    if(sel){
+      const nombres=[...new Set((estado.avisos || []).map(a=>a.nombre).filter(Boolean))];
+      sel.replaceChildren(el('option',{value:'',textContent:'Todas las reglas'}),...nombres.map(n=>el('option',{value:n,textContent:n,selected:n===filtroVal})));
+    }
+    const filtrados=(estado.avisos || []).filter(a=>!filtroVal || a.nombre===filtroVal);
+    const total=filtrados.length;
+    const totalPaginas=Math.max(1,Math.ceil(total/AVISOS_POR_PAGINA));
+    avisosPagina=Math.min(Math.max(1,avisosPagina),totalPaginas);
+    const inicio=(avisosPagina-1)*AVISOS_POR_PAGINA;
+    const pagina=filtrados.slice(inicio,inicio+AVISOS_POR_PAGINA);
+
+    $('vig-avisos').replaceChildren(...(pagina.length?pagina.map(a=>{
       const envio=[a.envio?.correo?(a.envio.correo.ok?'correo enviado':'correo: '+a.envio.correo.error):'',
         ...(a.envio?.whatsapp || []).map(w=>w.ok?'WhatsApp '+w.numero+' enviado':'WhatsApp '+w.numero+': '+w.error)].filter(Boolean).join(' · ');
-      return el('li',{},el('strong',{textContent:fecha(a.fecha)+' · '+a.asunto}),
-        ...(a.lineas.length?[el('ul',{},...a.lineas.map(l=>el('li',{textContent:l})))]:[]),
+      const topLineas=(a.lineas || []).slice(0,4);
+      const extra=(a.lineas || []).length-topLineas.length;
+      return el('li',{},
+        el('strong',{textContent:fecha(a.fecha)+' · '+(a.nombre?'['+a.nombre+'] ':'')+a.asunto}),
+        ...(topLineas.length?[el('ul',{},...topLineas.map(l=>el('li',{textContent:l})),...(extra>0?[el('li',{className:'hint',textContent:'… y '+extra+' cambios más.'})]:[]))]:[]),
         envio?el('p',{className:'hint',textContent:envio}):'');
     }):[el('li',{className:'hint',textContent:'Sin avisos todavía.'})]));
+
+    const pag=$('vig-avisos-paginacion');
+    if(!pag)return;
+    if(!total || totalPaginas<=1){pag.replaceChildren();return;}
+    const btns=el('div',{className:'vig-pag-botones'},
+      el('button',{type:'button',className:'secondary',textContent:'← Anterior',disabled:avisosPagina<=1,onclick:()=>{avisosPagina=Math.max(1,avisosPagina-1);pintarAvisos();}}),
+      el('span',{className:'hint',textContent:'Página '+avisosPagina+' de '+totalPaginas+' ('+total+' avisos)'}),
+      el('button',{type:'button',className:'secondary',textContent:'Siguiente →',disabled:avisosPagina>=totalPaginas,onclick:()=>{avisosPagina=Math.min(totalPaginas,avisosPagina+1);pintarAvisos();}})
+    );
+    pag.replaceChildren(el('span',{}),btns);
   }
+  $('vig-avisos-filtro')?.addEventListener('change',()=>{avisosPagina=1;pintarAvisos();});
+  $('vig-avisos-limpiar')?.addEventListener('click',()=>{
+    if(confirm('¿Limpiar el historial de avisos recientes?'))accion(()=>pedir('/api/tramites/vigilancias/avisos',{method:'DELETE'}),'Historial de avisos limpiado.');
+  });
 
   async function cargar() {
     if(location.hash!=='#tramites')return;

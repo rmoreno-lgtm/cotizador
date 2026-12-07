@@ -54,7 +54,7 @@
     <h1 id="titulo-tramites" tabindex="-1">Trámites de Pólizas Vigentes</h1>
     <p>Seguimiento puntual en GNP para cambios de deducible, beneficiarios, ajustes y endosos (Gastos Médicos y Vida), con alertas por horario a tu equipo.</p>
   </div>
-  <div class="panel">
+  <div class="panel" hidden aria-hidden="true">
     <button id="tramites-actualizar" type="button" disabled>Ver tabla de GNP</button>
     <p id="tramites-mensaje" role="status"></p>
     <section id="tramites-vista" hidden aria-labelledby="tramites-vista-titulo">
@@ -148,8 +148,15 @@
       <div id="vig-tramites-paginacion" class="vig-paginacion"></div>
     </details>
 
-    <h3>Avisos recientes</h3>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:18px">
+      <h3 style="margin:0">Avisos recientes</h3>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <select id="vig-avisos-filtro" aria-label="Filtrar avisos por regla"><option value="">Todas las reglas</option></select>
+        <button id="vig-avisos-limpiar" type="button" class="secondary">🧹 Limpiar historial</button>
+      </div>
+    </div>
     <ul id="vig-avisos" class="vig-avisos"></ul>
+    <div id="vig-avisos-paginacion" class="vig-paginacion"></div>
   </section>
 </section>
 <section id="seccion-vida" data-pantalla="retiro" aria-labelledby="titulo-retiro" hidden><div class="intro"><span class="eyebrow">PROYECTA · GNP</span><h1 id="titulo-retiro" tabindex="-1">Retiro</h1><p>Una propuesta para cada proyecto de vida.</p></div><section class="panel retiro-panel" aria-labelledby="retiro-titulo"><span class="eyebrow">PROYECTA GNP</span><h2 id="retiro-titulo">Retiro y proyectos de vida</h2><p>Carga una ilustración de Proyecta GNP y prepara tu propuesta QUILLUM con el enfoque que elijas.</p>

@@ -171,8 +171,9 @@ function crearVigilancias({env,base,leer,enviar=avisos.enviarAviso,reloj=()=>new
     temporizador.unref?.();
   }
   function detener(){clearInterval(temporizador);temporizador=null;}
+  async function limpiarAvisos(){await cargar();datos.avisos=[];await guardar();return true;}
 
-  return {captura:path.join(base,'tramites-error.png'),listar,crear,actualizar,eliminar,tramites,ejecutar,revisar,ejecutarAhora,iniciar,detener,estaOcupado:()=>ocupado};
+  return {captura:path.join(base,'tramites-error.png'),listar,crear,actualizar,eliminar,tramites,ejecutar,revisar,ejecutarAhora,limpiarAvisos,iniciar,detener,estaOcupado:()=>ocupado};
 }
 
 module.exports={crearVigilancias};
