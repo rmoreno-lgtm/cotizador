@@ -266,11 +266,11 @@
       const b=badgeEstatus(t.estatus);
       const esGmm=r.seccion==='gmm' || r.seccion==='gmm_dinamica';
       if(norm(t.estatus).includes('activad') || norm(t.estatus).includes('reproces'))fila.className='vig-fila-bandera';
-      fila.insertCell().append(el('span',{className:'vig-badge '+(esGmm?'vig-badge-gmm':'vig-badge-vida'),textContent:esGmm?'GMM · Asistidos':'Vida · Asistidos'}));
+      fila.insertCell().append(el('span',{className:'vig-badge '+(esGmm?'vig-badge-gmm':'vig-badge-vida'),textContent:esGmm?'GMM':'Vida'}));
       fila.insertCell().textContent=t.ot || '—';
       fila.insertCell().textContent=t.contratante || '—';
       fila.insertCell().textContent=t.tipoMovimiento || t.tipo || '—';
-      fila.insertCell().textContent=t.poliza || '—';
+      fila.insertCell().textContent=String(t.poliza || '').trim().replace(/^0+(?=\d)/,'') || '—';
       fila.insertCell().append(el('span',{className:b.cls,textContent:b.txt}));
       fila.insertCell().textContent=t.fechaRegistro || '—';
       fila.insertCell().textContent=t.fechaCompromiso || '—';
