@@ -79,11 +79,13 @@ function mapearFila(seccion,encabezados,celdas) {
     };
   }
   return {
-    ot:col('OT','No. OT','No. de OT','Folio','Número de OT','Numero de OT','Solicitud'),estatus:col('Estatus'),tipo:col('Tipo de solicitud'),fechaCompromiso:col('Fecha compromiso'),
-    poliza:col('Póliza','Poliza'),agente:'',nombreAgente:col('Nombre agente'),contratante:col('Nombre del contratante','Contratante'),
-    area:col('Área','Area'),producto:col('Producto'),
+    ot:col('OT','No. OT','No. de OT','Folio','Número de OT','Numero de OT','Número de solicitud','Numero de solicitud','Solicitud'),
+    numeroSolicitud:col('Número de solicitud','Numero de solicitud'),
+    estatus:col('Estatus'),tipo:col('Tipo de solicitud'),fechaCompromiso:col('Fecha compromiso'),
+    poliza:col('Póliza','Poliza'),agente:col('CUA'),nombreAgente:col('Nombre agente'),contratante:col('Nombre del contratante','Contratante'),
+    area:col('Área','Area','Ramo'),producto:col('Producto'),
     fechaRegistro:fechaIso(col('Fecha y hora de primer ingreso','Fecha de ingreso','Fecha')),primerIngreso:col('Fecha y hora de primer ingreso','Fecha de ingreso','Fecha'),
-    ultimoIngreso:col('Fecha y hora del último ingreso')
+    ultimoIngreso:col('Fecha y hora del último ingreso','Fecha y hora de emisión','Fecha y hora de emision')
   };
 }
 
