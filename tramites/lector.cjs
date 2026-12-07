@@ -369,6 +369,8 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
           try {
             marco=await abrirConsulta(page,'vida',()=>{});
             const autoVida=await buscarYLeer(marco,'vida',pedido.fechaDesde,informar,'Todas',/emisi[oó]n\s*autom[aá]tic/i);
+            const tiposAuto=[...new Set(autoVida.map(t=>t.tipo).filter(Boolean))].slice(0,6);
+            informar('Tipos Emisión Automática: '+(tiposAuto.join(', ') || 'ninguno'));
             const ya=new Set(tramites.map(t=>t.ot));
             tramites=tramites.concat(autoVida.filter(t=>!ya.has(t.ot)));
           } catch(error) {
