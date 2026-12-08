@@ -224,7 +224,7 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
       } catch(e) {console.warn('Auto-sync Portal GNP error:',e?.message || e);}
     };
     setTimeout(()=>{void revisarPendientesPortal();},60*1000).unref?.();
-    const timer=setInterval(()=>{void revisarPendientesPortal();},10*60*1000);
+    const timer=setInterval(()=>{void revisarPendientesPortal();},2*60*1000);
     timer.unref?.();
   }
 }
