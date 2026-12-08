@@ -96,8 +96,6 @@
   boton.addEventListener('click',()=>iniciar('vista'));
   reporte.addEventListener('click',()=>iniciar('actualizar'));
   window.addEventListener('hashchange',cargar);
-  document.addEventListener('quillum:usuarios-actualizados',cargarEquipo);
-  void cargarEquipo();
   void cargar();
 })();
 
@@ -166,11 +164,9 @@
         toggleValorEnCampo(form.whatsapp,u.whatsapp,cb.checked);
       });
       const detalle=[u.empresa,u.whatsapp?'📱 '+u.whatsapp:'',u.correo?'✉️ '+u.correo:''].filter(Boolean).join(' · ');
-      return el('label',{className:'vig-equipo-chip'},
-        cb,
-        el('span',{textContent:u.nombre+' '}),
-        detalle?el('small',{textContent:'('+detalle+')'}):null
-      );
+      const items=[cb,el('span',{textContent:u.nombre+' '})];
+      if(detalle)items.push(el('small',{textContent:'('+detalle+')'}));
+      return el('label',{className:'vig-equipo-chip'},...items);
     }));
   }
 
