@@ -144,12 +144,13 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
       const webhookUrl=env.PORTAL_WEBHOOK_URL || ((env.PORTAL_BASE_URL || 'https://portal.quillum.com').replace(/\/$/,'')+'/api/solicitudes.php?action=gnp_webhook');
       const webhookSecret=env.PORTAL_WEBHOOK_SECRET || env.APP_SECRET || '';
       if(webhookUrl){
-        await fetch(webhookUrl,{
+        const rWeb=await fetch(webhookUrl,{
           method:'POST',
-          headers:{'Content-Type':'application/json',...(webhookSecret?{Authorization:'Bearer '+webhookSecret}:{})},
+          headers:{'Content-Type':'application/json',...(webhookSecret?{Authorization:'Bearer '+webhookSecret,'X-Cotizador-Secret':webhookSecret}:{})},
           body:JSON.stringify({secret:webhookSecret,consultadoEn,secciones:resultado}),
-          signal:AbortSignal.timeout(20000)
-        }).catch(()=>{});
+          signal:AbortSignal.timeout(45000)
+        }).catch(e=>({ok:false,status:0,err:e?.message}));
+        if(rWeb && !rWeb.ok)console.warn('Webhook Portal GNP falló:',rWeb.status || rWeb.err);
       }
     } catch(causa) {
       syncError=causa instanceof ConsultaIncompleta?causa.message:'No se pudo sincronizar con GNP.';
