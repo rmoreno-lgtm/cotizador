@@ -27,7 +27,15 @@ const MAXIMO_MINUTOS=24*60;
 class ReglaInvalida extends Error {}
 
 const normalizar=texto=>String(texto ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
-const esAbierto=(seccion,estatus)=>ABIERTOS[seccion].some(e=>normalizar(e)===normalizar(estatus));
+const canonEstatus=texto=>{
+  const s=normalizar(texto);
+  if(s==='rechazado')return 'rechazada';
+  if(s==='cancelado')return 'cancelada';
+  if(s==='terminado')return 'terminada';
+  if(s==='emitido')return 'emitida';
+  return s;
+};
+const esAbierto=(seccion,estatus)=>ABIERTOS[seccion].some(e=>canonEstatus(e)===canonEstatus(estatus));
 
 function texto(valor,campo,max,{requerido=false}={}) {
   const limpio=String(valor ?? '').replace(/\s+/g,' ').trim();
@@ -116,10 +124,10 @@ function enHorario(regla,fecha,zona) {
 // En el cotizador se excluye «Nuevo Negocio» (se atiende en el Portal) y se parte de una semana atrás (2026-11-29) si no hay fecha explícita.
 const FECHA_CORTE_COTIZADOR='2026-11-29';
 function filtrar(regla,tramites) {
-  const estatus=new Set(regla.estatus.map(normalizar));
+  const estatus=new Set(regla.estatus.map(canonEstatus));
   const ots=new Set(regla.ots || []);
   const desde=regla.fechaDesde || (!ots.size?FECHA_CORTE_COTIZADOR:'');
-  return tramites.filter(t=>(!ots.size || ots.has(String(t.ot).toUpperCase())) && estatus.has(normalizar(t.estatus)) &&
+  return tramites.filter(t=>(!ots.size || ots.has(String(t.ot).toUpperCase())) && estatus.has(canonEstatus(t.estatus)) &&
     (regla.seccion==='gmm_dinamica' || ots.size>0 || !/(nuevo[\s_]+negocio)/.test(normalizar(t.tipo))) &&
     (!desde || !t.fechaRegistro || t.fechaRegistro>=desde) &&
     (!regla.claveAgente || !t.agente || t.agente===regla.claveAgente));
@@ -149,7 +157,7 @@ function conteo(seccion,vista) {
 const textoConteo=c=>c.length?c.map(x=>x.estatus+': '+x.total).join(' · '):'sin trámites';
 
 // Devuelve los cambios entre la corrida anterior y la actual, ya filtradas por la regla.
-function comparar(regla,anterior,actual) {
+function comparar(regla,anterior,actual,todosPorOt={}) {
   const cambios=[];
   const previos=anterior || {};
   for(const t of Object.values(actual)) {
@@ -158,7 +166,7 @@ function comparar(regla,anterior,actual) {
       if(regla.avisar.nuevos)cambios.push({tipo:'nuevo',tramite:t});
       continue;
     }
-    if(regla.avisar.estatus && normalizar(antes.estatus)!==normalizar(t.estatus))
+    if(regla.avisar.estatus && canonEstatus(antes.estatus)!==canonEstatus(t.estatus))
       cambios.push({tipo:'estatus',tramite:t,antes:antes.estatus});
     if(regla.avisar.compromiso && (antes.fechaCompromiso || '-')!==(t.fechaCompromiso || '-') && t.fechaCompromiso && t.fechaCompromiso!=='-')
       cambios.push({tipo:'compromiso',tramite:t,antes:antes.fechaCompromiso});
@@ -167,9 +175,14 @@ function comparar(regla,anterior,actual) {
       (!antes.observacionGnp || antes.observacionGnp.fecha!==t.observacionGnp.fecha || antes.observacionGnp.texto!==t.observacionGnp.texto))
       cambios.push({tipo:'observacion',tramite:t});
   }
-  if(regla.avisar.salidas){
-    for(const antes of Object.values(previos))
-      if(!actual[antes.ot])cambios.push({tipo:'salida',tramite:antes});
+  for(const antes of Object.values(previos)){
+    if(actual[antes.ot])continue;
+    const enSeccion=todosPorOt[antes.ot];
+    if(enSeccion && canonEstatus(enSeccion.estatus)!==canonEstatus(antes.estatus)){
+      if(regla.avisar.estatus)cambios.push({tipo:'estatus',tramite:instantanea(enSeccion),antes:antes.estatus});
+    } else if(regla.avisar.salidas){
+      cambios.push({tipo:'salida',tramite:antes});
+    }
   }
   return cambios;
 }
@@ -270,6 +283,6 @@ function armarAviso(regla,{cambios,vista,inicial,fecha,zona}) {
   return {asunto,texto:textoPlano,html,whatsapp};
 }
 
-const esTerminado=estatus=>['terminada','cancelada','rechazada','cancelada sin envio','cancelada por activacion'].includes(normalizar(estatus));
+const esTerminado=estatus=>['terminada','cancelada','rechazada','cancelada sin envio','cancelada por activacion'].includes(canonEstatus(estatus));
 
 module.exports={conteo,textoConteo,SECCIONES,ABIERTOS,MINIMO_MINUTOS,ReglaInvalida,validarRegla,enHorario,partesLocales,filtrar,instantanea,comparar,armarAviso,describirCambio,esAbierto,esTerminado,normalizar,ultimaObservacionGnp};

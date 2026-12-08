@@ -120,9 +120,10 @@ function crearVigilancias({env,base,leer,enviar=avisos.enviarAviso,reloj=()=>new
           continue;
         }
         const vista=Object.fromEntries(reglas.filtrar(regla,seccion.tramites).map(t=>[t.ot,reglas.instantanea(t)]));
+        const todosPorOt=Object.fromEntries(seccion.tramites.map(t=>[t.ot,t]));
         const anterior=datos.estados[regla.id];
         const inicial=!anterior;
-        const cambios=inicial?[]:reglas.comparar(regla,anterior.tramites,vista);
+        const cambios=inicial?[]:reglas.comparar(regla,anterior.tramites,vista,todosPorOt);
         datos.estados[regla.id]={actualizado:ahora.toISOString(),tramites:vista};
         regla.ultimoResultado={ok:true,cambios:cambios.length,enVista:Object.keys(vista).length,conteo:reglas.conteo(regla.seccion,vista),inicial,advertencias:(seccion.advertencias || []).slice(0,5)};
         if(inicial || cambios.length){

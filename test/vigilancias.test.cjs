@@ -206,3 +206,19 @@ test('seguimiento puntual por OT, conteo por estatus y detalle de Vida',()=>{
   assert.equal(reglas.ultimaObservacionGnp(libre).texto,'Pendiente examen médico');
   assert.equal(leerDetalleVida('Observaciones Portal\n\n¿Requiere Autorización Especial?').observaciones.length,0);
 });
+
+test('detecta cambio de En Registro a RECHAZADO/RECHAZADA aunque la regla solo vigile abiertos',()=>{
+  const r=reglas.validarRegla({...base,estatus:['En Registro','En Proceso','Activada']});
+  const t=(ot,estatus)=>reglas.instantanea({ot,estatus,contratante:'Vidal Fernández',tipo:'Endoso',fechaRegistro:'2026-12-01',observaciones:[]});
+  const antes={V1:t('V1','En Registro')};
+  const leidos={V1:t('V1','RECHAZADO')};
+  const vista={};
+  const cambios=reglas.comparar(r,antes,vista,leidos);
+  assert.equal(cambios.length,1);
+  assert.equal(cambios[0].tipo,'estatus');
+  assert.equal(cambios[0].antes,'En Registro');
+  assert.equal(cambios[0].tramite.estatus,'RECHAZADO');
+  assert.equal(reglas.esTerminado('RECHAZADO'),true);
+  const rRech=reglas.validarRegla({...base,estatus:['Rechazada']});
+  assert.equal(reglas.filtrar(rRech,[leidos.V1]).length,1);
+});
