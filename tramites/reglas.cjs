@@ -189,6 +189,53 @@ function describirCambio(c) {
   }
 }
 
+function describirCambioWhatsapp(c,seccion) {
+  const t=c.tramite;
+  const poliza=(t.poliza || '').replace(/^0+(?=\d)/,'');
+  const partes=[
+    '👤 Cliente: '+(t.contratante || 'Sin contratante'),
+    '📋 Área: '+seccion+(t.tipo?' ('+t.tipo+')':''),
+    '🆔 OT: '+t.ot+(poliza?' · Póliza: '+poliza:'')
+  ];
+  switch(c.tipo){
+    case 'nuevo': partes.push('🔄 Estatus: *'+t.estatus+'* (Nuevo)'); break;
+    case 'estatus': partes.push('🔄 Estatus: '+c.antes+' → *'+t.estatus+'*'); break;
+    case 'compromiso': partes.push('📅 Compromiso: '+(c.antes && c.antes!=='-'?c.antes:'—')+' → *'+t.fechaCompromiso+'*'); break;
+    case 'observacion': partes.push('📝 Detalle ('+t.observacionGnp.fecha+'): '+recortar(t.observacionGnp.texto,220)); break;
+    case 'salida': partes.push('📤 Salió de vista (último estatus: '+t.estatus+')'); break;
+    default: partes.push('🔄 Estatus: '+t.estatus);
+  }
+  return partes.join(' · ');
+}
+
+function tarjetaCambioHtml(c,seccion,esc) {
+  const t=c.tramite;
+  const poliza=(t.poliza || '').replace(/^0+(?=\d)/,'');
+  const tituloEvento={
+    nuevo:'Nuevo trámite detectado',
+    estatus:'Cambio de estatus',
+    compromiso:'Cambio en fecha compromiso',
+    observacion:'Nueva observación de GNP',
+    salida:'Trámite salió de la vista'
+  }[c.tipo] || 'Actualización';
+  let estadoHtml='<strong style="color:#0f766e;">'+esc(t.estatus)+'</strong>';
+  if(c.tipo==='estatus')estadoHtml=esc(c.antes || '—')+' &rarr; <strong style="color:#0f766e;">'+esc(t.estatus)+'</strong>';
+  else if(c.tipo==='compromiso')estadoHtml=esc(c.antes && c.antes!=='-'?c.antes:'—')+' &rarr; <strong style="color:#0f766e;">'+esc(t.fechaCompromiso)+'</strong>';
+  const detalle=c.tipo==='observacion' && t.observacionGnp
+    ? '('+t.observacionGnp.fecha+') '+t.observacionGnp.texto
+    : (c.tipo==='salida'?'Último estatus registrado: '+t.estatus:'');
+  return '<div style="border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin-bottom:10px;background:#ffffff;">'+
+    '<div style="font-size:12px;font-weight:700;color:#0d233a;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:6px;">'+esc(tituloEvento)+'</div>'+
+    '<p style="margin:0;font-size:14px;line-height:1.5;">'+
+      '<strong>Cliente:</strong> '+esc(t.contratante || 'Sin contratante')+'<br>'+
+      '<strong>Área:</strong> '+esc(seccion)+(t.tipo?' ('+esc(t.tipo)+')':'')+'<br>'+
+      '<strong>OT:</strong> '+esc(t.ot)+(poliza?' &nbsp;|&nbsp; <strong>Póliza:</strong> '+esc(poliza):'')+'<br>'+
+      '<strong>Estatus:</strong> '+estadoHtml+
+    '</p>'+
+    (detalle?'<p style="margin:8px 0 0;background:#f8fafc;padding:8px 10px;border-left:3px solid #c5a059;font-size:13px;">'+esc(detalle)+'</p>':'')+
+  '</div>';
+}
+
 // Arma el aviso de una corrida. inicial=true en la primera corrida de la regla.
 function armarAviso(regla,{cambios,vista,inicial,fecha,zona}) {
   const cuando=new Intl.DateTimeFormat('es-MX',{timeZone:zona,dateStyle:'medium',timeStyle:'short'}).format(fecha);
@@ -196,7 +243,7 @@ function armarAviso(regla,{cambios,vista,inicial,fecha,zona}) {
   const seccion=SECCIONES[regla.seccion].nombre;
   const asunto=inicial
     ? 'GNP · '+regla.nombre+': vigilancia iniciada ('+lista.length+' trámites)'
-    : 'GNP · '+regla.nombre+': '+cambios.length+(cambios.length===1?' cambio':' cambios');
+    : 'Actualización Trámite GNP · '+regla.nombre+' ('+cambios.length+(cambios.length===1?' cambio':' cambios')+')';
   const lineas=inicial
     ? lista.slice(0,30).map(t=>etiqueta(t)+' · '+t.estatus+(t.observacionGnp?' · GNP: '+recortar(t.observacionGnp.texto,160):''))
     : cambios.map(describirCambio);
@@ -205,11 +252,21 @@ function armarAviso(regla,{cambios,vista,inicial,fecha,zona}) {
   const encabezado=seccion+' · '+cuando+' · '+lista.length+' trámites en la vista ('+textoConteo(conteo(regla.seccion,vista))+')';
   const textoPlano=[asunto,encabezado,'',...lineas.map(l=>'• '+l)].join('\n');
   const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-  const html='<div style="font-family:Arial,sans-serif;color:#1f2a44"><h2 style="margin:0 0 4px">'+esc(asunto)+'</h2>'+
-    '<p style="color:#5b6478;margin:0 0 12px">'+esc(encabezado)+'</p><ul>'+lineas.map(l=>'<li style="margin:0 0 6px">'+esc(l)+'</li>').join('')+'</ul>'+
-    '<p style="color:#8a90a0;font-size:12px">Aviso automático de la plataforma QUILLUM. Solo lectura: no se modificó nada en GNP.</p></div>';
+  const cuerpoHtml=inicial
+    ? '<ul style="margin:0;padding-left:18px;">'+lineas.map(l=>'<li style="margin:0 0 6px;font-size:14px;">'+esc(l)+'</li>').join('')+'</ul>'
+    : cambios.map(c=>tarjetaCambioHtml(c,seccion,esc)).join('');
+  const html='<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;color:#1e293b;">'+
+    '<div style="background:#0d233a;color:#ffffff;padding:16px 20px;">'+
+      '<h2 style="margin:0;font-size:18px;">🔔 Actualización Trámite GNP</h2>'+
+      '<p style="margin:4px 0 0;font-size:13px;color:#cbd5e1;">'+esc(regla.nombre)+' · '+esc(encabezado)+'</p>'+
+    '</div>'+
+    '<div style="padding:18px 20px;background:#f8fafc;">'+cuerpoHtml+
+      '<p style="color:#64748b;font-size:12px;margin:12px 0 0;">Aviso automático · QUILLUM Seguros y Fianzas (solo lectura en GNP).</p>'+
+    '</div></div>';
   // WhatsApp: los parámetros de plantilla no admiten saltos de línea ni más de 1024 caracteres.
-  const whatsapp=recortar(regla.nombre+': '+(inicial?'vigilancia iniciada, '+lista.length+' trámites.':lineas.join(' | ')),1000);
+  const whatsapp=inicial
+    ? recortar('🔔 Vigilancia Trámite GNP ('+regla.nombre+') · 📋 Área: '+seccion+' · 📊 '+lista.length+' trámites en seguimiento ('+textoConteo(conteo(regla.seccion,vista))+')',1000)
+    : recortar('🔔 *Actualización Trámite GNP* ('+regla.nombre+') · '+cambios.map(c=>describirCambioWhatsapp(c,seccion)).join(' | '),1000);
   return {asunto,texto:textoPlano,html,whatsapp};
 }
 
