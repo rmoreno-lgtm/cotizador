@@ -84,15 +84,73 @@
   <section class="panel vig" aria-labelledby="vig-titulo">
     <div class="vig-encabezado">
       <div>
-        <h2 id="vig-titulo">Vigilancias automáticas y reglas de alerta</h2>
-        <p class="hint">Configura reglas por ramo, estatus, frecuencia y horario para avisar por correo y WhatsApp a quien tú elijas del equipo. Solo lectura: nunca se modifica nada en GNP.</p>
+        <h2 id="vig-titulo">Bandeja General de Trámites GNP</h2>
+        <p class="hint">Visualiza todos tus trámites de Vida y Gastos Médicos desde la fecha que elijas sin necesidad de crear reglas. Usa <strong>⭐ Seguir</strong> si deseas alertas puntuales o crea una regla general para el equipo.</p>
       </div>
-      <button id="vig-nueva" type="button">+ Nueva regla</button>
+      <div class="vig-encabezado-btns">
+        <button id="gen-sync" type="button">🔄 Actualizar desde GNP</button>
+        <button id="vig-regla-general" type="button" class="secondary">⚡ Regla general equipo</button>
+        <button id="vig-nueva" type="button" class="secondary">+ Nueva regla</button>
+      </div>
     </div>
     <div id="vig-kpis" class="vig-kpis"></div>
     <p id="vig-canales" class="hint"></p>
     <p id="vig-mensaje" role="status"></p>
-    <div id="vig-lista"></div>
+
+    <!-- Bandeja General (todos los trámites sin necesidad de regla) -->
+    <div class="vig-bandeja-card">
+      <div class="vig-bandeja-toolbar">
+        <label>Ramo
+          <select id="gen-ramo">
+            <option value="todos">Todos (GMM + Vida)</option>
+            <option value="gmm">GMM · Servicios Asistidos</option>
+            <option value="vida">Vida · Servicios Asistidos</option>
+            <option value="gmm_dinamica">GMM · Solicitud Dinámica</option>
+          </select>
+        </label>
+        <label>Estatus
+          <select id="gen-estatus">
+            <option value="todos">Todos los estatus</option>
+            <option value="abiertos">En Proceso / Activada / Reprocesada</option>
+            <option value="registro">En Registro</option>
+            <option value="rechazados">Rechazadas / Canceladas</option>
+            <option value="terminados">Terminadas / Emitidas</option>
+          </select>
+        </label>
+        <label>Desde
+          <input id="gen-desde" type="date" value="2026-11-01">
+        </label>
+        <label style="flex:1;min-width:190px">Buscar OT, cliente o póliza
+          <input id="gen-buscar" type="search" placeholder="Ej. Vidal, 26D..., 767...">
+        </label>
+      </div>
+      <p id="gen-estado" class="hint" style="margin:6px 0 10px"></p>
+      <div class="tramites-vista-tabla" tabindex="0" role="region" aria-label="Bandeja general de trámites GNP">
+        <table class="vig-tabla-general">
+          <thead>
+            <tr>
+              <th scope="col">Ramo</th>
+              <th scope="col">OT</th>
+              <th scope="col">Contratante</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Póliza</th>
+              <th scope="col">Estatus</th>
+              <th scope="col">Registro</th>
+              <th scope="col">Compromiso</th>
+              <th scope="col">Observaciones</th>
+              <th scope="col">Seguir</th>
+            </tr>
+          </thead>
+          <tbody id="gen-filas"></tbody>
+        </table>
+      </div>
+      <div id="gen-paginacion" class="vig-paginacion"></div>
+    </div>
+
+    <details id="vig-reglas-wrap" class="vig-bloque-acordeon" open>
+      <summary><span>🔔 Reglas automáticas y responsables del equipo</span><small class="hint">Configura alertas generales o puntuales ligadas al correo y WhatsApp de tu equipo</small></summary>
+      <div id="vig-lista" style="margin-top:12px"></div>
+    </details>
 
     <form id="vig-form" hidden>
       <h3 id="vig-form-titulo">Nueva regla</h3>

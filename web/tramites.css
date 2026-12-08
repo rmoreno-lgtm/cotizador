@@ -88,3 +88,26 @@
 .vig-pag-botones button{padding:4px 10px;font-size:.84rem;border-radius:6px}
 .vig-pag-botones button.vig-pag-activa{background:#1b365d;color:#fff;border-color:#1b365d}
 #vig-form.vig-modo-puntual .vig-campo-avanzado{display:none}
+
+.vig-encabezado-btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.vig-kpi-rojo{background:#fef2f2;border-color:#fecaca}.vig-kpi-rojo .vig-kpi-label,.vig-kpi-rojo .vig-kpi-val{color:#b91c1c}
+.vig-badge-morado{background:#f3e8ff;color:#6b21a8;border:1px solid #d8b4fe}
+.vig-chip-err{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
+.vig-bandeja-card{border:1px solid #dbe4ee;border-radius:12px;background:#fff;padding:16px;margin:14px 0 18px;box-shadow:0 3px 10px rgba(13,35,58,.04)}
+.vig-bandeja-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:8px}
+.vig-bandeja-toolbar label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#334155;margin:0}
+.vig-bandeja-toolbar select,.vig-bandeja-toolbar input{height:36px;padding:4px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;color:#0d233a}
+.vig-tabla-general{width:max-content;min-width:100%;border-collapse:collapse;font-size:.82rem}
+.vig-tabla-general th{background:#f1f5f9;color:#0d233a;font-weight:800;padding:8px 10px;white-space:nowrap;text-align:left;border-bottom:2px solid #cbd5e1}
+.vig-tabla-general td{padding:8px 10px;border-bottom:1px solid #e2e8f0;vertical-align:middle}
+.vig-tabla-general tr.vig-fila-bandera{background:#fffbeb}
+.vig-tabla-general tr.vig-fila-rechazada{background:#fef2f2}
+.vig-tabla-general td:nth-child(1),.vig-tabla-general td:nth-child(2),.vig-tabla-general td:nth-child(5),.vig-tabla-general td:nth-child(6),.vig-tabla-general td:nth-child(7),.vig-tabla-general td:nth-child(8),.vig-tabla-general td:last-child{white-space:nowrap}
+.vig-tabla-general td:nth-child(2),.vig-tabla-general td:nth-child(5){font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem}
+.vig-bloque-acordeon{border:1px solid #dbe4ee;border-radius:12px;background:#f8fafc;padding:14px 16px;margin:16px 0}
+.vig-bloque-acordeon summary{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;cursor:pointer;font-weight:800;color:#0d233a;font-size:15px}
+.vig-aviso-card{border:1px solid #dbe4ee!important;border-left:5px solid #c5a059!important;border-radius:10px!important;padding:12px 16px!important;margin:0 0 10px!important;background:#fff!important;box-shadow:0 2px 6px rgba(13,35,58,.04)}
+.vig-aviso-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.vig-aviso-titulo{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#0d233a;font-size:14px}
+.vig-aviso-fecha{font-size:12px;color:#64748b;font-weight:600}
+.vig-aviso-lineas{margin:6px 0 0 18px!important;padding:0;font-size:13px;color:#334155;line-height:1.45}

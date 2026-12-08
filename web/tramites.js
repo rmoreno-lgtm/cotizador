@@ -113,9 +113,134 @@
   const dias=['','Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
   const frecuencia=m=>m<60?m+' min':m%60===0?(m===1440?'1 vez al día':'cada '+m/60+' h'):'cada '+m+' min';
   let estado=null;
+  let snapshotEstado=null;
   let editando=null;
   let temporizador;
   let equipoContactos=[];
+  let genPagina=1;
+  const GEN_POR_PAGINA=10;
+
+  const badgeEstatusColor=(est)=>{
+    const s=norm(est);
+    if(s.includes('activad') || s.includes('reproces'))return 'vig-badge-bandera';
+    if(s.includes('rechaz') || s.includes('cancel'))return 'vig-badge-cerrado';
+    if(s.includes('terminad') || s.includes('emitid'))return 'vig-badge-ok';
+    if(s.includes('proceso') || s.includes('firmad'))return 'vig-badge-proceso';
+    if(s.includes('registro'))return 'vig-badge-registro';
+    return 'vig-badge-pausa';
+  };
+
+  function formatoEstatusMayus(est){
+    const s=norm(est);
+    if(s==='rechazado')return 'RECHAZADA';
+    if(s==='cancelado')return 'CANCELADA';
+    return String(est || '—').trim().toUpperCase();
+  }
+
+  function obtenerTodosTramitesSnapshot(){
+    const secs=snapshotEstado?.snapshot?.secciones || {};
+    const lista=[];
+    const vistos=new Set();
+    for(const secKey of ['gmm','vida','gmm_dinamica']){
+      const sec=secs[secKey];
+      if(!sec?.ok || !Array.isArray(sec.tramites))continue;
+      for(const t of sec.tramites){
+        const k=secKey+':'+(t.ot || '');
+        if(!t.ot || vistos.has(k))continue;
+        vistos.add(k);
+        lista.push({...t,_seccion:secKey});
+      }
+    }
+    return lista;
+  }
+
+  function pintarBandejaGeneral(){
+    const tbody=$('gen-filas');
+    const pag=$('gen-paginacion');
+    const estEl=$('gen-estado');
+    if(!tbody)return;
+    const todos=obtenerTodosTramitesSnapshot();
+    const ramo=$('gen-ramo')?.value || 'todos';
+    const estFiltro=$('gen-estatus')?.value || 'todos';
+    const desde=$('gen-desde')?.value || '';
+    const q=norm($('gen-buscar')?.value || '');
+
+    const filtrados=todos.filter(t=>{
+      if(ramo!=='todos' && t._seccion!==ramo)return false;
+      const es=norm(t.estatus);
+      if(estFiltro==='abiertos' && !(es.includes('proceso') || es.includes('activad') || es.includes('reproces') || es.includes('firmad')))return false;
+      if(estFiltro==='registro' && !es.includes('registro'))return false;
+      if(estFiltro==='rechazados' && !(es.includes('rechaz') || es.includes('cancel')))return false;
+      if(estFiltro==='terminados' && !(es.includes('terminad') || es.includes('emitid')))return false;
+      if(desde && t.fechaRegistro && t.fechaRegistro<desde)return false;
+      if(q){
+        const txt=norm([t.ot,t.contratante,t.poliza,t.tipo,t.estatus].join(' '));
+        if(!txt.includes(q))return false;
+      }
+      return true;
+    }).sort((a,b)=>String(b.fechaRegistro || '').localeCompare(String(a.fechaRegistro || '')));
+
+    if(estEl){
+      const act=snapshotEstado?.snapshot?.consultadoEn?fecha(snapshotEstado.snapshot.consultadoEn):'Sin sincronizar aún';
+      const msgCurso=snapshotEstado?.enCurso?' · 🔄 Actualizando desde GNP: '+(snapshotEstado.progreso?.at(-1) || 'iniciando...'):'';
+      const errMsg=snapshotEstado?.error?' · ⚠️ '+snapshotEstado.error:'';
+      estEl.textContent='Última lectura de GNP: '+act+' · Mostrando '+filtrados.length+' de '+todos.length+' trámites'+msgCurso+errMsg;
+    }
+
+    const total=filtrados.length;
+    const totalPaginas=Math.max(1,Math.ceil(total/GEN_POR_PAGINA));
+    genPagina=Math.min(Math.max(1,genPagina),totalPaginas);
+    const inicio=(genPagina-1)*GEN_POR_PAGINA;
+    const pagina=filtrados.slice(inicio,inicio+GEN_POR_PAGINA);
+
+    const etiquetaSec=k=>k==='vida'?'Vida · Asistidos':(k==='gmm_dinamica'?'GMM · Dinámica':'GMM · Asistidos');
+    const secBadgeCls=k=>k==='vida'?'vig-badge-vida':(k==='gmm_dinamica'?'vig-badge-morado':'vig-badge-gmm');
+
+    tbody.replaceChildren(...(pagina.length?pagina.map(t=>{
+      const tr=document.createElement('tr');
+      const estNorm=norm(t.estatus);
+      if(estNorm.includes('activad') || estNorm.includes('reproces'))tr.className='vig-fila-bandera';
+      else if(estNorm.includes('rechaz') || estNorm.includes('cancel'))tr.className='vig-fila-rechazada';
+      const obs=(t.observaciones || []).slice(-1)[0];
+      tr.insertCell().append(el('span',{className:'vig-badge '+secBadgeCls(t._seccion),textContent:etiquetaSec(t._seccion)}));
+      tr.insertCell().textContent=t.ot || '—';
+      tr.insertCell().textContent=t.contratante || '—';
+      tr.insertCell().textContent=t.tipoMovimiento || t.tipo || '—';
+      tr.insertCell().textContent=String(t.poliza || '').trim().replace(/^0+(?=\d)/,'') || '—';
+      tr.insertCell().append(el('span',{className:'vig-badge '+badgeEstatusColor(t.estatus),textContent:formatoEstatusMayus(t.estatus)}));
+      tr.insertCell().textContent=t.fechaRegistro || '—';
+      tr.insertCell().textContent=t.fechaCompromiso || '—';
+      tr.insertCell().textContent=obs?(obs.fecha+': '+obs.texto):'—';
+      tr.insertCell().append(el('button',{
+        type:'button',
+        className:'secondary',
+        textContent:'⭐ Seguir',
+        title:'Crear alerta puntual para esta OT',
+        onclick:()=>estado && abrirFormulario({
+          puntual:true,
+          nombre:'Seguimiento '+t.ot+' · '+(t.contratante || '').slice(0,40),
+          seccion:t._seccion==='gmm_dinamica'?'gmm':t._seccion,
+          estatus:estado.secciones[t._seccion==='gmm_dinamica'?'gmm':t._seccion]?.estatus || [],
+          ots:[t.ot],
+          cadaMinutos:60,
+          autoPausarTerminados:true,
+          avisar:{nuevos:false,estatus:true,observaciones:true,compromiso:true,salidas:true},
+          correos:[],
+          whatsapp:[]
+        })
+      }));
+      return tr;
+    }):[el('tr',{},el('td',{colSpan:10,textContent:todos.length?'No hay trámites que coincidan con los filtros.':'Presiona «🔄 Actualizar desde GNP» para cargar todos tus trámites.'}))]));
+
+    if(!pag)return;
+    if(!total || totalPaginas<=1){pag.replaceChildren();return;}
+    const btns=el('div',{className:'vig-pag-botones'},
+      el('button',{type:'button',className:'secondary',textContent:'← Anterior',disabled:genPagina<=1,onclick:()=>{genPagina=Math.max(1,genPagina-1);pintarBandejaGeneral();}}),
+      el('span',{className:'hint',textContent:'Página '+genPagina+' de '+totalPaginas+' ('+total+' trámites)'}),
+      el('button',{type:'button',className:'secondary',textContent:'Siguiente →',disabled:genPagina>=totalPaginas,onclick:()=>{genPagina=Math.min(totalPaginas,genPagina+1);pintarBandejaGeneral();}})
+    );
+    pag.replaceChildren(el('span',{}),btns);
+  }
 
   async function cargarEquipo(){
     try{
@@ -170,7 +295,7 @@
     }));
   }
 
-  const el=(tag,props={},...hijos)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...hijos);return e;};
+  const el=(tag,props={},...hijos)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...hijos.filter(x=>x!==null && x!==undefined && x!==false));return e;};
   const fecha=v=>v?formato.format(new Date(v)):'—';
   const norm=s=>String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
   const badgeEstatus=estatus=>{
@@ -396,21 +521,22 @@
     const c=estado.canales;
     const activas=estado.reglas.filter(r=>r.activa).length;
     const pausadas=estado.reglas.length-activas;
-    const totalVista=estado.reglas.reduce((sum,r)=>sum+(r.tramitesEnVista || 0),0);
-    const totalGmm=estado.reglas.filter(r=>r.seccion==='gmm').reduce((sum,r)=>sum+(r.tramitesEnVista || 0),0);
-    const totalVida=estado.reglas.filter(r=>r.seccion==='vida').reduce((sum,r)=>sum+(r.tramitesEnVista || 0),0);
+    const todosSnap=obtenerTodosTramitesSnapshot();
+    const enProcesoSnap=todosSnap.filter(t=>/proceso|activad|reproces/i.test(norm(t.estatus))).length;
+    const rechazadosSnap=todosSnap.filter(t=>/rechaz|cancel/i.test(norm(t.estatus))).length;
     if($('vig-kpis')){
       $('vig-kpis').replaceChildren(
-        el('div',{className:'vig-kpi vig-kpi-azul'},el('span',{className:'vig-kpi-label',textContent:'GMM · Servicios Asistidos'}),el('span',{className:'vig-kpi-val',textContent:String(totalGmm)}),el('span',{className:'vig-kpi-sub',textContent:'Deducibles, endosos y ajustes'})),
-        el('div',{className:'vig-kpi vig-kpi-verde'},el('span',{className:'vig-kpi-label',textContent:'Vida · Servicios Asistidos'}),el('span',{className:'vig-kpi-val',textContent:String(totalVida)}),el('span',{className:'vig-kpi-sub',textContent:'Movimientos post-emisión'})),
-        el('div',{className:'vig-kpi vig-kpi-ambar'},el('span',{className:'vig-kpi-label',textContent:'Reglas activas'}),el('span',{className:'vig-kpi-val',textContent:activas+' / '+estado.reglas.length}),el('span',{className:'vig-kpi-sub',textContent:pausadas?pausadas+' en pausa':'Todas activas'})),
-        el('div',{className:'vig-kpi vig-kpi-morado'},el('span',{className:'vig-kpi-label',textContent:'Canales de aviso'}),el('span',{className:'vig-kpi-val',textContent:(c.correo?'✉️':'—')+' '+(c.whatsapp?'📱':'—')}),el('span',{className:'vig-kpi-sub',textContent:'En vista: '+totalVista+' · '+estado.zona}))
+        el('div',{className:'vig-kpi vig-kpi-azul'},el('span',{className:'vig-kpi-label',textContent:'Total en Bandeja GNP'}),el('span',{className:'vig-kpi-val',textContent:String(todosSnap.length)}),el('span',{className:'vig-kpi-sub',textContent:'GMM + Vida sin filtros de regla'})),
+        el('div',{className:'vig-kpi vig-kpi-ambar'},el('span',{className:'vig-kpi-label',textContent:'En Proceso / Activada'}),el('span',{className:'vig-kpi-val',textContent:String(enProcesoSnap)}),el('span',{className:'vig-kpi-sub',textContent:'Requieren atención o seguimiento'})),
+        el('div',{className:'vig-kpi vig-kpi-rojo'},el('span',{className:'vig-kpi-label',textContent:'Rechazadas / Canceladas'}),el('span',{className:'vig-kpi-val',textContent:String(rechazadosSnap)}),el('span',{className:'vig-kpi-sub',textContent:'Detectadas en el portal GNP'})),
+        el('div',{className:'vig-kpi vig-kpi-verde'},el('span',{className:'vig-kpi-label',textContent:'Reglas activas'}),el('span',{className:'vig-kpi-val',textContent:activas+' / '+estado.reglas.length}),el('span',{className:'vig-kpi-sub',textContent:pausadas?pausadas+' en pausa':'Alertas al equipo '+((c.correo?'✉️':'')+' '+(c.whatsapp?'📱':'')).trim()}))
       );
     }
     $('vig-canales').textContent=(estado.configurado?'':'Faltan las credenciales de GNP en Railway. ')+
-      'Correo: '+(c.correo?'listo':'sin configurar')+' · WhatsApp: '+(c.whatsapp?'listo':'sin configurar')+' · Horario: '+estado.zona+
-      (estado.ocupado?' · Revisando GNP ahora: '+(estado.progreso.at(-1) || 'iniciando'):'');
-    $('vig-lista').replaceChildren(...(estado.reglas.length?estado.reglas.map(tarjeta):[el('p',{className:'hint',textContent:'Todavía no hay reglas. Crea la primera con «+ Nueva regla».'})]));
+      'Canales: Correo '+(c.correo?'listo':'sin configurar')+' · WhatsApp '+(c.whatsapp?'listo':'sin configurar')+' · Horario: '+estado.zona+
+      (estado.ocupado?' · Revisando reglas ahora: '+(estado.progreso.at(-1) || 'iniciando'):'');
+    $('vig-lista').replaceChildren(...(estado.reglas.length?estado.reglas.map(tarjeta):[el('p',{className:'hint',textContent:'No es obligatorio crear reglas para ver tus trámites arriba. Si quieres alertas automáticas al equipo, usa «⚡ Regla general equipo» o «+ Nueva regla».'})]));
+    pintarBandejaGeneral();
     pintarAvisos();
   }
 
@@ -431,15 +557,35 @@
     const pagina=filtrados.slice(inicio,inicio+AVISOS_POR_PAGINA);
 
     $('vig-avisos').replaceChildren(...(pagina.length?pagina.map(a=>{
-      const envio=[a.envio?.correo?(a.envio.correo.ok?'correo enviado':'correo: '+a.envio.correo.error):'',
-        ...(a.envio?.whatsapp || []).map(w=>w.ok?'WhatsApp '+w.numero+' enviado':'WhatsApp '+w.numero+': '+w.error)].filter(Boolean).join(' · ');
-      const topLineas=(a.lineas || []).slice(0,4);
+      const topLineas=(a.lineas || []).slice(0,5);
       const extra=(a.lineas || []).length-topLineas.length;
-      return el('li',{},
-        el('strong',{textContent:fecha(a.fecha)+' · '+(a.nombre?'['+a.nombre+'] ':'')+a.asunto}),
-        ...(topLineas.length?[el('ul',{},...topLineas.map(l=>el('li',{textContent:l})),...(extra>0?[el('li',{className:'hint',textContent:'… y '+extra+' cambios más.'})]:[]))]:[]),
-        envio?el('p',{className:'hint',textContent:envio}):'');
-    }):[el('li',{className:'hint',textContent:'Sin avisos todavía.'})]));
+      const chipsEnvio=[];
+      if(a.envio?.correo){
+        chipsEnvio.push(el('span',{
+          className:'vig-chip-destino '+(a.envio.correo.ok?'vig-chip-mail':'vig-chip-err'),
+          textContent:a.envio.correo.ok?'✉️ Correo enviado':'✉️ '+a.envio.correo.error
+        }));
+      }
+      for(const w of (a.envio?.whatsapp || [])){
+        const m=equipoContactos.find(u=>u.whatsapp && u.whatsapp.replace(/[^\d]/g,'')===String(w.numero).replace(/[^\d]/g,''));
+        const nom=m?m.nombre:w.numero;
+        chipsEnvio.push(el('span',{
+          className:'vig-chip-destino '+(w.ok?'vig-chip-wa':'vig-chip-err'),
+          textContent:w.ok?('📱 WhatsApp '+nom+' enviado'):('📱 '+nom+': '+w.error)
+        }));
+      }
+      return el('li',{className:'vig-aviso-card'},
+        el('div',{className:'vig-aviso-head'},
+          el('div',{className:'vig-aviso-titulo'},
+            a.nombre?el('span',{className:'vig-badge vig-badge-proceso',textContent:a.nombre}):null,
+            el('strong',{textContent:a.asunto})
+          ),
+          el('span',{className:'vig-aviso-fecha',textContent:fecha(a.fecha)})
+        ),
+        topLineas.length?el('ul',{className:'vig-aviso-lineas'},...topLineas.map(l=>el('li',{textContent:l})),...(extra>0?[el('li',{className:'hint',textContent:'… y '+extra+' cambios más.'})]:[])):null,
+        chipsEnvio.length?el('div',{className:'vig-destinos',style:'margin-top:8px'},...chipsEnvio):null
+      );
+    }):[el('li',{className:'hint',textContent:'Sin avisos recientes todavía.'})]));
 
     const pag=$('vig-avisos-paginacion');
     if(!pag)return;
@@ -460,9 +606,15 @@
     if(location.hash!=='#tramites')return;
     clearTimeout(temporizador);
     try {
-      estado=await pedir('/api/tramites/vigilancias');
+      const [vig,snap]=await Promise.all([
+        pedir('/api/tramites/vigilancias'),
+        pedir('/api/tramites/snapshot').catch(()=>null)
+      ]);
+      estado=vig;
+      if(snap)snapshotEstado=snap;
       pintar();
-      temporizador=setTimeout(cargar,estado.ocupado?3000:30000);
+      const ocupado=(estado.ocupado || snapshotEstado?.enCurso);
+      temporizador=setTimeout(cargar,ocupado?3500:30000);
     } catch(error) {
       $('vig-mensaje').textContent=error.message;
       temporizador=setTimeout(cargar,10000);
@@ -475,6 +627,41 @@
     catch(error){$('vig-mensaje').textContent=error.message;}
     await cargar();
   }
+
+  $('gen-sync')?.addEventListener('click',()=>{
+    void accion(async()=>{
+      await pedir('/api/tramites/sincronizar',{
+        method:'POST',
+        body:JSON.stringify({
+          secciones:['gmm','vida','gmm_dinamica'],
+          fechaDesde:$('gen-desde')?.value || '2026-11-01',
+          observaciones:true
+        })
+      });
+    },'Consultando GNP en vivo para actualizar toda la bandeja…');
+  });
+  $('gen-ramo')?.addEventListener('change',()=>{genPagina=1;pintarBandejaGeneral();});
+  $('gen-estatus')?.addEventListener('change',()=>{genPagina=1;pintarBandejaGeneral();});
+  $('gen-desde')?.addEventListener('change',()=>{genPagina=1;pintarBandejaGeneral();});
+  $('gen-buscar')?.addEventListener('input',()=>{genPagina=1;pintarBandejaGeneral();});
+
+  $('vig-regla-general')?.addEventListener('click',()=>{
+    if(!estado)return;
+    abrirFormulario({
+      nombre:'Alerta general · Todos los trámites',
+      seccion:'gmm',
+      fechaDesde:$('gen-desde')?.value || '2026-11-01',
+      estatus:['En Registro','En Proceso','Activada','Reprocesada','Rechazada','Cancelada','Terminada'],
+      cadaMinutos:120,
+      horario:{dias:[1,2,3,4,5],desde:'08:00',hasta:'20:00'},
+      avisar:{nuevos:true,estatus:true,observaciones:true,compromiso:true,salidas:true},
+      leerObservaciones:true,
+      autoPausarTerminados:false,
+      correos:[],
+      whatsapp:[],
+      activa:true
+    });
+  });
 
   $('vig-nueva').addEventListener('click',()=>estado && abrirFormulario(null));
   $('vig-cancelar').addEventListener('click',()=>{form.hidden=true;});

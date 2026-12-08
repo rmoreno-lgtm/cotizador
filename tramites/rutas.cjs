@@ -110,18 +110,15 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
     return syncSnapshot;
   }
 
-  async function ejecutarSync(seccionesSolicitadas=['gmm_dinamica','gmm','vida'],fechaDesde='',conObservaciones=true,soloPortalFlag=false) {
+  async function ejecutarSync(seccionesSolicitadas=['gmm_dinamica','gmm','vida'],fechaDesde='',conObservaciones=true) {
     try {
       const leer=leerPortal || require('./lector.cjs').leerSecciones;
-      const soloPortal=soloPortalFlag || !seccionesSolicitadas.includes('gmm');
       const pedidos={};
       for(const sec of seccionesSolicitadas){
         if(sec==='gmm_dinamica' || sec==='vida' || sec==='gmm'){
           pedidos[sec]={
             fechaDesde:fechaDesde || '',
-            observaciones:Boolean(conObservaciones && (sec==='gmm' || sec==='vida')),
-            ...(sec==='vida' && soloPortal?{soloNuevoNegocio:true}:{}),
-            ...(sec==='gmm' && soloPortal?{soloEmision:true}:{})
+            observaciones:Boolean(conObservaciones && (sec==='gmm' || sec==='vida'))
           };
         }
       }
