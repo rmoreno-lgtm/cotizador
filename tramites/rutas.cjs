@@ -186,11 +186,18 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
       if(syncEnCurso)return;
       const {dia,hora}=partesLocales(new Date(),zona);
       try {
+        if(!ultimoAutoSync){
+          const snap=await cargarSnapshot().catch(()=>null);
+          if(snap?.consultadoEn){
+            const ts=Date.parse(snap.consultadoEn);
+            if(!Number.isNaN(ts))ultimoAutoSync=ts;
+          }
+        }
         const res=await fetch(portalBase+'/api/solicitudes.php?action=gnp_auto_schedule',{
-          headers:{Authorization:'Bearer '+env.APP_SECRET,Accept:'application/json'},
+          headers:{Authorization:'Bearer '+env.APP_SECRET,'X-Cotizador-Secret':env.APP_SECRET,Accept:'application/json'},
           signal:AbortSignal.timeout(12000)
         });
-        if(!res.ok)return;
+        if(!res.ok){console.warn('Auto-sync Portal GNP HTTP',res.status);return;}
         const data=await res.json();
         const pending=Number(data?.pending || 0);
         const sched=data?.schedule || {};
@@ -208,12 +215,14 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
         if(intervalMin<dia1Min && !enHorarioHabil)return;
         if((Date.now()-ultimoAutoSync)<intervalMin*60000)return;
         ultimoAutoSync=Date.now();
+        console.log('Auto-sync Portal GNP ejecutando ('+pending+' pendientes, cada '+intervalMin+' min)');
         syncEnCurso=true;
         syncError=null;
         syncProgreso=[];
         void ejecutarSync(['gmm_dinamica','gmm','vida'],'',true,true);
-      } catch {}
+      } catch(e) {console.warn('Auto-sync Portal GNP error:',e?.message || e);}
     };
+    setTimeout(()=>{void revisarPendientesPortal();},60*1000).unref?.();
     const timer=setInterval(()=>{void revisarPendientesPortal();},10*60*1000);
     timer.unref?.();
   }
