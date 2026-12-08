@@ -39,3 +39,29 @@
 .autos-tabla-opciones th,.autos-tabla-opciones td{padding:8px 10px;border-bottom:1px solid #d3dfe6;text-align:left}
 .autos-tabla-opciones select{min-width:120px}
 #autos-estado-accion:empty{display:none}
+
+/* Usuarios, equipos y vinculación de alertas */
+.usr-layout{grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+@media (max-width:980px){.usr-layout{grid-template-columns:1fr}}
+.usr-lista{display:flex;flex-direction:column;gap:12px}
+.usr-card{border:1px solid #dbe2ee;border-radius:10px;padding:14px;background:#fff;display:flex;flex-direction:column;gap:8px}
+.usr-card.usr-inactivo{opacity:.65;background:#f8fafc}
+.usr-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.usr-username{font-size:13px;color:#5b6478;margin-left:6px}
+.usr-badges{display:flex;gap:6px;flex-wrap:wrap}
+.usr-badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;display:inline-block}
+.usr-badge-empresa{background:#eef2ff;color:#1e3a8a;margin-left:6px}
+.usr-badge-admin{background:#0d233a;color:#fff}
+.usr-badge-equipo{background:#e2e8f0;color:#1e293b}
+.usr-badge-on{background:#dcfce7;color:#166534}
+.usr-badge-off{background:#fee2e2;color:#991b1b}
+.usr-contacto{display:flex;flex-wrap:wrap;gap:6px}
+.usr-permisos-txt{margin:0;font-size:13px;color:#475569}
+.usr-pass-row{display:flex;gap:8px;align-items:flex-end;margin-bottom:10px}
+.usr-permisos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px 12px}
+.usr-permisos-grid label{display:flex;align-items:center;gap:6px;margin:0;font-size:14px}
+.vig-equipo-wrap{background:#f8fafc;border:1px solid #dbe2ee;border-radius:10px;padding:12px;margin:10px 0}
+.vig-equipo-titulo{display:block;font-size:13px;font-weight:700;color:#1e293b;margin-bottom:8px}
+.vig-equipo-lista{display:flex;flex-wrap:wrap;gap:8px}
+.vig-equipo-chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #cbd5e1;border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;margin:0}
+.vig-equipo-chip small{color:#64748b;font-size:11px}

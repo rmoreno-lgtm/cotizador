@@ -5,6 +5,7 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const {Cola,idValido}=require('./cola.cjs');
 const {solicitud}=require('./solicitud.cjs');
+const {TiendaUsuarios,UsuarioInvalido,SECCIONES_DISPONIBLES}=require('./usuarios/tienda.cjs');
 
 const png=b=>b && b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
 const iguales=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length && crypto.timingSafeEqual(x,y);};
@@ -17,6 +18,8 @@ async function crearApp({env=process.env,ejecutor}={}) {
   const app=express();app.disable('x-powered-by');app.set('trust proxy',1);
   const base=path.resolve(env.DATA_DIR || path.join(__dirname,'data'));
   await fs.mkdir(base,{recursive:true});
+  const tiendaUsuarios=new TiendaUsuarios(base);
+  await tiendaUsuarios._leer();
   const secreto=String(env.APP_SECRET||'');
   const secretValido=secreto.length>=32;
   const usuario=String(env.APP_USERNAME||'quillum').trim();
@@ -44,15 +47,33 @@ async function crearApp({env=process.env,ejecutor}={}) {
     try{return await ejecutar(j,d);}catch(e){throw new Error(limpiarError(e,env));}
   });
   const firma=p=>crypto.createHmac('sha256',secreto).update(p).digest('base64url');
+  const sesionMaster={usuario,nombre:'Administrador',empresa:'QUILLUM',rol:'admin',master:true,permisos:[...SECCIONES_DISPONIBLES]};
   const cookieValida=req=>{
-    if(!secretValido)return false;
+    if(!secretValido)return null;
     const cookie=String(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('quillum='));
-    if(!cookie)return false;
+    if(!cookie)return null;
     const [p,sign,...extra]=cookie.slice(8).split('.');
-    if(!p || !sign || extra.length || !iguales(sign,firma(p)))return false;
-    try{const data=JSON.parse(Buffer.from(p,'base64url').toString());return loginValido && data.v===sesionVersion && typeof data.exp==='number' && Date.now()<data.exp;}catch{return false;}
+    if(!p || !sign || extra.length || !iguales(sign,firma(p)))return null;
+    try{
+      const data=JSON.parse(Buffer.from(p,'base64url').toString());
+      if(typeof data.exp!=='number' || Date.now()>=data.exp)return null;
+      if(data.u && !data.master){
+        const u=(tiendaUsuarios.cache || []).find(x=>x.usuario===data.u && x.activo!==false);
+        if(!u || !iguales(data.v || '',u.versionHash || ''))return null;
+        return {id:u.id,usuario:u.usuario,nombre:u.nombre,empresa:u.empresa || '',rol:u.rol==='admin'?'admin':'equipo',master:false,permisos:u.rol==='admin'?[...SECCIONES_DISPONIBLES]:u.permisos};
+      }
+      return loginValido && data.v===sesionVersion ? sesionMaster : null;
+    }catch{return null;}
   };
-  const auth=req=>cookieValida(req) || (secretValido && iguales(req.get('Authorization')||'','Bearer '+secreto));
+  const auth=req=>{
+    const deCookie=cookieValida(req);
+    if(deCookie){req.sesion=deCookie;return true;}
+    if(secretValido && iguales(req.get('Authorization')||'','Bearer '+secreto)){
+      req.sesion=sesionMaster;
+      return true;
+    }
+    return false;
+  };
   app.use((req,res,next)=>{
     res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'"});
     if(['POST','PUT','PATCH','DELETE'].includes(req.method) && req.get('Origin')) {
@@ -67,20 +88,28 @@ async function crearApp({env=process.env,ejecutor}={}) {
   app.get('/style.css',(req,res)=>res.sendFile(path.join(__dirname,'web/style.css')));
   app.get('/login',(req,res)=>auth(req)?res.redirect('/'):res.sendFile(path.join(__dirname,'web/login.html')));
   const intentos=new Map();
-  app.post('/login',(req,res)=>{
+  app.post('/login',async (req,res)=>{
     if(!secretValido)return res.status(503).send('Configura APP_SECRET con al menos 32 caracteres en Variables de Railway.');
     if(!loginValido)return res.status(503).send('Configura APP_PASSWORD con al menos 12 caracteres y un APP_USERNAME válido en Railway.');
     const ip=req.ip || 'sin-ip';const ahora=Date.now();const t=intentos.get(ip);
     if(t && t.hasta>ahora && t.cantidad>=10)return res.status(429).send('Demasiados intentos. Espera 15 minutos.');
-    const recibido=String(req.body?.usuario||(env.APP_PASSWORD?'':usuario));
-    if(!iguales(recibido,usuario) || !iguales(req.body?.clave||'',password)){
+    const recibido=String(req.body?.usuario||(env.APP_PASSWORD?'':usuario)).trim();
+    const claveRecibida=String(req.body?.clave||'');
+    let payload=null;
+    if(iguales(recibido,usuario) && iguales(claveRecibida,password)){
+      payload={master:true,u:usuario,v:sesionVersion};
+    } else {
+      const encontrado=await tiendaUsuarios.autenticar(recibido,claveRecibida);
+      if(encontrado) payload={master:false,u:encontrado.usuario,v:encontrado.versionHash};
+    }
+    if(!payload){
       if(!t || t.hasta<=ahora)intentos.set(ip,{cantidad:1,hasta:ahora+900000});else t.cantidad++;
       return res.status(401).send('Usuario o contraseña incorrectos. Vuelve a /login e intenta nuevamente.');
     }
     intentos.delete(ip);
     for(const [key,v] of intentos)if(v.hasta<ahora)intentos.delete(key);
     const duracion=req.body?.recordar==='si'?30*86400000:86400000;
-    const token=Buffer.from(JSON.stringify({exp:Date.now()+duracion,v:sesionVersion,nonce:crypto.randomBytes(12).toString('hex')})).toString('base64url');
+    const token=Buffer.from(JSON.stringify({exp:Date.now()+duracion,...payload,nonce:crypto.randomBytes(12).toString('hex')})).toString('base64url');
     res.cookie('quillum',token+'.'+firma(token),{httpOnly:true,secure:env.NODE_ENV==='production',sameSite:'lax',maxAge:duracion,path:'/'});
     res.redirect('/');
   });
@@ -101,6 +130,51 @@ async function crearApp({env=process.env,ejecutor}={}) {
   require('./autos/rutas.cjs').registrar(app,{limpiarError,env,base});
   app.get('/tramites.js',(req,res)=>res.sendFile(path.join(__dirname,'web/tramites.js')));
   app.get('/autos.js',(req,res)=>res.sendFile(path.join(__dirname,'web/autos.js')));
+  app.get('/usuarios.js',(req,res)=>res.sendFile(path.join(__dirname,'web/usuarios.js')));
+  app.get('/api/sesion',(req,res)=>res.json(req.sesion || sesionMaster));
+  const soloAdmin=(req,res,next)=>{
+    const s=req.sesion;
+    if(s && (s.rol==='admin' || s.master || (s.permisos || []).includes('usuarios')))return next();
+    return res.status(403).json({error:'Solo el administrador puede gestionar usuarios.'});
+  };
+  app.get('/api/equipo-contactos',async(req,res)=>{
+    const s=req.sesion;
+    if(s && s.rol!=='admin' && !s.master && !(s.permisos || []).includes('tramites') && !(s.permisos || []).includes('usuarios')){
+      return res.status(403).json({error:'No tienes permiso para ver contactos de trámites.'});
+    }
+    res.json({contactos:await tiendaUsuarios.contactosActivos()});
+  });
+  app.get('/api/usuarios',soloAdmin,async(req,res)=>{
+    res.json({
+      principal:{usuario,nombre:'Administrador Principal',rol:'admin',master:true},
+      usuarios:await tiendaUsuarios.listar(),
+      secciones:SECCIONES_DISPONIBLES
+    });
+  });
+  app.post('/api/usuarios',soloAdmin,async(req,res)=>{
+    try{
+      const creado=await tiendaUsuarios.crear(req.body || {},usuario);
+      res.status(201).json({usuario:creado});
+    }catch(error){
+      if(error instanceof UsuarioInvalido)return res.status(400).json({error:error.message});
+      throw error;
+    }
+  });
+  app.put('/api/usuarios/:id',soloAdmin,async(req,res)=>{
+    try{
+      const actualizado=await tiendaUsuarios.actualizar(req.params.id,req.body || {});
+      if(!actualizado)return res.status(404).json({error:'Usuario no encontrado.'});
+      res.json({usuario:actualizado});
+    }catch(error){
+      if(error instanceof UsuarioInvalido)return res.status(400).json({error:error.message});
+      throw error;
+    }
+  });
+  app.delete('/api/usuarios/:id',soloAdmin,async(req,res)=>{
+    const ok=await tiendaUsuarios.eliminar(req.params.id);
+    if(!ok)return res.status(404).json({error:'Usuario no encontrado.'});
+    res.status(204).end();
+  });
   require('./tramites/rutas.cjs').registrar(app,{env,base});
   app.post('/api/logo',uploadLogo.single('logo'),async(req,res)=>{
     if(!png(req.file?.buffer))return res.status(400).json({error:'Adjunta tu logo como PNG real, de hasta 2 MB.'});

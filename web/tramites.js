@@ -96,6 +96,8 @@
   boton.addEventListener('click',()=>iniciar('vista'));
   reporte.addEventListener('click',()=>iniciar('actualizar'));
   window.addEventListener('hashchange',cargar);
+  document.addEventListener('quillum:usuarios-actualizados',cargarEquipo);
+  void cargarEquipo();
   void cargar();
 })();
 
@@ -115,6 +117,62 @@
   let estado=null;
   let editando=null;
   let temporizador;
+  let equipoContactos=[];
+
+  async function cargarEquipo(){
+    try{
+      const r=await fetch('/api/equipo-contactos');
+      if(!r.ok)return;
+      const d=await r.json();
+      equipoContactos=Array.isArray(d.contactos)?d.contactos:[];
+      if(!form.hidden)pintarEquipoFormulario();
+    }catch{}
+  }
+
+  function parseLista(val){
+    return String(val || '').split(/[,\n;]+/).map(x=>x.trim()).filter(Boolean);
+  }
+
+  function toggleValorEnCampo(campo,valor,agregar){
+    if(!valor)return;
+    const actual=parseLista(campo.value);
+    const existe=actual.some(x=>x.toLowerCase()===valor.toLowerCase());
+    if(agregar && !existe)actual.push(valor);
+    if(!agregar && existe){
+      campo.value=actual.filter(x=>x.toLowerCase()!==valor.toLowerCase()).join(', ');
+      return;
+    }
+    campo.value=actual.join(', ');
+  }
+
+  function pintarEquipoFormulario(){
+    const wrap=$('vig-equipo-wrap');
+    const lista=$('vig-equipo-lista');
+    if(!wrap || !lista)return;
+    if(!equipoContactos.length){
+      wrap.hidden=true;
+      lista.replaceChildren();
+      return;
+    }
+    wrap.hidden=false;
+    const correosSet=new Set(parseLista(form.correos.value).map(x=>x.toLowerCase()));
+    const waSet=new Set(parseLista(form.whatsapp.value).map(x=>x.replace(/[^\d]/g,'')));
+    lista.replaceChildren(...equipoContactos.map(u=>{
+      const tieneCorreo=u.correo && correosSet.has(u.correo.toLowerCase());
+      const tieneWa=u.whatsapp && waSet.has(u.whatsapp.replace(/[^\d]/g,''));
+      const cb=el('input',{type:'checkbox',checked:Boolean(tieneCorreo || tieneWa)});
+      cb.addEventListener('change',()=>{
+        toggleValorEnCampo(form.correos,u.correo,cb.checked);
+        toggleValorEnCampo(form.whatsapp,u.whatsapp,cb.checked);
+      });
+      const detalle=[u.empresa,u.whatsapp?'📱 '+u.whatsapp:'',u.correo?'✉️ '+u.correo:''].filter(Boolean).join(' · ');
+      return el('label',{className:'vig-equipo-chip'},
+        cb,
+        el('span',{textContent:u.nombre+' '}),
+        detalle?el('small',{textContent:'('+detalle+')'}):null
+      );
+    }));
+  }
 
   const el=(tag,props={},...hijos)=>{const e=document.createElement(tag);Object.assign(e,props);e.append(...hijos);return e;};
   const fecha=v=>v?formato.format(new Date(v)):'—';
@@ -170,6 +228,7 @@
       if(form.autoPausarTerminados)form.autoPausarTerminados.checked=true;
     }
     pintarEstatus(form.seccion.value,regla?.estatus);
+    pintarEquipoFormulario();
     form.hidden=false;
     form.nombre.focus();
   }
@@ -209,8 +268,15 @@
     const s=estado.secciones[r.seccion] || {nombre:r.seccion};
     const esGmm=r.seccion==='gmm' || r.seccion==='gmm_dinamica';
     const destinos=[
-      ...r.correos.map(c=>el('span',{className:'vig-chip-destino vig-chip-mail',textContent:'✉️ '+c})),
-      ...r.whatsapp.map(w=>el('span',{className:'vig-chip-destino vig-chip-wa',textContent:'📱 '+w}))
+      ...r.correos.map(c=>{
+        const m=equipoContactos.find(u=>u.correo && u.correo.toLowerCase()===c.toLowerCase());
+        return el('span',{className:'vig-chip-destino vig-chip-mail',textContent:'✉️ '+(m?m.nombre+' ('+c+')':c)});
+      }),
+      ...r.whatsapp.map(w=>{
+        const wd=w.replace(/[^\d]/g,'');
+        const m=equipoContactos.find(u=>u.whatsapp && u.whatsapp.replace(/[^\d]/g,'')===wd);
+        return el('span',{className:'vig-chip-destino vig-chip-wa',textContent:'📱 '+(m?m.nombre+' ('+w+')':w)});
+      })
     ];
     const acciones=el('div',{className:'vig-acciones'},
       el('button',{type:'button',textContent:'▶ Revisar ahora',disabled:!estado.configurado || estado.ocupado,onclick:()=>accion(()=>pedir('/api/tramites/vigilancias/'+r.id+'/ejecutar',{method:'POST'}),'Revisando GNP…')}),
@@ -432,5 +498,7 @@
     },editando?'Regla actualizada.':'Regla creada. Hará su primera revisión dentro del horario.');
   });
   window.addEventListener('hashchange',cargar);
+  document.addEventListener('quillum:usuarios-actualizados',cargarEquipo);
+  void cargarEquipo();
   void cargar();
 })();
