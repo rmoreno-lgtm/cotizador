@@ -281,7 +281,10 @@ function armarAviso(regla,{cambios,vista,inicial,fecha,zona}) {
   const whatsapp=inicial
     ? recortar('🔔 Vigilancia Trámite GNP ('+regla.nombre+') · 📋 Área: '+seccion+' · 📊 '+lista.length+' trámites en seguimiento ('+textoConteo(conteo(regla.seccion,vista))+')',1000)
     : recortar('🔔 *Actualización Trámite GNP* ('+regla.nombre+') · '+cambios.map(c=>describirCambioWhatsapp(c,seccion)).join(' | '),1000);
-  return {asunto,texto:textoPlano,html,whatsapp};
+  const whatsappMultiline=inicial
+    ? '🔔 *Vigilancia Trámite GNP* ('+regla.nombre+')\n📋 *Área:* '+seccion+'\n📊 '+lista.length+' trámites en seguimiento ('+textoConteo(conteo(regla.seccion,vista))+')'
+    : '🔔 *Actualización Trámite GNP* ('+regla.nombre+')\n\n'+cambios.map(c=>describirCambioWhatsapp(c,seccion).split(' · ').join('\n')).join('\n\n──────────\n\n')+'\n\n📌 Revisar en Cotizador · Quillum';
+  return {asunto,texto:textoPlano,html,whatsapp,whatsappMultiline};
 }
 
 const esTerminado=estatus=>['terminada','cancelada','rechazada','cancelada sin envio','cancelada por activacion'].includes(canonEstatus(estatus));
