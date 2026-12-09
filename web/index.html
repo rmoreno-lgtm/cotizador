@@ -301,20 +301,18 @@
     <p>Crea cuentas para tu equipo, asigna a qué apartados de cada ramo tiene acceso cada persona y vincula su correo y WhatsApp para las alertas de Trámites.</p>
   </div>
   <p id="usr-mensaje" role="status" class="hint"></p>
-  <div class="layout usr-layout">
-    <section class="panel">
-      <h2>Cuentas registradas</h2>
-      <p class="hint" id="usr-principal-info">Administrador principal con acceso completo.</p>
-      <div id="usr-lista" class="usr-lista"></div>
-    </section>
-    <section class="panel">
-      <h2 id="usr-form-titulo">Nuevo usuario / integrante</h2>
+  <div class="usr-stack">
+    <section class="panel usr-panel-form">
+      <div class="usr-panel-head">
+        <div>
+          <h2 id="usr-form-titulo">Nuevo usuario / integrante</h2>
+          <p class="hint" style="margin:2px 0 0">Define sus datos de acceso, correo y WhatsApp para alertas de Trámites, y marca qué áreas puede usar.</p>
+        </div>
+      </div>
       <form id="usr-form">
-        <div class="fields">
+        <div class="usr-fields-grid">
           <label>Nombre completo<input name="nombre" maxlength="80" required placeholder="Ej. Paola Ravelo"></label>
           <label>Usuario de acceso<input name="usuario" maxlength="40" required placeholder="ej. paola.ravelo"></label>
-        </div>
-        <div class="fields">
           <label>Equipo / Área / Empresa<input name="empresa" maxlength="60" placeholder="Ej. QUILLUM · Vida / GMM"></label>
           <label>Rol
             <select name="rol">
@@ -322,41 +320,75 @@
               <option value="admin">Administrador (acceso total)</option>
             </select>
           </label>
-        </div>
-        <div class="fields">
           <label>Correo para alertas<input name="correo" type="email" maxlength="120" placeholder="correo@quillum.com.mx"></label>
-          <label>WhatsApp para alertas (10 dígitos)<input name="whatsapp" inputmode="numeric" maxlength="15" placeholder="8180202414"><small>Se normaliza automáticamente a 521 + 10 dígitos para Trámites.</small></label>
+          <label>WhatsApp para alertas (10 dígitos)<input name="whatsapp" inputmode="numeric" maxlength="15" placeholder="8180202414"><small>Se guarda como 521 + 10 dígitos para Trámites.</small></label>
         </div>
+
         <div class="usr-pass-row">
-          <label style="flex:1">Contraseña <small id="usr-pass-hint">(mínimo 6 caracteres)</small><input name="password" type="text" autocomplete="new-password" placeholder="Escribe o genera una clave"></label>
-          <button type="button" class="secondary" id="usr-gen-pass">🔑 Generar</button>
+          <label style="flex:1;margin:0">Contraseña <small id="usr-pass-hint">(mínimo 6 caracteres)</small><input name="password" type="text" autocomplete="new-password" placeholder="Escribe o genera una clave"></label>
+          <button type="button" class="secondary" id="usr-gen-pass">🔑 Generar clave</button>
         </div>
-        <fieldset class="vig-estatus" id="usr-permisos-box">
-          <legend>Apartados permitidos en la plataforma</legend>
-          <div class="vig-estatus-atajos" style="margin-bottom:8px">
+
+        <fieldset class="usr-permisos-box" id="usr-permisos-box">
+          <legend>Áreas y apartados permitidos</legend>
+          <div class="usr-atajos-bar">
+            <span class="hint" style="margin:0">Selección rápida:</span>
             <button type="button" class="secondary" id="usr-todos">Todos</button>
             <button type="button" class="secondary" id="usr-solo-cotizadores">Vida, GMM y Autos</button>
             <button type="button" class="secondary" id="usr-solo-tramites">Solo Trámites</button>
           </div>
-          <div id="usr-permisos-grid" class="usr-permisos-grid">
-            <label><input type="checkbox" name="permisos" value="gastos-medicos" checked>Gastos Médicos</label>
-            <label><input type="checkbox" name="permisos" value="retiro" checked>Retiro</label>
-            <label><input type="checkbox" name="permisos" value="ppr" checked>PPR</label>
-            <label><input type="checkbox" name="permisos" value="educacion">Educación</label>
-            <label><input type="checkbox" name="permisos" value="trasciende" checked>Trasciende</label>
-            <label><input type="checkbox" name="permisos" value="total" checked>Dotal</label>
-            <label><input type="checkbox" name="permisos" value="hombre-clave" checked>Hombre Clave</label>
-            <label><input type="checkbox" name="permisos" value="autos" checked>Autos</label>
-            <label><input type="checkbox" name="permisos" value="tramites" checked>Trámites</label>
-            <label><input type="checkbox" name="permisos" value="usuarios">Administrar Usuarios</label>
+          <div id="usr-permisos-grid" class="usr-permisos-grupos">
+            <div class="usr-grupo">
+              <div class="usr-grupo-titulo">🏥 Gastos Médicos</div>
+              <div class="usr-grupo-items">
+                <label class="usr-check-pill"><input type="checkbox" name="permisos" value="gastos-medicos" checked><span>Gastos Médicos</span></label>
+              </div>
+            </div>
+            <div class="usr-grupo">
+              <div class="usr-grupo-titulo">🛡️ Vida y Ahorro</div>
+              <div class="usr-grupo-items">
+                <label class="usr-check-pill"><input type="checkbox" name="permisos" value="retiro" checked><span>Retiro</span></label>
+                <label class="usr-check-pill"><input type="checkbox" name="permisos" value="ppr" checked><span>PPR</span></label>
+                <label class="usr-check-pill"><input type="checkbox" name="permisos" value="educacion"><span>Educación</span></label>
+                <label class="usr-check-pill"><input type="checkbox" name="permisos" value="trasciende" checked><span>Trasciende</span></label>
+                <label class="usr-check-pill"><input type="checkbox" name="permisos" value="total" checked><span>Dotal</span></label>
+                <label class="usr-check-pill"><input type="checkbox" name="permisos" value="hombre-clave" checked><span>Hombre Clave</span></label>
+              </div>
+            </div>
+            <div class="usr-grupo">
+              <div class="usr-grupo-titulo">🚗 Autos</div>
+              <div class="usr-grupo-items">
+                <label class="usr-check-pill"><input type="checkbox" name="permisos" value="autos" checked><span>Autos</span></label>
+              </div>
+            </div>
+            <div class="usr-grupo">
+              <div class="usr-grupo-titulo">📋 Trámites y Administración</div>
+              <div class="usr-grupo-items">
+                <label class="usr-check-pill"><input type="checkbox" name="permisos" value="tramites" checked><span>Trámites Asistidos</span></label>
+                <label class="usr-check-pill"><input type="checkbox" name="permisos" value="usuarios"><span>Administrar Usuarios</span></label>
+              </div>
+            </div>
           </div>
         </fieldset>
-        <label class="vig-activa"><input type="checkbox" name="activo" checked>Cuenta activa</label>
-        <div class="vig-acciones">
-          <button type="submit" id="usr-guardar">Crear usuario</button>
-          <button type="button" class="secondary" id="usr-cancelar" hidden>Cancelar edición</button>
+
+        <div class="usr-form-footer">
+          <label class="usr-check-pill"><input type="checkbox" name="activo" checked><span>Cuenta activa</span></label>
+          <div class="vig-acciones" style="margin:0">
+            <button type="submit" id="usr-guardar">Crear usuario</button>
+            <button type="button" class="secondary" id="usr-cancelar" hidden>Cancelar edición</button>
+          </div>
         </div>
       </form>
+    </section>
+
+    <section class="panel">
+      <div class="usr-panel-head">
+        <div>
+          <h2>Cuentas registradas</h2>
+          <p class="hint" id="usr-principal-info" style="margin:2px 0 0">Administrador principal con acceso completo.</p>
+        </div>
+      </div>
+      <div id="usr-lista" class="usr-lista-grid"></div>
     </section>
   </div>
 </section></main><footer class="workspace-footer">QUILLUM · Seguros y Fianzas</footer></div></div></body></html>
