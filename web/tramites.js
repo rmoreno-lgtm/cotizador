@@ -141,10 +141,13 @@
     const secs=snapshotEstado?.snapshot?.secciones || {};
     const lista=[];
     const vistos=new Set();
-    for(const secKey of ['gmm','vida','gmm_dinamica']){
+    for(const secKey of ['gmm','vida']){
       const sec=secs[secKey];
       if(!sec?.ok || !Array.isArray(sec.tramites))continue;
       for(const t of sec.tramites){
+        // Cotizador #tramites muestra únicamente trámites asistidos/post-emisión (no Nuevo Negocio)
+        const tp=norm(t.tipo);
+        if(/(nuevo[\s_]+negocio|^emision$|emision nueva)/.test(tp))continue;
         const k=secKey+':'+(t.ot || '');
         if(!t.ot || vistos.has(k))continue;
         vistos.add(k);
@@ -273,8 +276,8 @@
     const lista=$('vig-equipo-lista');
     if(!wrap || !lista)return;
     if(!equipoContactos.length){
-      wrap.hidden=true;
-      lista.replaceChildren();
+      wrap.hidden=false;
+      lista.replaceChildren(el('span',{className:'hint',textContent:'Aún no hay usuarios con correo o WhatsApp guardados. Agrégalos en «+ Agregar / editar usuarios» para seleccionarlos aquí.'}));
       return;
     }
     wrap.hidden=false;
@@ -633,34 +636,44 @@
       await pedir('/api/tramites/sincronizar',{
         method:'POST',
         body:JSON.stringify({
-          secciones:['gmm','vida','gmm_dinamica'],
+          secciones:['gmm','vida'],
           fechaDesde:$('gen-desde')?.value || '2026-11-01',
           observaciones:true
         })
       });
-    },'Consultando GNP en vivo para actualizar toda la bandeja…');
+    },'Consultando Trámites Asistidos (GMM + Vida) en GNP…');
   });
   $('gen-ramo')?.addEventListener('change',()=>{genPagina=1;pintarBandejaGeneral();});
   $('gen-estatus')?.addEventListener('change',()=>{genPagina=1;pintarBandejaGeneral();});
   $('gen-desde')?.addEventListener('change',()=>{genPagina=1;pintarBandejaGeneral();});
   $('gen-buscar')?.addEventListener('input',()=>{genPagina=1;pintarBandejaGeneral();});
 
-  $('vig-regla-general')?.addEventListener('click',()=>{
-    if(!estado)return;
-    abrirFormulario({
-      nombre:'Alerta general · Todos los trámites',
-      seccion:'gmm',
-      fechaDesde:$('gen-desde')?.value || '2026-11-01',
-      estatus:['En Registro','En Proceso','Activada','Reprocesada','Rechazada','Cancelada','Terminada'],
-      cadaMinutos:120,
-      horario:{dias:[1,2,3,4,5],desde:'08:00',hasta:'20:00'},
-      avisar:{nuevos:true,estatus:true,observaciones:true,compromiso:true,salidas:true},
-      leerObservaciones:true,
-      autoPausarTerminados:false,
-      correos:[],
-      whatsapp:[],
-      activa:true
-    });
+  const abrirReglaAsistidos=(sec)=>abrirFormulario({
+    nombre:sec==='vida'?'Alerta equipo · Vida Asistidos (cambios)':'Alerta equipo · GMM Asistidos (cambios)',
+    seccion:sec,
+    fechaDesde:$('gen-desde')?.value || '2026-11-01',
+    estatus:estado.secciones[sec]?.estatus || [],
+    cadaMinutos:120,
+    horario:{dias:[1,2,3,4,5],desde:'08:00',hasta:'20:00'},
+    avisar:{nuevos:true,estatus:true,observaciones:true,compromiso:true,salidas:true},
+    leerObservaciones:true,
+    autoPausarTerminados:false,
+    correos:[],
+    whatsapp:[],
+    activa:true
+  });
+  $('vig-regla-gmm')?.addEventListener('click',()=>estado && abrirReglaAsistidos('gmm'));
+  $('vig-regla-vida')?.addEventListener('click',()=>estado && abrirReglaAsistidos('vida'));
+
+  $('vig-equipo-todos')?.addEventListener('click',()=>{
+    for(const cb of $('vig-equipo-lista')?.querySelectorAll('input[type=checkbox]') || []){
+      if(!cb.checked){cb.checked=true;cb.dispatchEvent(new Event('change'));}
+    }
+  });
+  $('vig-equipo-limpiar')?.addEventListener('click',()=>{
+    for(const cb of $('vig-equipo-lista')?.querySelectorAll('input[type=checkbox]') || []){
+      if(cb.checked){cb.checked=false;cb.dispatchEvent(new Event('change'));}
+    }
   });
 
   $('vig-nueva').addEventListener('click',()=>estado && abrirFormulario(null));

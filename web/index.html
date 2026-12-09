@@ -84,12 +84,13 @@
   <section class="panel vig" aria-labelledby="vig-titulo">
     <div class="vig-encabezado">
       <div>
-        <h2 id="vig-titulo">Bandeja General de Trámites GNP</h2>
-        <p class="hint">Visualiza todos tus trámites de Vida y Gastos Médicos desde la fecha que elijas sin necesidad de crear reglas. Usa <strong>⭐ Seguir</strong> si deseas alertas puntuales o crea una regla general para el equipo.</p>
+        <h2 id="vig-titulo">Bandeja General de Trámites Asistidos (Post-emisión)</h2>
+        <p class="hint">Solo cambios, endosos, deducibles y movimientos post-emisión en <strong>GMM Asistidos</strong> y <strong>Vida Asistidos</strong> (los Nuevos Negocios se atienden en <code>portal.quillum.com</code>).</p>
       </div>
       <div class="vig-encabezado-btns">
         <button id="gen-sync" type="button">🔄 Actualizar desde GNP</button>
-        <button id="vig-regla-general" type="button" class="secondary">⚡ Regla general equipo</button>
+        <button id="vig-regla-gmm" type="button" class="secondary">⚡ Regla equipo GMM</button>
+        <button id="vig-regla-vida" type="button" class="secondary">⚡ Regla equipo Vida</button>
         <button id="vig-nueva" type="button" class="secondary">+ Nueva regla</button>
       </div>
     </div>
@@ -102,10 +103,9 @@
       <div class="vig-bandeja-toolbar">
         <label>Ramo
           <select id="gen-ramo">
-            <option value="todos">Todos (GMM + Vida)</option>
+            <option value="todos">Todos Asistidos (GMM + Vida)</option>
             <option value="gmm">GMM · Servicios Asistidos</option>
             <option value="vida">Vida · Servicios Asistidos</option>
-            <option value="gmm_dinamica">GMM · Solicitud Dinámica</option>
           </select>
         </label>
         <label>Estatus
@@ -187,8 +187,15 @@
         <label><input type="checkbox" name="avisar" value="salidas" checked>Un trámite salga de la vista (se cerró o cambió a otro estatus)</label>
         <label id="vig-obs-label"><input type="checkbox" name="leerObservaciones" checked>Leer las Observaciones Portal (comentarios de GNP) de cada trámite abierto</label>
       </fieldset>
-      <div id="vig-equipo-wrap" class="vig-equipo-wrap" hidden>
-        <span class="vig-equipo-titulo">👥 Destinatarios del equipo (al marcar un usuario se vinculan su correo y WhatsApp automáticamente)</span>
+      <div id="vig-equipo-wrap" class="vig-equipo-wrap">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <span class="vig-equipo-titulo" style="margin:0">👥 Responsables del equipo para recibir alertas (correo + WhatsApp ligados)</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="secondary" id="vig-equipo-todos" style="padding:3px 9px;font-size:12px">Todos</button>
+            <button type="button" class="secondary" id="vig-equipo-limpiar" style="padding:3px 9px;font-size:12px">Limpiar</button>
+            <a href="#usuarios" style="font-size:12px;font-weight:700;color:#104b74;text-decoration:none">+ Agregar / editar usuarios</a>
+          </div>
+        </div>
         <div id="vig-equipo-lista" class="vig-equipo-lista"></div>
       </div>
       <div class="fields">

@@ -123,12 +123,13 @@ function enHorario(regla,fecha,zona) {
 // Aplica los filtros de la regla a los trámites leídos de su sección.
 // En el cotizador se excluye «Nuevo Negocio» (se atiende en el Portal) y se parte de una semana atrás (2026-11-29) si no hay fecha explícita.
 const FECHA_CORTE_COTIZADOR='2026-11-29';
+const esNuevoNegocio=t=>/(nuevo[\s_]+negocio|^emision$|emision nueva)/.test(normalizar(t.tipo));
 function filtrar(regla,tramites) {
   const estatus=new Set(regla.estatus.map(canonEstatus));
   const ots=new Set(regla.ots || []);
   const desde=regla.fechaDesde || (!ots.size?FECHA_CORTE_COTIZADOR:'');
   return tramites.filter(t=>(!ots.size || ots.has(String(t.ot).toUpperCase())) && estatus.has(canonEstatus(t.estatus)) &&
-    (regla.seccion==='gmm_dinamica' || ots.size>0 || !/(nuevo[\s_]+negocio)/.test(normalizar(t.tipo))) &&
+    (regla.seccion==='gmm_dinamica' || ots.size>0 || !esNuevoNegocio(t)) &&
     (!desde || !t.fechaRegistro || t.fechaRegistro>=desde) &&
     (!regla.claveAgente || !t.agente || t.agente===regla.claveAgente));
 }
