@@ -89,6 +89,7 @@ async function crearApp({env=process.env,ejecutor}={}) {
   app.use(express.urlencoded({extended:false,limit:'20kb'}));
   app.get('/healthz',(req,res)=>res.json({ok:true,configurada:loginValido,version}));
   app.get('/style.css',(req,res)=>res.sendFile(path.join(__dirname,'web/style.css')));
+  app.get('/favicon.svg',(req,res)=>res.type('image/svg+xml').sendFile(path.join(__dirname,'web/favicon.svg')));
   app.get('/login',(req,res)=>auth(req)?res.redirect('/'):res.sendFile(path.join(__dirname,'web/login.html')));
   const intentos=new Map();
   app.post('/login',async (req,res)=>{
