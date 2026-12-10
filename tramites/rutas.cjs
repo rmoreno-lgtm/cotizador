@@ -197,11 +197,11 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
         });
         if(!res.ok){console.warn('Auto-sync Portal GNP HTTP',res.status);return;}
         const data=await res.json();
-        const pending=Number(data?.pending || 0);
         const sched=data?.schedule || {};
-        const dia1Min=Number(sched.dia1_min || 240);
-        const intervalMin=Number(data?.interval_minutes || dia1Min);
-        if(pending<=0)return;
+        const intervalMin=Math.max(30,Number(sched.freq_min || data?.interval_minutes || 120));
+        const ramos=String(sched.ramos || 'ambos');
+        const seccionesSync=ramos==='gmm'?['gmm_dinamica','gmm']:(ramos==='vida'?['vida']:['gmm_dinamica','gmm','vida']);
+        const fechaDesde=String(sched.fecha_desde || '').trim();
         const lvDesde=sched.lv_desde || '08:00';
         const lvHasta=sched.lv_hasta || '20:00';
         const sabActivo=sched.sabado!==false;
@@ -209,15 +209,14 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
         const sabHasta=sched.sab_hasta || '14:00';
         const enHorarioHabil=(dia>=1 && dia<=5 && hora>=lvDesde && hora<lvHasta) ||
           (sabActivo && dia===6 && hora>=sabDesde && hora<sabHasta);
-        // Día 1 corre incluso fuera de horario hábil; Día 2 y Día 3+ respetan horario hábil (incluyendo sábados si está activo).
-        if(intervalMin<dia1Min && !enHorarioHabil)return;
+        if(!enHorarioHabil)return;
         if((Date.now()-ultimoAutoSync)<intervalMin*60000)return;
         ultimoAutoSync=Date.now();
-        console.log('Auto-sync Portal GNP ejecutando ('+pending+' pendientes, cada '+intervalMin+' min)');
+        console.log('Auto-sync Portal GNP ejecutando ('+ramos+', cada '+intervalMin+' min)');
         syncEnCurso=true;
         syncError=null;
         syncProgreso=[];
-        void ejecutarSync(['gmm_dinamica','gmm','vida'],'',true,true);
+        void ejecutarSync(seccionesSync,fechaDesde,true);
       } catch(e) {console.warn('Auto-sync Portal GNP error:',e?.message || e);}
     };
     setTimeout(()=>{void revisarPendientesPortal();},60*1000).unref?.();
