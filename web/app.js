@@ -106,12 +106,34 @@ async function refrescar() {
       if(j.solicitud?.compararAlta&&j.resultado?.opciones?.length===2){const delta=j.resultado.opciones[1].totalAnual-j.resultado.opciones[0].totalAnual;div.append(parrafo('Diferencia con Alta Tecnología: '+moneda(Math.abs(delta))+(delta<0?' menos':delta>0?' más':' de diferencia')+' al año.'));}
       if(j.resultado?.folio)div.append(parrafo('Folio GNP: '+j.resultado.folio));
       if(moneda(j.resultado?.totalAnual)!==null)div.append(parrafo('Prima anual: '+moneda(j.resultado.totalAnual),'prima-historial'));
+      let linkPropuesta=null;
+      if(j.estado==='completada' && j.resultado?.formasPago && j.solicitud?.modalidad!=='comparativo'){
+        const fp=j.resultado.formasPago;
+        const fpBox=document.createElement('div');fpBox.className='fp-selector-box';
+        fpBox.style.cssText='margin:8px 0;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-size:13px';
+        const lbl=document.createElement('label');lbl.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;font-weight:700;color:#0d233a';
+        lbl.textContent='Forma de pago (MXN): ';
+        const sel=document.createElement('select');sel.style.cssText='width:auto;height:30px;padding:2px 8px;font-size:13px;border-radius:6px;border:1px solid #cbd5e1';
+        for(const [k,txt] of [
+          ['anual','Anual · 1 pago de '+moneda(fp.anual.porPago)],
+          ['semestral','Semestral (+4%) · 2 pagos de '+moneda(fp.semestral.porPago)+' (Total '+moneda(fp.semestral.totalAnual)+')'],
+          ['trimestral','Trimestral (+6.30%) · 4 pagos de '+moneda(fp.trimestral.porPago)+' (Total '+moneda(fp.trimestral.totalAnual)+')'],
+          ['mensual','Mensual (+8%) · 12 pagos de '+moneda(fp.mensual.porPago)+' (Total '+moneda(fp.mensual.totalAnual)+')']
+        ]){const o=document.createElement('option');o.value=k;o.textContent=txt;sel.append(o);}
+        lbl.append(sel);fpBox.append(lbl);
+        const chkWrap=document.createElement('label');chkWrap.style.cssText='display:inline-flex;align-items:center;gap:6px;margin:6px 0 0;font-size:12px;font-weight:600;color:#475569;cursor:pointer';
+        const chk=document.createElement('input');chk.type='checkbox';chk.checked=false;chk.style.cssText='width:14px;height:14px;margin:0';
+        chk.onchange=()=>{if(linkPropuesta)linkPropuesta.href='/api/jobs/'+j.id+'/files/propuesta'+(chk.checked?'?formasPago=1':'');};
+        chkWrap.append(chk,'Incluir formas de pago (Anual/Semestral/Trimestral/Mensual) en el PDF');
+        fpBox.append(chkWrap);
+        div.append(fpBox);
+      }
       if(j.error)div.append(parrafo(j.error,'error'));
       for(const a of j.resultado?.advertencias||[])div.append(parrafo(a,'hint'));
       div.append(detalleSolicitud(j,abiertos.has(j.id)));
       const acciones=document.createElement('div');acciones.className='acciones';
       if(j.estado==='completada')for(const [tipo,texto] of [['propuesta',j.solicitud?.modalidad==='comparativo'?'Comparativo QUILLUM':'Propuesta QUILLUM'],...(j.solicitud?.modalidad==='comparativo'?j.solicitud.opciones.map((_,i)=>['gnp-'+(i+1),'GNP opción '+(i+1)]):[['gnp','Cotización GNP']])]){
-        const a=document.createElement('a');a.href='/api/jobs/'+j.id+'/files/'+tipo;a.textContent=texto;acciones.append(a);
+        const a=document.createElement('a');a.href='/api/jobs/'+j.id+'/files/'+tipo;a.textContent=texto;if(tipo==='propuesta')linkPropuesta=a;acciones.append(a);
       }
       if(j.estado==='error'){
         const b=document.createElement('button');b.textContent='Reintentar';b.className='secondary';

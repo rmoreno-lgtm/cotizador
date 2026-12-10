@@ -6,7 +6,7 @@ const { leerPdf, dinero, calculo } = require('./leer-gnp.cjs');
 function html(v) {
   return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-function crearVista(d) {
+function crearVista(d, opciones = {}) {
   const A=d.niveles.find(n=>n.nivel==='A'), B=d.niveles.find(n=>n.nivel==='B');
   const gasto=Math.max(20000000,Math.max(A.deducible,B.deducible)+10000000);
   const a=calculo(gasto,A), b=calculo(gasto,B);
@@ -49,6 +49,7 @@ function crearVista(d) {
   v.dentalHtml=d.asistencias.dental?'Revisión y diagnóstico, dos limpiezas al año y descuentos en servicios indicados por GNP.':'Beneficios dentales no verificados en este PDF. Consulta el alcance con GNP.';
   v.psicologicaHtml=d.asistencias.psicologica?'Dos videoconsultas mensuales durante la vigencia de la póliza.':'Frecuencia de apoyo psicológico no verificada en este PDF. Consulta el alcance con GNP.';
   v.movilHtml=d.asistencias.movil?'Orientación telefónica y videoconsultas ilimitadas sin costo. Domicilio y ambulancia con copago.':'Servicios de Médica Móvil no verificados en este PDF. Consulta el alcance con GNP.';
+  v.formasPagoHtml=opciones.mostrarFormasPago ? require('./propuesta.cjs').renderFormasPagoHtml(d.monto) : '';
   return v;
 }
 

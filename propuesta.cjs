@@ -3,6 +3,54 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
+function formatoMonedaCentavos(c) {
+  return (Number(c || 0) / 100).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function calcularFormasPago(monto) {
+  if (!monto || !Number.isFinite(Number(monto.neta)) || !Number.isFinite(Number(monto.total))) return null;
+  const neta = Number(monto.neta);
+  const derecho = Number(monto.derecho || 0);
+  const iva = Number(monto.iva || 0);
+  const total = Number(monto.total);
+  const baseIva = neta + derecho;
+  const tasaIva = baseIva > 0 ? (iva / baseIva) : 0.16;
+
+  const calc = (pagos, recargoPct) => {
+    if (recargoPct === 0) {
+      return { pagos, recargoPct: 0, recargo: 0, totalAnual: total, porPago: total };
+    }
+    const recargo = Math.round(neta * recargoPct);
+    const subtotal = neta + recargo + derecho;
+    const ivaMod = Math.round(subtotal * tasaIva);
+    const totalAnual = subtotal + ivaMod;
+    const porPago = Math.round(totalAnual / pagos);
+    return { pagos, recargoPct, recargo, totalAnual, porPago };
+  };
+
+  return {
+    anual: calc(1, 0),
+    semestral: calc(2, 0.04),
+    trimestral: calc(4, 0.063),
+    mensual: calc(12, 0.08)
+  };
+}
+
+function renderFormasPagoHtml(monto) {
+  const fp = calcularFormasPago(monto);
+  if (!fp) return '';
+  return `<div class="formas-pago-nota">
+    <div class="fp-titulo">FORMAS DE PAGO DISPONIBLES (MONEDA NACIONAL · MXN)</div>
+    <div class="fp-grid">
+      <div><span>Anual (1 pago):</span> <b>$${formatoMonedaCentavos(fp.anual.porPago)}</b></div>
+      <div><span>Semestral (2 pagos):</span> <b>$${formatoMonedaCentavos(fp.semestral.porPago)}</b> <small>(Total: $${formatoMonedaCentavos(fp.semestral.totalAnual)})</small></div>
+      <div><span>Trimestral (4 pagos):</span> <b>$${formatoMonedaCentavos(fp.trimestral.porPago)}</b> <small>(Total: $${formatoMonedaCentavos(fp.trimestral.totalAnual)})</small></div>
+      <div><span>Mensual (12 pagos):</span> <b>$${formatoMonedaCentavos(fp.mensual.porPago)}</b> <small>(Total: $${formatoMonedaCentavos(fp.mensual.totalAnual)})</small></div>
+    </div>
+    <p class="fp-pie">*Estimación informativa calculada con recargo sobre prima neta (4% semestral, 6.30% trimestral, 8% mensual) más derecho de póliza e IVA.</p>
+  </div>`;
+}
+
 function documento(logo, qr, datos) {
   const alta=!!datos.altaBeneficioHtml;
   const header = `<header><img class="logo" src="${logo}" alt="QUILLUM Seguros y Fianzas"><div class="insurer">PROPUESTA PERSONALIZADA<br><b>Aseguradora: GNP</b><br>Seguro Médico ${datos.plan}</div></header>`;
@@ -49,7 +97,12 @@ tr:nth-child(even) { background:#f0f5f9; }
 footer { position:absolute; left:16mm; right:16mm; bottom:11mm; border-top:1px solid #dce5ed; padding-top:9px; font-size:9px; color:#506276; }
 footer span { float:right; }
 .eyebrow { border-left:3px solid #ef8924; padding-left:9px; }
-.desglose-suave { color:#7a8b9c; font-size:9.5px; margin:4px 0 10px; }
+.desglose-suave { color:#7a8b9c; font-size:9.5px; margin:4px 0 8px; }
+.formas-pago-nota { background:#f8fafc; border:1px solid #cbd5e1; border-left:3px solid #104b74; border-radius:8px; padding:8px 11px; margin:6px 0 10px; }
+.fp-titulo { font-size:9px; font-weight:700; color:#104b74; letter-spacing:.5px; margin-bottom:5px; }
+.fp-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; font-size:10px; color:#0a3052; }
+.fp-grid small { color:#64748b; font-size:8.5px; }
+.fp-pie { font-size:8px; color:#64748b; margin:5px 0 0; line-height:1.3; }
 .difference { color:#8b4009; background:#fff1e3; padding:8px; border-left:3px solid #ef8924; font-size:11px; }
 .comparison tr:last-child { background:#fff1e3; }
 .example { padding:12px; margin-top:12px; }
@@ -75,6 +128,7 @@ ${datos.altaBeneficioHtml || ""}
 </div>
 <div class="hero"><div><small>INVERSIÓN ANUAL TOTAL · COSTO DE TU PÓLIZA (MXN)</small><strong>$${datos.total}</strong></div><p>Pago anual.<br>Incluye derecho de póliza e IVA.</p></div>
 <p class="small desglose-suave">Desglose: Prima neta $${datos.neta} · Derecho de póliza $${datos.derecho} · IVA $${datos.iva} · Recargo $${datos.recargo} · Descuento por Solidez Familiar${datos.descuentoIncluidoEnNeta ? ' (ya aplicado)' : ''}: $${datos.descuento}.</p>
+${datos.formasPagoHtml || ''}
 <h2>También te acompaña en el día a día</h2>
 <div class="row asistencias">
 <div class="card"><h3>Asistencia dental</h3><p>${datos.dentalHtml}</p></div>
@@ -183,7 +237,7 @@ async function generarPropuesta(datos, opciones = {}) {
   return nombre + '.pdf';
 }
 
-module.exports = { generarPropuesta, documento };
+module.exports = { generarPropuesta, documento, calcularFormasPago, renderFormasPagoHtml };
 if (require.main === module) {
   const [pdf, solicitud] = process.argv.slice(2);
   if (!pdf || !solicitud) {

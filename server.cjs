@@ -41,7 +41,7 @@ async function crearApp({env=process.env,ejecutor}={}) {
     const resultado=await require('./integracion.cjs').generarDesdePdf(pdf,s,{
       baseDir:dir,logoPath,abrir:false,executablePath:env.CHROMIUM_EXECUTABLE_PATH
     });
-    return {propuesta:path.relative(dir,resultado.archivo),folio:resultado.datos.folio,advertencias:resultado.datos.advertencias,totalAnual:resultado.datos.monto.total,descuentoFamiliar:resultado.datos.monto.descuento,descuentoIncluidoEnNeta:resultado.datos.descuentoIncluidoEnNeta,niveles:resultado.datos.niveles};
+    return {propuesta:path.relative(dir,resultado.archivo),folio:resultado.datos.folio,advertencias:resultado.datos.advertencias,monto:resultado.datos.monto,totalAnual:resultado.datos.monto.total,descuentoFamiliar:resultado.datos.monto.descuento,descuentoIncluidoEnNeta:resultado.datos.descuentoIncluidoEnNeta,niveles:resultado.datos.niveles};
   });
   const cola=new Cola(base,async(j,d)=>{
     try{return await ejecutar(j,d);}catch(e){throw new Error(limpiarError(e,env));}
@@ -204,7 +204,7 @@ async function crearApp({env=process.env,ejecutor}={}) {
   async function resumen(j) {
     let resultado=j.resultado?{...j.resultado}:undefined;
     // Leer los datos verificados de propuestas anteriores, sin regenerarlas ni modificarlas.
-    if(j.estado==='completada' && resultado?.propuesta && resultado.totalAnual===undefined) {
+    if(j.estado==='completada' && resultado?.propuesta && (resultado.totalAnual===undefined || !resultado.monto)) {
       const clave=j.id+':'+resultado.propuesta;
       let datos=historial.get(clave);
       if(!datos) {
@@ -214,7 +214,10 @@ async function crearApp({env=process.env,ejecutor}={}) {
           try{const d=JSON.parse(await fs.readFile(archivo,'utf8'));if(d.folio===resultado.folio && Number.isSafeInteger(d.monto?.total) && d.monto.total>=0){datos=d;historial.set(clave,d);}}catch{}
         }
       }
-      if(datos) resultado={...resultado,totalAnual:datos.monto.total,descuentoFamiliar:datos.monto.descuento,descuentoIncluidoEnNeta:datos.descuentoIncluidoEnNeta,niveles:datos.niveles};
+      if(datos) resultado={...resultado,monto:datos.monto,totalAnual:datos.monto.total,descuentoFamiliar:datos.monto.descuento,descuentoIncluidoEnNeta:datos.descuentoIncluidoEnNeta,niveles:datos.niveles};
+    }
+    if(resultado?.monto && !resultado.formasPago) {
+      resultado.formasPago=require('./propuesta.cjs').calcularFormasPago(resultado.monto);
     }
     return {id:j.id,estado:j.estado,nombre:j.solicitud.nombre,tipo:j.tipo,creadaEn:j.creadaEn,iniciadaEn:j.iniciadaEn,terminadaEn:j.terminadaEn,error:j.error,solicitud:j.solicitud,resultado};
   }
@@ -267,8 +270,27 @@ async function crearApp({env=process.env,ejecutor}={}) {
     const numero=/^gnp-([123])$/.exec(tipo);
     const relativo=numero && j.solicitud.modalidad==='comparativo' && Number(numero[1])<=j.solicitud.opciones.length?'opcion-'+numero[1]+'/gnp.pdf':tipo==='gnp' && j.solicitud.modalidad!=='comparativo'?'gnp.pdf':tipo==='propuesta' && j.estado==='completada'?j.resultado?.propuesta:null;
     if(!relativo)return res.status(404).json({error:'El documento aún no está disponible.'});
-    const archivo=path.resolve(dir,relativo);
+    let archivo=path.resolve(dir,relativo);
     if(!archivo.startsWith(dir+path.sep))return res.status(404).json({error:'Archivo no encontrado.'});
+    if(tipo==='propuesta' && req.query.formasPago==='1' && j.solicitud.modalidad!=='comparativo') {
+      const verifPath=archivo.replace(/\.pdf$/i,'.verificado.json');
+      const fpPath=archivo.replace(/\.pdf$/i,'-fp.pdf');
+      try{
+        await fs.access(fpPath);
+        archivo=fpPath;
+      }catch{
+        try{
+          const verif=JSON.parse(await fs.readFile(verifPath,'utf8'));
+          const {crearVista}=require('./integracion.cjs');
+          const {generarPropuesta}=require('./propuesta.cjs');
+          const nombreSalida=path.relative(path.join(dir,'propuestas'),fpPath).replace(/\.pdf$/i,'');
+          await generarPropuesta(crearVista(verif,{mostrarFormasPago:true}),{
+            baseDir:dir,nombreSalida,abrir:false,executablePath:env.CHROMIUM_EXECUTABLE_PATH,logoPath
+          });
+          archivo=fpPath;
+        }catch{}
+      }
+    }
     try{await fs.access(archivo);}catch{return res.status(404).json({error:'Archivo no encontrado.'});}
     res.download(archivo,tipo.startsWith('gnp')?'Cotizacion-GNP-'+(numero?.[1]||'individual')+'.pdf':j.solicitud.modalidad==='comparativo'?'Comparativo-QUILLUM.pdf':`Propuesta-QUILLUM-${j.resultado.folio}.pdf`);
   });
