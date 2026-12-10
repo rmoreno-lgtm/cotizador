@@ -62,7 +62,10 @@ async function crearApp({env=process.env,ejecutor}={}) {
         if(!u || !iguales(data.v || '',u.versionHash || ''))return null;
         return {id:u.id,usuario:u.usuario,nombre:u.nombre,empresa:u.empresa || '',rol:u.rol==='admin'?'admin':'equipo',master:false,permisos:u.rol==='admin'?[...SECCIONES_DISPONIBLES]:u.permisos};
       }
-      return loginValido && data.v===sesionVersion ? sesionMaster : null;
+      const vActual = (tiendaUsuarios.principalContacto && tiendaUsuarios.principalContacto.versionHash)
+        ? tiendaUsuarios.principalContacto.versionHash
+        : sesionVersion;
+      return loginValido && data.v===vActual ? sesionMaster : null;
     }catch{return null;}
   };
   const auth=req=>{
@@ -96,8 +99,9 @@ async function crearApp({env=process.env,ejecutor}={}) {
     const recibido=String(req.body?.usuario||(env.APP_PASSWORD?'':usuario)).trim();
     const claveRecibida=String(req.body?.clave||'');
     let payload=null;
-    if(iguales(recibido,usuario) && iguales(claveRecibida,password)){
-      payload={master:true,u:usuario,v:sesionVersion};
+    if(iguales(recibido,usuario) && await tiendaUsuarios.verificarClavePrincipal(claveRecibida,password,iguales)){
+      const vPrincipal=await tiendaUsuarios.versionPrincipal(sesionVersion);
+      payload={master:true,u:usuario,v:vPrincipal};
     } else {
       const encontrado=await tiendaUsuarios.autenticar(recibido,claveRecibida);
       if(encontrado) payload={master:false,u:encontrado.usuario,v:encontrado.versionHash};
@@ -155,6 +159,11 @@ async function crearApp({env=process.env,ejecutor}={}) {
   app.put('/api/usuarios/principal',soloAdmin,async(req,res)=>{
     try{
       const p=await tiendaUsuarios.actualizarPrincipalContacto(req.body || {});
+      if(req.sesion && req.sesion.master){
+        const vPrincipal=await tiendaUsuarios.versionPrincipal(sesionVersion);
+        const token=Buffer.from(JSON.stringify({exp:Date.now()+30*86400000,master:true,u:usuario,v:vPrincipal,nonce:crypto.randomBytes(12).toString('hex')})).toString('base64url');
+        res.cookie('quillum',token+'.'+firma(token),{httpOnly:true,secure:env.NODE_ENV==='production',sameSite:'lax',maxAge:30*86400000,path:'/'});
+      }
       res.json({principal:{usuario,...p,rol:'admin',master:true}});
     }catch(error){
       if(error instanceof UsuarioInvalido)return res.status(400).json({error:error.message});

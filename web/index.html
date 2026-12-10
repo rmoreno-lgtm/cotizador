@@ -425,8 +425,12 @@
           <label>Correo para alertas de Trámites<input name="correo" type="email" maxlength="120" placeholder="correo@quillum.com.mx"></label>
           <label>WhatsApp para alertas (10 dígitos)<input name="whatsapp" inputmode="numeric" maxlength="15" placeholder="8180202414"></label>
         </div>
+        <div class="usr-pass-row">
+          <label style="flex:1;margin:0">Nueva contraseña <small>(opcional, mínimo 6 caracteres; dejar vacío para conservar la actual)</small><input name="password" type="text" autocomplete="new-password" placeholder="Escribe o genera una nueva clave"></label>
+          <button type="button" class="secondary" id="usr-principal-gen-pass">🔑 Generar clave</button>
+        </div>
         <div class="vig-acciones" style="margin:0">
-          <button type="submit">Guardar contacto del Admin</button>
+          <button type="submit">Guardar cambios del Admin</button>
           <button type="button" class="secondary" id="usr-principal-cancelar">Cancelar</button>
         </div>
       </form>

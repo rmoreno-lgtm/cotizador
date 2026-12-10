@@ -111,15 +111,60 @@
   }
 
   function renderLista(usuarios) {
-    if (!usuarios.length) {
+    const tarjetas = [];
+    if (principalActual) {
+      const p = principalActual;
+      tarjetas.push(
+        el(
+          'article',
+          { className: 'usr-card', style: 'border-left-color:#f97316;background:#fffbf5' },
+          el(
+            'div',
+            { className: 'usr-card-head' },
+            el(
+              'div',
+              {},
+              el('strong', { textContent: p.nombre || 'Administrador Principal' }),
+              el('span', { className: 'usr-username', textContent: '@' + p.usuario }),
+              p.empresa ? el('span', { className: 'usr-badge usr-badge-empresa', textContent: p.empresa }) : null
+            ),
+            el(
+              'div',
+              { className: 'usr-badges' },
+              el('span', { className: 'usr-badge usr-badge-admin', textContent: 'Administrador Principal' }),
+              el('span', { className: 'usr-badge usr-badge-on', textContent: 'Activo' })
+            )
+          ),
+          el(
+            'div',
+            { className: 'usr-contacto' },
+            p.correo ? el('span', { className: 'vig-chip-destino vig-chip-mail', textContent: '✉️ ' + p.correo }) : null,
+            p.whatsapp ? el('span', { className: 'vig-chip-destino vig-chip-wa', textContent: '📱 ' + p.whatsapp }) : null,
+            !p.correo && !p.whatsapp ? el('span', { className: 'hint', textContent: 'Sin correo ni WhatsApp configurados para alertas de Trámites' }) : null
+          ),
+          el('p', { className: 'usr-permisos-txt', textContent: 'Accesos: Todos los apartados (cuenta maestra)' }),
+          el(
+            'div',
+            { className: 'vig-acciones', style: 'margin:0' },
+            el('button', {
+              type: 'button',
+              className: 'secondary',
+              textContent: '✏️ Editar datos y contraseña',
+              onclick: () => abrirEdicionPrincipal(true)
+            })
+          )
+        )
+      );
+    }
+    if (!usuarios.length && !principalActual) {
       listaEl.replaceChildren(el('p', { className: 'hint', textContent: 'Aún no hay usuarios de equipo registrados. Crea el primero en el formulario de al lado.' }));
       return;
     }
-    const tarjetas = usuarios.map((u) => {
+    for (const u of usuarios) {
       const modulos = (u.permisos || [])
         .filter((p) => p !== 'inicio')
         .map((p) => ETIQUETAS[p] || p);
-      return el('article', { className: 'usr-card' + (u.activo === false ? ' usr-inactivo' : '') },
+      tarjetas.push(el('article', { className: 'usr-card' + (u.activo === false ? ' usr-inactivo' : '') },
         el('div', { className: 'usr-card-head' },
           el('div', {},
             el('strong', { textContent: u.nombre }),
@@ -165,8 +210,8 @@
             }
           })
         )
-      );
-    });
+      ));
+    }
     listaEl.replaceChildren(...tarjetas);
   }
 
@@ -187,35 +232,49 @@
   }
 
   const principalForm = $('usr-principal-form');
-  $('usr-principal-btn')?.addEventListener('click', () => {
+  function abrirEdicionPrincipal(forzarAbrir = true) {
     if (!principalForm || !principalActual) return;
-    principalForm.hidden = !principalForm.hidden;
+    principalForm.hidden = forzarAbrir ? false : !principalForm.hidden;
     if (!principalForm.hidden) {
       principalForm.nombre.value = principalActual.nombre || 'Administrador Principal';
       asegurarOpcionEmpresa(principalForm.empresa, principalActual.empresa || 'QUILLUM · Dirección / Admin');
       principalForm.empresa.value = principalActual.empresa || 'QUILLUM · Dirección / Admin';
       principalForm.correo.value = principalActual.correo || '';
       principalForm.whatsapp.value = principalActual.whatsapp || '';
+      if (principalForm.password) principalForm.password.value = '';
+      principalForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-  });
+  }
+  $('usr-principal-btn')?.addEventListener('click', () => abrirEdicionPrincipal(false));
   $('usr-principal-cancelar')?.addEventListener('click', () => {
     if (principalForm) principalForm.hidden = true;
   });
+  $('usr-principal-gen-pass')?.addEventListener('click', () => {
+    if (!principalForm?.password) return;
+    const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let pass = '';
+    for (let i = 0; i < 10; i++) pass += chars.charAt(Math.floor(Math.random() * chars.length));
+    principalForm.password.value = pass;
+  });
   principalForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    aviso('Guardando contacto del administrador…');
+    aviso('Guardando cambios del administrador…');
     try {
+      const body = {
+        nombre: principalForm.nombre.value,
+        empresa: principalForm.empresa.value,
+        correo: principalForm.correo.value,
+        whatsapp: principalForm.whatsapp.value
+      };
+      if (principalForm.password && principalForm.password.value.trim() !== '') {
+        body.password = principalForm.password.value;
+      }
       await pedir('/api/usuarios/principal', {
         method: 'PUT',
-        body: JSON.stringify({
-          nombre: principalForm.nombre.value,
-          empresa: principalForm.empresa.value,
-          correo: principalForm.correo.value,
-          whatsapp: principalForm.whatsapp.value
-        })
+        body: JSON.stringify(body)
       });
       principalForm.hidden = true;
-      aviso('Contacto del administrador guardado. Ya aparece disponible en Trámites.');
+      aviso('Datos del administrador guardados. Ya aparece disponible en Trámites.');
       await cargar();
     } catch (err) {
       aviso(err.message);

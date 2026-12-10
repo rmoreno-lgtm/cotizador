@@ -139,13 +139,31 @@ class TiendaUsuarios {
       nombre: String(p.nombre || 'Administrador Principal').trim(),
       empresa: String(p.empresa || 'QUILLUM · Dirección / Admin').trim(),
       correo: String(p.correo || correoEnv || '').trim().toLowerCase(),
-      whatsapp: String(p.whatsapp || waEnv || '').trim()
+      whatsapp: String(p.whatsapp || waEnv || '').trim(),
+      tieneClavePersonalizada: Boolean(p.passwordHash && p.passwordSalt)
     };
+  }
+
+  async versionPrincipal(sesionVersionEnv) {
+    await this._leer();
+    return (this.principalContacto && this.principalContacto.versionHash)
+      ? this.principalContacto.versionHash
+      : sesionVersionEnv;
+  }
+
+  async verificarClavePrincipal(claveRecibida, passwordEnv, igualesFn) {
+    await this._leer();
+    const p = this.principalContacto;
+    if (p && p.passwordHash && p.passwordSalt) {
+      return verificarClave(claveRecibida, p.passwordSalt, p.passwordHash);
+    }
+    return igualesFn(claveRecibida, passwordEnv);
   }
 
   async actualizarPrincipalContacto(entrada = {}) {
     return this._encolar(async () => {
       const lista = await this._leer();
+      const previoRaw = this.principalContacto || {};
       const previo = await this.obtenerPrincipalContacto();
       const nombre = entrada.nombre !== undefined ? String(entrada.nombre || '').trim() : previo.nombre;
       if (!nombre) throw new UsuarioInvalido('El nombre del administrador es obligatorio.');
@@ -155,9 +173,28 @@ class TiendaUsuarios {
         throw new UsuarioInvalido('Correo electrónico inválido.');
       }
       const whatsapp = entrada.whatsapp !== undefined ? normalizarWhatsapp(entrada.whatsapp) : previo.whatsapp;
-      this.principalContacto = { nombre, empresa, correo, whatsapp };
+      const siguiente = {
+        nombre,
+        empresa,
+        correo,
+        whatsapp,
+        ...(previoRaw.passwordSalt ? { passwordSalt: previoRaw.passwordSalt } : {}),
+        ...(previoRaw.passwordHash ? { passwordHash: previoRaw.passwordHash } : {}),
+        ...(previoRaw.versionHash ? { versionHash: previoRaw.versionHash } : {})
+      };
+      if (entrada.password !== undefined && String(entrada.password).trim() !== '') {
+        const clave = String(entrada.password);
+        if (clave.length < 6) {
+          throw new UsuarioInvalido('La nueva contraseña debe tener al menos 6 caracteres.');
+        }
+        const { salt, hash } = hashClave(clave);
+        siguiente.passwordSalt = salt;
+        siguiente.passwordHash = hash;
+        siguiente.versionHash = crypto.createHash('sha256').update(salt + hash).digest('hex').slice(0, 16);
+      }
+      this.principalContacto = siguiente;
       await this._guardar(lista);
-      return this.principalContacto;
+      return await this.obtenerPrincipalContacto();
     });
   }
 
