@@ -198,7 +198,7 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
         if(!res.ok){console.warn('Auto-sync Portal GNP HTTP',res.status);return;}
         const data=await res.json();
         const sched=data?.schedule || {};
-        const intervalMin=Math.max(30,Number(sched.freq_min || data?.interval_minutes || 120));
+        const intervalMin=Math.max(30,Number(data?.interval_minutes || sched.freq_min || 240));
         const ramos=String(sched.ramos || 'ambos');
         const seccionesSync=ramos==='gmm'?['gmm_dinamica','gmm']:(ramos==='vida'?['vida']:['gmm_dinamica','gmm','vida']);
         const fechaDesde=String(sched.fecha_desde || '').trim();
