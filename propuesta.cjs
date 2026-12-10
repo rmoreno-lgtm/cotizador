@@ -27,9 +27,10 @@ p,li { font-size:12px; line-height:1.5; color:#506276; margin:7px 0; }
 .card { background:#f0f5f9; border-radius:10px; padding:13px; flex:1; }
 .card strong { font-size:17px; display:block; margin:7px 0; }
 .card p { font-size:11px; }
-.hero { background:#0a3052; border-radius:12px; padding:17px 20px; color:white; margin:18px 0 10px; display:flex; justify-content:space-between; align-items:center; }
-.hero strong { display:block; font-size:32px; margin-top:6px; }
-.hero p { color:white; font-size:11px; }
+.hero { background:#0a3052; border-radius:12px; padding:18px 22px; color:white; margin:14px 0 6px; display:flex; justify-content:space-between; align-items:center; border-left:7px solid #ef8924; box-shadow:0 4px 12px rgba(10,48,82,.16); }
+.hero small { color:#fed7aa; font-weight:700; letter-spacing:.8px; font-size:10px; }
+.hero strong { display:block; font-size:38px; line-height:1.05; margin-top:5px; color:#ffffff; letter-spacing:-.5px; }
+.hero p { color:#e2e8f0; font-size:11px; text-align:right; line-height:1.45; }
 .strip { border-left:4px solid #ef8924; background:#f8fafc; padding:12px 15px; margin-top:15px; }
 .strip p { font-size:11px; }
 table { width:100%; border-collapse:collapse; margin:12px 0; font-size:12px; }
@@ -48,7 +49,7 @@ tr:nth-child(even) { background:#f0f5f9; }
 footer { position:absolute; left:16mm; right:16mm; bottom:11mm; border-top:1px solid #dce5ed; padding-top:9px; font-size:9px; color:#506276; }
 footer span { float:right; }
 .eyebrow { border-left:3px solid #ef8924; padding-left:9px; }
-.hero { border-left:6px solid #ef8924; }
+.desglose-suave { color:#7a8b9c; font-size:9.5px; margin:4px 0 10px; }
 .difference { color:#8b4009; background:#fff1e3; padding:8px; border-left:3px solid #ef8924; font-size:11px; }
 .comparison tr:last-child { background:#fff1e3; }
 .example { padding:12px; margin-top:12px; }
@@ -72,6 +73,8 @@ ${datos.altaBeneficioHtml || ""}
 <div class="card"><h3>Suma asegurada básica</h3><strong>$${datos.suma}</strong><p>Por año póliza, por asegurado.</p></div>
 <div class="card"><h3>Tu configuración</h3><strong>Acceso ${datos.acceso}</strong><p>Tabulador médico ${datos.tabulador}. Participación variable según nivel hospitalario.</p></div>
 </div>
+<div class="hero"><div><small>INVERSIÓN ANUAL TOTAL · COSTO DE TU PÓLIZA (MXN)</small><strong>$${datos.total}</strong></div><p>Pago anual.<br>Incluye derecho de póliza e IVA.</p></div>
+<p class="small desglose-suave">Desglose: Prima neta $${datos.neta} · Derecho de póliza $${datos.derecho} · IVA $${datos.iva} · Recargo $${datos.recargo} · Descuento por Solidez Familiar${datos.descuentoIncluidoEnNeta ? ' (ya aplicado)' : ''}: $${datos.descuento}.</p>
 <h2>También te acompaña en el día a día</h2>
 <div class="row asistencias">
 <div class="card"><h3>Asistencia dental</h3><p>${datos.dentalHtml}</p></div>
@@ -79,8 +82,6 @@ ${datos.altaBeneficioHtml || ""}
 <div class="card"><h3>Médica Móvil</h3><p>${datos.movilHtml}</p></div>
 </div>
 <p class="small">Aplican condiciones, disponibilidad y alcance de cada servicio.</p>
-<div class="hero"><div><small>INVERSIÓN ANUAL TOTAL · MXN</small><strong>$${datos.total}</strong></div><p>Pago anual.<br>Incluye derecho de póliza e IVA.</p></div>
-<p class="small">Prima neta: $${datos.neta} · Derecho de póliza: $${datos.derecho} · IVA: $${datos.iva}.<br>Recargo por pago fraccionado: $${datos.recargo} · Descuento por Solidez Familiar${datos.descuentoIncluidoEnNeta ? ' (ya aplicado)' : ''}: $${datos.descuento}.</p>
 ${alta?'':'<div class="strip"><h3>El respaldo de QUILLUM, cuando más lo necesitas</h3><p>Te acompañamos en la programación de cirugías, la gestión de reembolsos y el seguimiento durante tu hospitalización.</p></div>'}
 <p class="small">Cotizada: ${datos.fecha} · Válida hasta: ${datos.vence}.<br>Asesor registrado en GNP: ${datos.agente}.</p>
 ${footer(1)}</section>
