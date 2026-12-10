@@ -313,7 +313,17 @@
         <div class="usr-fields-grid">
           <label>Nombre completo<input name="nombre" maxlength="80" required placeholder="Ej. Paola Ravelo"></label>
           <label>Usuario de acceso<input name="usuario" maxlength="40" required placeholder="ej. paola.ravelo"></label>
-          <label>Equipo / Área / Empresa<input name="empresa" maxlength="60" placeholder="Ej. QUILLUM · Vida / GMM"></label>
+          <label>Equipo / Área / Empresa
+            <select name="empresa">
+              <option value="">Selecciona área / equipo...</option>
+              <option value="QUILLUM · Dirección / Admin">QUILLUM · Dirección / Admin</option>
+              <option value="QUILLUM · Vida">QUILLUM · Vida</option>
+              <option value="QUILLUM · Gastos Médicos">QUILLUM · Gastos Médicos</option>
+              <option value="QUILLUM · Autos">QUILLUM · Autos</option>
+              <option value="QUILLUM · Siniestros">QUILLUM · Siniestros</option>
+              <option value="QUILLUM · General">QUILLUM · General</option>
+            </select>
+          </label>
           <label>Rol
             <select name="rol">
               <option value="equipo">Equipo (accesos por apartado)</option>
@@ -387,7 +397,29 @@
           <h2>Cuentas registradas</h2>
           <p class="hint" id="usr-principal-info" style="margin:2px 0 0">Administrador principal con acceso completo.</p>
         </div>
+        <button type="button" class="secondary" id="usr-principal-btn">⚙️ Configurar alertas del Admin</button>
       </div>
+      <form id="usr-principal-form" class="usr-principal-form" hidden>
+        <div class="usr-fields-grid" style="margin-bottom:10px">
+          <label>Nombre visible del Admin<input name="nombre" maxlength="80" required placeholder="Ej. Rodrigo Moreno"></label>
+          <label>Área / Empresa
+            <select name="empresa">
+              <option value="QUILLUM · Dirección / Admin">QUILLUM · Dirección / Admin</option>
+              <option value="QUILLUM · Vida">QUILLUM · Vida</option>
+              <option value="QUILLUM · Gastos Médicos">QUILLUM · Gastos Médicos</option>
+              <option value="QUILLUM · Autos">QUILLUM · Autos</option>
+              <option value="QUILLUM · Siniestros">QUILLUM · Siniestros</option>
+              <option value="QUILLUM · General">QUILLUM · General</option>
+            </select>
+          </label>
+          <label>Correo para alertas de Trámites<input name="correo" type="email" maxlength="120" placeholder="correo@quillum.com.mx"></label>
+          <label>WhatsApp para alertas (10 dígitos)<input name="whatsapp" inputmode="numeric" maxlength="15" placeholder="8180202414"></label>
+        </div>
+        <div class="vig-acciones" style="margin:0">
+          <button type="submit">Guardar contacto del Admin</button>
+          <button type="button" class="secondary" id="usr-principal-cancelar">Cancelar</button>
+        </div>
+      </form>
       <div id="usr-lista" class="usr-lista-grid"></div>
     </section>
   </div>

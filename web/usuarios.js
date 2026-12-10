@@ -20,6 +20,18 @@
   };
 
   let editandoId = null;
+  let principalActual = null;
+
+  function asegurarOpcionEmpresa(selectEl, valor) {
+    if (!selectEl || !valor) return;
+    const existe = [...selectEl.options].some((o) => o.value === valor);
+    if (!existe) {
+      const opt = document.createElement('option');
+      opt.value = valor;
+      opt.textContent = valor;
+      selectEl.append(opt);
+    }
+  }
 
   function el(tag, props = {}, ...hijos) {
     const n = document.createElement(tag);
@@ -82,6 +94,7 @@
     form.nombre.value = u.nombre || '';
     form.usuario.value = u.usuario || '';
     form.usuario.disabled = true;
+    asegurarOpcionEmpresa(form.empresa, u.empresa || '');
     form.empresa.value = u.empresa || '';
     form.rol.value = u.rol || 'equipo';
     form.correo.value = u.correo || '';
@@ -160,8 +173,11 @@
   async function cargar() {
     try {
       const data = await pedir('/api/usuarios');
+      principalActual = data.principal || null;
       if (principalEl && data.principal) {
-        principalEl.textContent = 'Administrador principal activo: @' + data.principal.usuario + ' (acceso completo).';
+        const p = data.principal;
+        const contacto = [p.correo, p.whatsapp].filter(Boolean).join(' · ');
+        principalEl.textContent = 'Administrador principal activo: @' + p.usuario + (contacto ? ' (' + contacto + ')' : ' — sin correo/WhatsApp para alertas aún.');
       }
       renderLista(data.usuarios || []);
       document.dispatchEvent(new CustomEvent('quillum:usuarios-actualizados'));
@@ -169,6 +185,42 @@
       listaEl.replaceChildren();
     }
   }
+
+  const principalForm = $('usr-principal-form');
+  $('usr-principal-btn')?.addEventListener('click', () => {
+    if (!principalForm || !principalActual) return;
+    principalForm.hidden = !principalForm.hidden;
+    if (!principalForm.hidden) {
+      principalForm.nombre.value = principalActual.nombre || 'Administrador Principal';
+      asegurarOpcionEmpresa(principalForm.empresa, principalActual.empresa || 'QUILLUM · Dirección / Admin');
+      principalForm.empresa.value = principalActual.empresa || 'QUILLUM · Dirección / Admin';
+      principalForm.correo.value = principalActual.correo || '';
+      principalForm.whatsapp.value = principalActual.whatsapp || '';
+    }
+  });
+  $('usr-principal-cancelar')?.addEventListener('click', () => {
+    if (principalForm) principalForm.hidden = true;
+  });
+  principalForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    aviso('Guardando contacto del administrador…');
+    try {
+      await pedir('/api/usuarios/principal', {
+        method: 'PUT',
+        body: JSON.stringify({
+          nombre: principalForm.nombre.value,
+          empresa: principalForm.empresa.value,
+          correo: principalForm.correo.value,
+          whatsapp: principalForm.whatsapp.value
+        })
+      });
+      principalForm.hidden = true;
+      aviso('Contacto del administrador guardado. Ya aparece disponible en Trámites.');
+      await cargar();
+    } catch (err) {
+      aviso(err.message);
+    }
+  });
 
   $('usr-gen-pass')?.addEventListener('click', () => {
     const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';

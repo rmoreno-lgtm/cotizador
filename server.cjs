@@ -142,14 +142,24 @@ async function crearApp({env=process.env,ejecutor}={}) {
     if(s && s.rol!=='admin' && !s.master && !(s.permisos || []).includes('tramites') && !(s.permisos || []).includes('usuarios')){
       return res.status(403).json({error:'No tienes permiso para ver contactos de trámites.'});
     }
-    res.json({contactos:await tiendaUsuarios.contactosActivos()});
+    res.json({contactos:await tiendaUsuarios.contactosActivos({usuarioPrincipal:usuario})});
   });
   app.get('/api/usuarios',soloAdmin,async(req,res)=>{
+    const p=await tiendaUsuarios.obtenerPrincipalContacto();
     res.json({
-      principal:{usuario,nombre:'Administrador Principal',rol:'admin',master:true},
+      principal:{usuario,...p,rol:'admin',master:true},
       usuarios:await tiendaUsuarios.listar(),
       secciones:SECCIONES_DISPONIBLES
     });
+  });
+  app.put('/api/usuarios/principal',soloAdmin,async(req,res)=>{
+    try{
+      const p=await tiendaUsuarios.actualizarPrincipalContacto(req.body || {});
+      res.json({principal:{usuario,...p,rol:'admin',master:true}});
+    }catch(error){
+      if(error instanceof UsuarioInvalido)return res.status(400).json({error:error.message});
+      throw error;
+    }
   });
   app.post('/api/usuarios',soloAdmin,async(req,res)=>{
     try{

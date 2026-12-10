@@ -50,16 +50,20 @@
 .usr-fields-grid small{font-weight:400;color:#64748b;font-size:12px}
 .usr-pass-row{display:flex;gap:10px;align-items:flex-end;margin-bottom:16px;max-width:520px}
 .usr-pass-row label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:700;color:#1e293b}
-.usr-permisos-box{border:1px solid #cbd5e1;border-radius:10px;padding:14px 16px;margin:0 0 16px;background:#f8fafc}
-.usr-permisos-box legend{font-size:13px;font-weight:800;color:#0d233a;padding:0 6px}
+.usr-permisos-box{border:1px solid #cbd5e1;border-radius:12px;padding:14px 16px;margin:0 0 16px;background:#f8fafc}
+.usr-permisos-box legend{font-size:13px;font-weight:800;color:#0d233a;padding:0 8px}
 .usr-atajos-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
-.usr-atajos-bar button{padding:5px 11px;font-size:12px;border-radius:6px}
-.usr-permisos-grupos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
-.usr-grupo{background:#fff;border:1px solid #dbe4ee;border-radius:10px;padding:12px}
-.usr-grupo-titulo{font-size:13px;font-weight:800;color:#0d233a;margin-bottom:8px}
+.usr-atajos-bar button{padding:5px 12px;font-size:12px;border-radius:6px}
+.usr-permisos-grupos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:720px){.usr-permisos-grupos{grid-template-columns:1fr}}
+.usr-grupo{background:#fff;border:1px solid #dbe4ee;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.usr-grupo-titulo{font-size:13px;font-weight:800;color:#0d233a;padding-bottom:6px;border-bottom:1px solid #f1f5f9}
 .usr-grupo-items{display:flex;flex-wrap:wrap;gap:8px}
-.usr-check-pill{display:inline-flex!important;align-items:center;gap:8px;padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:13px;font-weight:600;color:#1e293b;cursor:pointer;margin:0;width:auto!important;line-height:1.2}
-.usr-check-pill input[type=checkbox]{width:16px!important;height:16px!important;min-width:16px;margin:0!important;padding:0!important;flex:0 0 auto;accent-color:#104b74;display:inline-block!important}
+.usr-check-pill{display:inline-flex!important;align-items:center;gap:7px;padding:6px 12px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;font-size:13px;font-weight:600;color:#1e293b;cursor:pointer;margin:0;width:auto!important;line-height:1.2;white-space:nowrap;transition:all .15s ease}
+.usr-check-pill:hover{border-color:#104b74;background:#f8fafc}
+.usr-check-pill:has(input:checked){border-color:#104b74;background:#eff6ff;color:#0d233a}
+.usr-check-pill input[type=checkbox]{width:15px!important;height:15px!important;min-width:15px;margin:0!important;padding:0!important;flex:0 0 auto;accent-color:#104b74;display:inline-block!important}
+.usr-principal-form{background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;margin-bottom:14px}
 .usr-form-footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding-top:10px;border-top:1px solid #e2e8f0}
 .usr-lista-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
 .usr-card{border:1px solid #dbe2ee;border-left:4px solid #104b74;border-radius:10px;padding:14px 16px;background:#fff;display:flex;flex-direction:column;gap:8px;box-shadow:0 2px 6px rgba(13,35,58,.04)}

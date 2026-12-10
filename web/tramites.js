@@ -291,7 +291,7 @@
         toggleValorEnCampo(form.correos,u.correo,cb.checked);
         toggleValorEnCampo(form.whatsapp,u.whatsapp,cb.checked);
       });
-      const detalle=[u.empresa,u.whatsapp?'📱 '+u.whatsapp:'',u.correo?'✉️ '+u.correo:''].filter(Boolean).join(' · ');
+      const detalle=[u.rol==='admin'?'Admin':'',u.empresa,u.whatsapp?'📱 '+u.whatsapp:'',u.correo?'✉️ '+u.correo:''].filter(Boolean).join(' · ');
       const items=[cb,el('span',{textContent:u.nombre+' '})];
       if(detalle)items.push(el('small',{textContent:'('+detalle+')'}));
       return el('label',{className:'vig-equipo-chip'},...items);

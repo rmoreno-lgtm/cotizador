@@ -92,6 +92,7 @@ class TiendaUsuarios {
     this.archivo = path.join(baseDir, 'usuarios.json');
     this.cola = Promise.resolve();
     this.cache = null;
+    this.principalContacto = null;
   }
 
   _encolar(fn) {
@@ -106,8 +107,12 @@ class TiendaUsuarios {
       const txt = await fs.readFile(this.archivo, 'utf8');
       const data = JSON.parse(txt);
       this.cache = Array.isArray(data.usuarios) ? data.usuarios : [];
+      this.principalContacto = (data.principalContacto && typeof data.principalContacto === 'object')
+        ? data.principalContacto
+        : null;
     } catch {
       this.cache = [];
+      this.principalContacto = null;
     }
     return this.cache;
   }
@@ -116,8 +121,44 @@ class TiendaUsuarios {
     this.cache = lista;
     await fs.mkdir(path.dirname(this.archivo), { recursive: true });
     const tmp = this.archivo + '.tmp';
-    await fs.writeFile(tmp, JSON.stringify({ schemaVersion: 1, usuarios: lista }, null, 2));
+    const payload = { schemaVersion: 1, usuarios: lista };
+    if (this.principalContacto) payload.principalContacto = this.principalContacto;
+    await fs.writeFile(tmp, JSON.stringify(payload, null, 2));
     await fs.rename(tmp, this.archivo);
+  }
+
+  async obtenerPrincipalContacto() {
+    await this._leer();
+    const p = this.principalContacto || {};
+    const correoEnv = String(process.env.ADMIN_CORREO || process.env.ALERTA_CORREO || '').trim().toLowerCase();
+    let waEnv = '';
+    try {
+      waEnv = process.env.ADMIN_WHATSAPP ? normalizarWhatsapp(process.env.ADMIN_WHATSAPP) : '';
+    } catch {}
+    return {
+      nombre: String(p.nombre || 'Administrador Principal').trim(),
+      empresa: String(p.empresa || 'QUILLUM · Dirección / Admin').trim(),
+      correo: String(p.correo || correoEnv || '').trim().toLowerCase(),
+      whatsapp: String(p.whatsapp || waEnv || '').trim()
+    };
+  }
+
+  async actualizarPrincipalContacto(entrada = {}) {
+    return this._encolar(async () => {
+      const lista = await this._leer();
+      const previo = await this.obtenerPrincipalContacto();
+      const nombre = entrada.nombre !== undefined ? String(entrada.nombre || '').trim() : previo.nombre;
+      if (!nombre) throw new UsuarioInvalido('El nombre del administrador es obligatorio.');
+      const empresa = entrada.empresa !== undefined ? String(entrada.empresa || '').trim() : previo.empresa;
+      const correo = entrada.correo !== undefined ? String(entrada.correo || '').trim().toLowerCase() : previo.correo;
+      if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+        throw new UsuarioInvalido('Correo electrónico inválido.');
+      }
+      const whatsapp = entrada.whatsapp !== undefined ? normalizarWhatsapp(entrada.whatsapp) : previo.whatsapp;
+      this.principalContacto = { nombre, empresa, correo, whatsapp };
+      await this._guardar(lista);
+      return this.principalContacto;
+    });
   }
 
   async listar() {
@@ -125,18 +166,36 @@ class TiendaUsuarios {
     return lista.map(publico);
   }
 
-  async contactosActivos() {
+  async contactosActivos({ usuarioPrincipal = 'admin' } = {}) {
     const lista = await this._leer();
-    return lista
-      .filter((u) => u.activo !== false && (u.correo || u.whatsapp))
-      .map((u) => ({
-        id: u.id,
-        usuario: u.usuario,
-        nombre: u.nombre,
-        empresa: u.empresa || '',
-        correo: u.correo || '',
-        whatsapp: u.whatsapp || ''
-      }));
+    const principal = await this.obtenerPrincipalContacto();
+    const res = [];
+    if (principal.correo || principal.whatsapp) {
+      res.push({
+        id: 'principal',
+        usuario: usuarioPrincipal,
+        nombre: principal.nombre,
+        empresa: principal.empresa,
+        correo: principal.correo,
+        whatsapp: principal.whatsapp,
+        rol: 'admin',
+        principal: true
+      });
+    }
+    for (const u of lista) {
+      if (u.activo !== false && (u.correo || u.whatsapp)) {
+        res.push({
+          id: u.id,
+          usuario: u.usuario,
+          nombre: u.nombre,
+          empresa: u.empresa || '',
+          correo: u.correo || '',
+          whatsapp: u.whatsapp || '',
+          rol: u.rol || 'equipo'
+        });
+      }
+    }
+    return res;
   }
 
   async buscarPorUsuario(usuario) {
