@@ -155,38 +155,25 @@
     <form id="vig-form" hidden>
       <h3 id="vig-form-titulo">Nueva regla</h3>
       <div class="fields">
-        <label>Nombre de la regla<input name="nombre" maxlength="80" required placeholder="GMM abiertos desde noviembre"></label>
-        <label class="vig-campo-avanzado">Sección de GNP<select name="seccion" id="vig-seccion"></select></label>
-        <label class="vig-campo-avanzado">Registrados desde<input name="fechaDesde" type="date"></label>
-      </div>
-      <fieldset class="vig-estatus vig-campo-avanzado"><legend>Estatus que disparan aviso</legend><div id="vig-estatus"></div>
-        <div class="vig-estatus-atajos">
-          <button type="button" class="secondary" id="vig-abiertos">Solo abiertos</button>
-          <button type="button" class="secondary" id="vig-todos-estatus">Todos los estatus</button>
-          <button type="button" class="secondary" id="vig-solo-activada">Solo ACTIVADA + EN PROCESO</button>
-        </div>
-      </fieldset>
-      <div class="fields">
+        <label>Nombre de la regla<input name="nombre" maxlength="80" required placeholder="Ej. Alertas Vida o GMM Asistidos"></label>
+        <label>Ramo / Sección de GNP<select name="seccion" id="vig-seccion"></select></label>
         <label>Revisar cada<select name="cadaMinutos">
-          <option value="30">30 minutos</option><option value="60">1 hora</option><option value="120">2 horas</option>
-          <option value="180" selected>3 horas</option><option value="240">4 horas</option><option value="360">6 horas</option>
+          <option value="30">30 minutos</option><option value="60">1 hora</option><option value="120" selected>2 horas</option>
+          <option value="180">3 horas</option><option value="240">4 horas</option><option value="360">6 horas</option>
           <option value="720">12 horas</option><option value="1440">1 vez al día</option></select></label>
+      </div>
+      <div class="fields">
         <label>Desde las<input name="desde" type="time" value="08:00" required></label>
         <label>Hasta las<input name="hasta" type="time" value="20:00" required></label>
       </div>
-      <fieldset class="vig-dias"><legend>Días</legend>
+      <fieldset class="vig-dias"><legend>Días de revisión</legend>
         <label><input type="checkbox" name="dias" value="1" checked>Lun</label><label><input type="checkbox" name="dias" value="2" checked>Mar</label>
         <label><input type="checkbox" name="dias" value="3" checked>Mié</label><label><input type="checkbox" name="dias" value="4" checked>Jue</label>
         <label><input type="checkbox" name="dias" value="5" checked>Vie</label><label><input type="checkbox" name="dias" value="6">Sáb</label>
         <label><input type="checkbox" name="dias" value="7">Dom</label></fieldset>
-      <fieldset class="vig-avisar vig-campo-avanzado"><legend>Avisar cuando</legend>
-        <label><input type="checkbox" name="avisar" value="nuevos" checked>Aparezca un trámite nuevo</label>
-        <label><input type="checkbox" name="avisar" value="estatus" checked>Cambie el estatus</label>
-        <label><input type="checkbox" name="avisar" value="observaciones" checked>GNP agregue una observación</label>
-        <label><input type="checkbox" name="avisar" value="compromiso" checked>Cambie la fecha compromiso</label>
-        <label><input type="checkbox" name="avisar" value="salidas" checked>Un trámite salga de la vista (se cerró o cambió a otro estatus)</label>
-        <label id="vig-obs-label"><input type="checkbox" name="leerObservaciones" checked>Leer las Observaciones Portal (comentarios de GNP) de cada trámite abierto</label>
-      </fieldset>
+      <p class="hint" style="margin:6px 0 10px;padding:8px 12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;color:#1e3a8a">
+        🔔 <strong>Aviso automático activo:</strong> te notificaremos cada vez que un trámite cambie de estatus, tenga nuevos comentarios/observaciones o entre uno nuevo.
+      </p>
       <div id="vig-equipo-wrap" class="vig-equipo-wrap">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
           <span class="vig-equipo-titulo" style="margin:0">👥 Responsables del equipo para recibir alertas (correo + WhatsApp ligados)</span>
@@ -200,12 +187,35 @@
       </div>
       <input type="hidden" name="correos">
       <input type="hidden" name="whatsapp">
-      <div class="fields">
-        <label class="vig-campo-avanzado">Solo clave de agente<input name="claveAgente" inputmode="numeric" maxlength="10" placeholder="Todas"><small>Opcional, 10 dígitos.</small></label>
-      </div>
-      <label class="vig-ots vig-campo-avanzado">Seguimiento puntual: solo estas OT<textarea name="ots" rows="2" placeholder="26O27G5338, 26N13V4332"></textarea><small>Opcional. Si escribes OT, la regla solo vigila esos trámites específicos (máximo 20). Puedes quitar cada OT cuando termine.</small></label>
-      <label class="vig-activa vig-campo-avanzado"><input type="checkbox" name="autoPausarTerminados" checked>Dar de baja / pausar automáticamente la regla cuando todas sus OT queden TERMINADAS, CANCELADAS o RECHAZADAS</label>
-      <label class="vig-activa"><input type="checkbox" name="activa" checked>Regla activa</label>
+
+      <details class="vig-avanzado-details">
+        <summary>⚙️ Filtros avanzados opcionales (estatus específicos, fecha, clave de agente u OT puntual)</summary>
+        <div style="margin-top:10px">
+          <div class="fields">
+            <label class="vig-campo-avanzado">Registrados desde<input name="fechaDesde" type="date"></label>
+            <label class="vig-campo-avanzado">Solo clave de agente<input name="claveAgente" inputmode="numeric" maxlength="10" placeholder="Todas"><small>Opcional, 10 dígitos.</small></label>
+          </div>
+          <fieldset class="vig-estatus vig-campo-avanzado"><legend>Estatus que disparan aviso</legend><div id="vig-estatus"></div>
+            <div class="vig-estatus-atajos">
+              <button type="button" class="secondary" id="vig-abiertos">Solo abiertos</button>
+              <button type="button" class="secondary" id="vig-todos-estatus">Todos los estatus</button>
+              <button type="button" class="secondary" id="vig-solo-activada">Solo ACTIVADA + EN PROCESO</button>
+            </div>
+          </fieldset>
+          <fieldset class="vig-avisar vig-campo-avanzado"><legend>Eventos que generan aviso</legend>
+            <label><input type="checkbox" name="avisar" value="nuevos" checked>Aparezca un trámite nuevo</label>
+            <label><input type="checkbox" name="avisar" value="estatus" checked>Cambie el estatus</label>
+            <label><input type="checkbox" name="avisar" value="observaciones" checked>GNP agregue un comentario / observación</label>
+            <label><input type="checkbox" name="avisar" value="compromiso" checked>Cambie la fecha compromiso</label>
+            <label><input type="checkbox" name="avisar" value="salidas" checked>Un trámite salga de la vista (se cerró o cambió a otro estatus)</label>
+            <label id="vig-obs-label"><input type="checkbox" name="leerObservaciones" checked>Leer las Observaciones Portal (comentarios de GNP)</label>
+          </fieldset>
+          <label class="vig-ots vig-campo-avanzado">Seguimiento puntual: solo estas OT<textarea name="ots" rows="2" placeholder="26O27G5338, 26N13V4332"></textarea><small>Opcional. Si escribes OT, la regla solo vigila esos trámites específicos (máximo 20).</small></label>
+          <label class="vig-activa vig-campo-avanzado"><input type="checkbox" name="autoPausarTerminados" checked>Pausar automáticamente la regla cuando todas sus OT queden TERMINADAS, CANCELADAS o RECHAZADAS</label>
+        </div>
+      </details>
+
+      <label class="vig-activa" style="margin-top:10px"><input type="checkbox" name="activa" checked>Regla activa</label>
       <div class="vig-acciones"><button type="submit">Guardar regla</button><button type="button" class="secondary" id="vig-cancelar">Cancelar</button></div>
     </form>
 
