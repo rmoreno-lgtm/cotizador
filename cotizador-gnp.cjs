@@ -18,12 +18,31 @@ async function iniciarSesion(page, env) {
     throw new Error('No se pudo iniciar sesión en GNP. Verifica las credenciales, la conexión y los selectores GNP_USERNAME_SELECTOR, GNP_PASSWORD_SELECTOR y GNP_SUBMIT_SELECTOR en Railway.');
   }
 }
+async function cerrarOnboardingGnp(page) {
+  if (!page || typeof page.locator !== 'function') return;
+  for (let i = 0; i < 3; i++) {
+    const overlay = page.locator('.cdk-overlay-container .cdk-global-overlay-wrapper:visible');
+    if (await overlay.count().catch(() => 0) === 0) return;
+    const btn = overlay.locator('button:has-text("close"), button:has-text("Cerrar"), button:has-text("Omitir"), button:has-text("Saltar"), button:has-text("Entendido"), button[aria-label*="cerrar" i], button[aria-label*="close" i], [class*="close" i]').first();
+    if (await btn.count().catch(() => 0) > 0) {
+      await btn.click({ timeout: 2000 }).catch(() => {});
+    } else {
+      await page.keyboard?.press?.('Escape').catch(() => {});
+      await page.locator('.cdk-overlay-container .cdk-overlay-backdrop:visible').first().click({ force: true, timeout: 1500 }).catch(() => {});
+    }
+    await page.waitForTimeout?.(300).catch(() => {});
+  }
+}
+
 async function cotizarEnPagina(page, solicitud, destino) {
   const datos={...solicitud,familiares:solicitud.familiares.map(f=>({...f}))};
+    await cerrarOnboardingGnp(page);
     await page.getByRole('button').filter({ hasText: 'menu' }).click();
     await page.getByRole('link', { name: 'Cotiza y Emite' }).click();
     await page.getByRole('button').filter({ hasText: 'close' }).click();
+    await cerrarOnboardingGnp(page);
     await page.getByText('GMM').click();
+    await cerrarOnboardingGnp(page);
     await page.getByText('Cotizador GMM Tarifa Actual').click();
     const frame = page.locator('#inlineFrameExample').contentFrame();
     await frame.getByRole('button', { name: 'Fuerza Productora Regular' }).click();
