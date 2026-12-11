@@ -22,8 +22,8 @@ async function cerrarOnboardingGnp(page) {
   if (!page || typeof page.locator !== 'function') return;
   for (let i = 0; i < 3; i++) {
     const overlay = page.locator('.cdk-overlay-container .cdk-global-overlay-wrapper:visible');
-    if (await overlay.count().catch(() => 0) === 0) return;
-    const btn = overlay.locator('button:has-text("close"), button:has-text("Cerrar"), button:has-text("Omitir"), button:has-text("Saltar"), button:has-text("Entendido"), button[aria-label*="cerrar" i], button[aria-label*="close" i], [class*="close" i]').first();
+    if (await overlay.count().catch(() => 0) === 0) break;
+    const btn = overlay.locator('button:has-text("close"), button:has-text("Cerrar"), button:has-text("Omitir"), button:has-text("Saltar"), button:has-text("Entendido"), button[aria-label*="cerrar" i], button[aria-label*="close" i], mat-icon:has-text("close"), [class*="close" i]').first();
     if (await btn.count().catch(() => 0) > 0) {
       await btn.click({ timeout: 2000 }).catch(() => {});
     } else {
@@ -32,6 +32,18 @@ async function cerrarOnboardingGnp(page) {
     }
     await page.waitForTimeout?.(300).catch(() => {});
   }
+  // Si el modal de Onboarding/tutorial de GNP sigue interceptando clics, lo ocultamos del DOM
+  await page.evaluate?.(() => {
+    const cont = document.querySelector('.cdk-overlay-container');
+    if (!cont) return;
+    for (const el of cont.querySelectorAll('.cdk-global-overlay-wrapper, .cdk-overlay-backdrop')) {
+      const html = el.innerHTML || '';
+      if (/Onboarding|tutorial|containerImgVideo|escritoriosvirtuales/i.test(html) || el.classList.contains('cdk-overlay-backdrop')) {
+        el.style.display = 'none';
+        el.style.pointerEvents = 'none';
+      }
+    }
+  }).catch(() => {});
 }
 
 async function cotizarEnPagina(page, solicitud, destino) {
@@ -45,6 +57,8 @@ async function cotizarEnPagina(page, solicitud, destino) {
     await cerrarOnboardingGnp(page);
     await page.getByText('Cotizador GMM Tarifa Actual').click();
     const frame = page.locator('#inlineFrameExample').contentFrame();
+    await frame.getByRole('button', { name: 'Fuerza Productora Regular' }).waitFor({ state: 'visible' });
+    await cerrarOnboardingGnp(page);
     await frame.getByRole('button', { name: 'Fuerza Productora Regular' }).click();
     await frame.getByRole('menuitem', { name: 'Planes Individuales', exact: true }).click();
 
