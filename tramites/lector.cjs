@@ -222,9 +222,14 @@ async function elegir(marco,etiqueta,opcion) {
     await marco.locator('.cdk-overlay-backdrop').first().click({timeout:1000}).catch(()=>{});
   }
   await selector.scrollIntoViewIfNeeded().catch(()=>{});
-  await selector.click();
+  await selector.click({timeout:8000}).catch(async()=>{
+    await marco.locator('.cdk-overlay-backdrop').first().click({force:true,timeout:1000}).catch(()=>{});
+    await selector.click({force:true,timeout:8000});
+  });
   const op=marco.locator('mat-option').filter({hasText:patron}).or(marco.getByRole('option',{name:patron}));
-  await op.first().click();
+  await op.first().click({timeout:8000}).catch(async()=>{
+    await op.first().click({force:true,timeout:8000});
+  });
   await marco.locator('.cdk-overlay-backdrop').click({timeout:1000}).catch(()=>{});
 }
 
@@ -265,14 +270,22 @@ async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas',tip
     }
   } else if(seccion==='vida') {
     if(tipoConsulta){
+      informar('Filtro Tipo de consulta');
       await elegir(marco,'Tipo de consulta',tipoConsulta);
       await pausa(400);
     } else {
+      informar('Filtro Estatus Vida');
       await elegir(marco,'Estatus',estatus==='Todas'?/^\s*(todas|todos)\s*$/i:estatus);
     }
   }
   if(seccion==='gmm' || seccion==='vida'){
-    await marco.getByRole('button',{name:/^\s*buscar\s*$/i}).first().click();
+    informar('Botón Buscar');
+    const btnBuscar=marco.getByRole('button',{name:/^\s*buscar\s*$/i}).first();
+    await btnBuscar.click({timeout:10000}).catch(async()=>{
+      await cerrarOnboardingGnp(marco.page()).catch(()=>{});
+      await marco.locator('.cdk-overlay-backdrop').first().click({force:true,timeout:1000}).catch(()=>{});
+      await btnBuscar.click({force:true,timeout:10000});
+    });
     informar('Búsqueda');
     if(tipoConsulta)await pausa(2500);
   } else {
@@ -357,7 +370,13 @@ async function leerObservaciones(page,marco,ot,seccion='gmm') {
 }
 
 // Lee las secciones pedidas. pedidos: {gmm:{fechaDesde,observaciones:boolean}, vida:{fechaDesde}}
-const primeraLinea=error=>String(error?.message || error || '').split('\n')[0].replace(/https?:\/\/\S+/g,'[url]').slice(0,180);
+const primeraLinea=error=>{
+  const raw=String(error?.message || error || '').replace(/https?:\/\/\S+/g,'[url]');
+  const lines=raw.split('\n').map(l=>l.trim()).filter(Boolean);
+  const head=lines[0] || '';
+  const waitLine=lines.find(l=>/^-\s*waiting for /i.test(l) || /intercepts pointer events/i.test(l));
+  return (waitLine?head+' ('+waitLine.replace(/^-\s*/,'')+')':head).slice(0,220);
+};
 
 // Lee las secciones pedidas. pedidos: {gmm:{fechaDesde,observaciones:boolean}, vida:{fechaDesde}}
 // opciones.captura: ruta donde guardar una captura de pantalla si algo falla.
