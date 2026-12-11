@@ -151,6 +151,7 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
       }
     } catch(causa) {
       syncError=causa instanceof ConsultaIncompleta?causa.message:'No se pudo sincronizar con GNP.';
+      console.warn('Sync GNP falló:',syncError);
     } finally {syncEnCurso=false;}
   }
 
@@ -180,6 +181,7 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
     const zona=env.AVISOS_ZONA_HORARIA || 'America/Monterrey';
     const portalBase=(env.PORTAL_BASE_URL || 'https://portal.quillum.com').replace(/\/$/,'');
     let ultimoAutoSync=0;
+    let reintentoPendienteEn=0;
     const revisarPendientesPortal=async()=>{
       if(syncEnCurso)return;
       const {dia,hora}=partesLocales(new Date(),zona);
@@ -210,14 +212,26 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
         const enHorarioHabil=(dia>=1 && dia<=5 && hora>=lvDesde && hora<lvHasta) ||
           (sabActivo && dia===6 && hora>=sabDesde && hora<sabHasta);
         if(!enHorarioHabil)return;
-        if((Date.now()-ultimoAutoSync)<intervalMin*60000)return;
-        ultimoAutoSync=Date.now();
-        console.log('Auto-sync Portal GNP ejecutando ('+ramos+', cada '+intervalMin+' min)');
+        const ahora=Date.now();
+        const tocaPorReintento=reintentoPendienteEn>0 && ahora>=reintentoPendienteEn;
+        const tocaPorFrecuencia=(ahora-ultimoAutoSync)>=intervalMin*60000;
+        if(!tocaPorReintento && !tocaPorFrecuencia)return;
+        console.log('Auto-sync Portal GNP ejecutando ('+ramos+', '+(tocaPorReintento?'reintento 15 min':'cada '+intervalMin+' min')+')');
         syncEnCurso=true;
         syncError=null;
         syncProgreso=[];
-        void ejecutarSync(seccionesSync,fechaDesde,true);
-      } catch(e) {console.warn('Auto-sync Portal GNP error:',e?.message || e);}
+        await ejecutarSync(seccionesSync,fechaDesde,true);
+        if(syncError){
+          reintentoPendienteEn=Date.now()+15*60000;
+          console.warn('Auto-sync Portal GNP reprogramado en 15 min por error:',syncError);
+        }else{
+          ultimoAutoSync=Date.now();
+          reintentoPendienteEn=0;
+        }
+      } catch(e) {
+        reintentoPendienteEn=Date.now()+15*60000;
+        console.warn('Auto-sync Portal GNP error (reintento en 15 min):',e?.message || e);
+      }
     };
     setTimeout(()=>{void revisarPendientesPortal();},60*1000).unref?.();
     const timer=setInterval(()=>{void revisarPendientesPortal();},2*60*1000);

@@ -186,8 +186,17 @@
     if(estEl){
       const act=snapshotEstado?.snapshot?.consultadoEn?fecha(snapshotEstado.snapshot.consultadoEn):'Sin sincronizar aún';
       const msgCurso=snapshotEstado?.enCurso?' · 🔄 Actualizando desde GNP: '+(snapshotEstado.progreso?.at(-1) || 'iniciando...'):'';
-      const errMsg=snapshotEstado?.error?' · ⚠️ '+snapshotEstado.error:'';
-      estEl.textContent='Última lectura de GNP: '+act+' · Mostrando '+filtrados.length+' de '+todos.length+' trámites'+msgCurso+errMsg;
+      const secErrs=Object.entries(snapshotEstado?.snapshot?.secciones||{})
+        .filter(([,s])=>s&&s.ok===false&&s.error)
+        .map(([k,s])=>k+': '+s.error);
+      const errTexto=snapshotEstado?.error||(secErrs.length?secErrs.join(' | '):'');
+      const errMsg=errTexto?' · ⚠️ '+errTexto:'';
+      let extraInfo='';
+      if(!todos.length&&!errTexto&&snapshotEstado?.snapshot?.consultadoEn){
+        const totalBruto=Object.values(snapshotEstado.snapshot.secciones||{}).reduce((acc,s)=>acc+((s&&Array.isArray(s.tramites))?s.tramites.length:0),0);
+        if(totalBruto>0)extraInfo=' ('+totalBruto+' de Nuevo Negocio en portal.quillum.com)';
+      }
+      estEl.textContent='Última lectura de GNP: '+act+' · Mostrando '+filtrados.length+' de '+todos.length+' trámites'+extraInfo+msgCurso+errMsg;
     }
 
     const total=filtrados.length;

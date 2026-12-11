@@ -188,4 +188,4 @@ async function cotizar(solicitud,destino,env=process.env) {
   const sesion=await crearSesion(env);
   try{return await sesion.cotizar(solicitud,destino);}finally{await sesion.cerrar();}
 }
-module.exports={cotizar,iniciarSesion,crearSesion,cotizarEnPagina};
+module.exports={cotizar,iniciarSesion,crearSesion,cotizarEnPagina,cerrarOnboardingGnp};

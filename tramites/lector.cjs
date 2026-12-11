@@ -5,7 +5,7 @@
 //   En GMM, doble clic en la OT abre el detalle (wf-da.gnp.com.mx) con «Observaciones Portal».
 // Nunca se pulsan Agregar, Turnar ni Salir.
 const {chromium}=require('playwright');
-const {iniciarSesion}=require('../cotizador-gnp.cjs');
+const {iniciarSesion,cerrarOnboardingGnp}=require('../cotizador-gnp.cjs');
 const {ConsultaIncompleta}=require('./portal.cjs');
 const {esAbierto,normalizar}=require('./reglas.cjs');
 
@@ -357,11 +357,12 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
     const contexto=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:false,locale:'es-MX',timezoneId:'America/Monterrey'});
     page=await contexto.newPage();
     page.setDefaultTimeout(20000);
-    try {await iniciarSesion(page,env);}
+    try {await iniciarSesion(page,env);await cerrarOnboardingGnp(page);}
     catch {await capturar();throw new ConsultaIncompleta('No se pudo iniciar sesión en GNP (credenciales, reCAPTCHA o cambio en la pantalla de acceso).');}
     informar('Sesión iniciada');
     for(const [seccion,pedido] of Object.entries(pedidos)){
       try {
+        await cerrarOnboardingGnp(page);
         let marco=await abrirConsulta(page,seccion,informar);
         let tramites=await buscarYLeer(marco,seccion,pedido.fechaDesde,informar);
         const avisosLectura=[];
