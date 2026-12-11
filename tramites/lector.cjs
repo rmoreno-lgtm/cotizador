@@ -298,7 +298,20 @@ async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas',tip
     let nuevos=0;
     for(const celdas of d.filas){
       const t=mapearFila(seccion,encabezados,celdas);
-      if(t.ot && !vistos.has(t.ot)){vistos.set(t.ot,t);nuevos++;}
+      if(!t.ot)continue;
+      const otKey=String(t.ot).trim().toUpperCase().replace(/^0+(?=\d)/,'');
+      if(!vistos.has(otKey)){
+        vistos.set(otKey,t);
+        nuevos++;
+      } else {
+        const prev=vistos.get(otKey);
+        const puntaje=x=>{
+          const e=normalizar(x?.estatus);
+          const p=String(x?.poliza || '').trim();
+          return (/emitid|terminad/.test(e)?30:/activad|proceso|firmad/.test(e)?20:10)+(p && !/^9900\d{6,}$/.test(p)?5:0);
+        };
+        if(puntaje(t)>puntaje(prev))vistos.set(otKey,t);
+      }
     }
     if(!nuevos && pagina>0)break;
     const firma=JSON.stringify(d.filas[0] || []);
