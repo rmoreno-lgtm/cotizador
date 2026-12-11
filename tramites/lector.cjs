@@ -168,6 +168,7 @@ async function abrirConsulta(page,seccion,informar) {
   }
   const ruta=RUTAS[seccion];
   await page.goto(PORTAL+'/home/servicios',{waitUntil:'domcontentloaded'});
+  await cerrarOnboardingGnp(page);
   const pestanas=page.locator('.mat-mdc-tab-labels [role="tab"], .mat-mdc-tab-labels .mat-mdc-tab');
   await esperar(async()=>await pestanas.count()>=4,'No se encontraron las pestañas de Servicios asistidos.');
   informar('Servicios asistidos');
@@ -213,11 +214,15 @@ async function elegir(marco,etiqueta,opcion) {
   },etiqueta);
   if(indice<0)throw new ConsultaIncompleta('No se encontró el filtro «'+etiqueta+'» en la consulta de GNP.');
   const selector=marco.locator('mat-select').nth(indice);
+  const patron=opcion instanceof RegExp?opcion:new RegExp('^\\s*'+String(opcion).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$','i');
+  const valorActual=await selector.innerText().catch(()=>'');
+  if(patron.test(valorActual.trim()))return;
+  await cerrarOnboardingGnp(marco.page()).catch(()=>{});
   if(await marco.locator('.cdk-overlay-backdrop').count()){
     await marco.locator('.cdk-overlay-backdrop').first().click({timeout:1000}).catch(()=>{});
   }
+  await selector.scrollIntoViewIfNeeded().catch(()=>{});
   await selector.click();
-  const patron=opcion instanceof RegExp?opcion:new RegExp('^\\s*'+String(opcion).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$','i');
   const op=marco.locator('mat-option').filter({hasText:patron}).or(marco.getByRole('option',{name:patron}));
   await op.first().click();
   await marco.locator('.cdk-overlay-backdrop').click({timeout:1000}).catch(()=>{});
@@ -263,7 +268,7 @@ async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas',tip
       await elegir(marco,'Tipo de consulta',tipoConsulta);
       await pausa(400);
     } else {
-      await elegir(marco,'Estatus',estatus==='Todas'?'TODAS':estatus);
+      await elegir(marco,'Estatus',estatus==='Todas'?/^\s*(todas|todos)\s*$/i:estatus);
     }
   }
   if(seccion==='gmm' || seccion==='vida'){
