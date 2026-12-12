@@ -189,14 +189,14 @@ async function refrescar() {
         tdCliente.append(errDiv);
       }
 
-      const tdEstatus=document.createElement('td');
+      const tdEstatus=document.createElement('td');tdEstatus.style.cssText='white-space:nowrap;width:1%';
       const estSpan=document.createElement('span');estSpan.className='estado estado-'+j.estado;
       estSpan.textContent=({pendiente:'En cola',procesando:'Procesando',completada:'Completada',error:'Revisar'})[j.estado];
       const sub=document.createElement('div');sub.className='gmm-cli-sub';
-      sub.textContent=(j.resultado?.folio?'Folio '+j.resultado.folio+' · ':'')+fechaHistorial(j.creadaEn);
+      sub.textContent=fechaHistorial(j.creadaEn);
       tdEstatus.append(estSpan,sub);
 
-      const tdPrima=document.createElement('td');tdPrima.style.whiteSpace='nowrap';
+      const tdPrima=document.createElement('td');tdPrima.style.cssText='white-space:nowrap;width:1%';
       if(moneda(j.resultado?.totalAnual)!==null){
         const p=document.createElement('span');p.className='prima-historial';p.style.fontSize='14px';p.textContent=moneda(j.resultado.totalAnual);tdPrima.append(p);
       }else if(j.solicitud?.compararAlta&&j.resultado?.opciones?.length===2){
@@ -206,21 +206,21 @@ async function refrescar() {
         tdPrima.textContent='—';
       }
 
-      const tdPdf=document.createElement('td');
+      const tdPdf=document.createElement('td');tdPdf.style.cssText='text-align:center;white-space:nowrap;width:1%';
       if(j.estado==='completada'){
         const esComp=j.solicitud?.modalidad==='comparativo';
         const btnDesc=document.createElement('a');btnDesc.className='btn-pdf';
-        btnDesc.style.cssText='display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:6px;background:#0a3052;color:#fff;text-decoration:none;font-weight:700;font-size:11px;white-space:nowrap';
-        btnDesc.textContent='📥 Descargar';
+        btnDesc.style.cssText='display:inline-flex;align-items:center;justify-content:center;padding:5px 8px;border-radius:6px;background:#0a3052;color:#fff;text-decoration:none;font-size:13px;line-height:1';
+        btnDesc.textContent='📥';
+        btnDesc.title=esComp?'Descargar Comparativo QUILLUM':'Descargar Propuesta QUILLUM';
+        btnDesc.setAttribute('aria-label',btnDesc.title);
         btnDesc.href='/api/jobs/'+j.id+'/files/propuesta'+(esComp?'':'?diseno=unificado&msi=3');
-        const tipoLbl=document.createElement('div');tipoLbl.className='gmm-cli-sub';
-        tipoLbl.textContent=esComp?'Comparativo QUILLUM':'Propuesta QUILLUM';
-        tdPdf.append(btnDesc,tipoLbl);
+        tdPdf.append(btnDesc);
       }else{
         tdPdf.textContent='—';
       }
 
-      const tdAcc=document.createElement('td');
+      const tdAcc=document.createElement('td');tdAcc.style.cssText='white-space:nowrap;width:1%';
       const acciones=document.createElement('div');acciones.className='acciones';
       const btnDet=document.createElement('button');btnDet.type='button';btnDet.className='btn-det';btnDet.textContent='🔍 Detalle';btnDet.onclick=()=>abrirDetalleModal(j);
       acciones.append(btnDet);
