@@ -53,7 +53,7 @@ async function cotizarEnPagina(page, solicitud, destino) {
     await page.getByRole('link', { name: 'Cotiza y Emite' }).click();
     await page.getByRole('button').filter({ hasText: 'close' }).click();
     await cerrarOnboardingGnp(page);
-    await page.getByText('GMM').click();
+    await page.locator('#cye_gmm').or(page.getByRole('tab', { name: /^\s*GMM\s*$/i })).first().click();
     await cerrarOnboardingGnp(page);
     await page.getByText('Cotizador GMM Tarifa Actual').click();
     const frame = page.locator('#inlineFrameExample').contentFrame();
