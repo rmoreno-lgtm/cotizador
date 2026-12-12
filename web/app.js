@@ -105,7 +105,7 @@ async function refrescar() {
     const tabla=document.createElement('table');tabla.className='gmm-tabla';
     const thead=document.createElement('thead');
     const trh=document.createElement('tr');
-    for(const t of ['Cliente','Prima anual','PDF','Acciones']){
+    for(const t of ['Cliente','Estatus','Prima anual','PDF','Acciones']){
       const th=document.createElement('th');th.textContent=t;trh.append(th);
     }
     thead.append(trh);tabla.append(thead);
@@ -182,11 +182,19 @@ async function refrescar() {
       const tr=document.createElement('tr');
       const tdCliente=document.createElement('td');
       const nom=document.createElement('span');nom.className='gmm-cli-nombre';nom.textContent=j.nombre;
+      tdCliente.append(nom);
+      if(j.error){
+        const errDiv=document.createElement('div');errDiv.className='gmm-cli-sub';errDiv.style.color='#9a3412';
+        errDiv.textContent='⚠️ '+j.error.slice(0,70);
+        tdCliente.append(errDiv);
+      }
+
+      const tdEstatus=document.createElement('td');
       const estSpan=document.createElement('span');estSpan.className='estado estado-'+j.estado;
       estSpan.textContent=({pendiente:'En cola',procesando:'Procesando',completada:'Completada',error:'Revisar'})[j.estado];
       const sub=document.createElement('div');sub.className='gmm-cli-sub';
-      sub.textContent=fechaHistorial(j.creadaEn)+(j.resultado?.folio?' · Folio '+j.resultado.folio:'')+(j.error?' · ⚠️ '+j.error.slice(0,60):'');
-      tdCliente.append(nom,estSpan,sub);
+      sub.textContent=(j.resultado?.folio?'Folio '+j.resultado.folio+' · ':'')+fechaHistorial(j.creadaEn);
+      tdEstatus.append(estSpan,sub);
 
       const tdPrima=document.createElement('td');tdPrima.style.whiteSpace='nowrap';
       if(moneda(j.resultado?.totalAnual)!==null){
@@ -199,19 +207,18 @@ async function refrescar() {
       }
 
       const tdPdf=document.createElement('td');
-      const pdfAcc=document.createElement('div');pdfAcc.className='acciones';
       if(j.estado==='completada'){
-        if(j.solicitud?.modalidad==='comparativo'){
-          const a=document.createElement('a');a.className='btn-pdf';a.href='/api/jobs/'+j.id+'/files/propuesta';a.textContent='📥 Comparativo QUILLUM';pdfAcc.append(a);
-        }else{
-          const btnDesc=document.createElement('a');btnDesc.className='btn-pdf';btnDesc.textContent='📥 Propuesta QUILLUM';
-          btnDesc.href='/api/jobs/'+j.id+'/files/propuesta?diseno=unificado&msi=3';
-          pdfAcc.append(btnDesc);
-        }
+        const esComp=j.solicitud?.modalidad==='comparativo';
+        const btnDesc=document.createElement('a');btnDesc.className='btn-pdf';
+        btnDesc.style.cssText='display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:6px;background:#0a3052;color:#fff;text-decoration:none;font-weight:700;font-size:11px;white-space:nowrap';
+        btnDesc.textContent='📥 Descargar';
+        btnDesc.href='/api/jobs/'+j.id+'/files/propuesta'+(esComp?'':'?diseno=unificado&msi=3');
+        const tipoLbl=document.createElement('div');tipoLbl.className='gmm-cli-sub';
+        tipoLbl.textContent=esComp?'Comparativo QUILLUM':'Propuesta QUILLUM';
+        tdPdf.append(btnDesc,tipoLbl);
       }else{
-        pdfAcc.textContent='—';
+        tdPdf.textContent='—';
       }
-      tdPdf.append(pdfAcc);
 
       const tdAcc=document.createElement('td');
       const acciones=document.createElement('div');acciones.className='acciones';
@@ -232,7 +239,7 @@ async function refrescar() {
         acciones.append(borrar);
       }
       tdAcc.append(acciones);
-      tr.append(tdCliente,tdPrima,tdPdf,tdAcc);
+      tr.append(tdCliente,tdEstatus,tdPrima,tdPdf,tdAcc);
       tbody.append(tr);
     }
     tabla.append(tbody);wrap.append(tabla);
