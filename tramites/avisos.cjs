@@ -116,4 +116,4 @@ async function enviarAviso(env, regla, aviso, hacerFetch = fetch) {
   return resultado;
 }
 
-module.exports = { canales, enviarAviso, enviarCorreo, enviarWhatsapp };
+module.exports = { canales, enviarAviso, enviarCorreo, enviarWhatsapp, enviarPorPortalRelay };

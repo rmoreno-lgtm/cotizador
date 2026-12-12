@@ -164,6 +164,35 @@ async function refrescar() {
       }
       cuerpo.append(detalleSolicitud(j,true));
       if(j.estado==='completada'){
+        const sendBox=document.createElement('div');sendBox.className='fp-selector-box';
+        sendBox.style.marginTop='12px';
+        const sh=document.createElement('div');sh.style.cssText='font-weight:700;font-size:13px;color:#0a3052;margin-bottom:8px';
+        sh.textContent='📤 Enviar propuesta al cliente (usa tu machote de ⚙️)';
+        const rowIn=document.createElement('div');rowIn.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px';
+        const inEmail=document.createElement('input');inEmail.type='email';inEmail.placeholder='correo@cliente.com';inEmail.style.cssText='margin:0;padding:7px 9px;font-size:12px';
+        const inWa=document.createElement('input');inWa.type='tel';inWa.placeholder='WhatsApp 10 dígitos (ej. 8180202414)';inWa.style.cssText='margin:0;padding:7px 9px;font-size:12px';
+        rowIn.append(inEmail,inWa);
+        const btnSend=document.createElement('button');btnSend.type='button';btnSend.textContent='✉️ / 📱 Enviar ahora';
+        btnSend.style.cssText='margin-top:8px;padding:8px 14px;font-size:12px';
+        const sendStatus=document.createElement('span');sendStatus.className='hint';sendStatus.style.marginLeft='8px';
+        btnSend.onclick=async()=>{
+          if(!inEmail.value.trim() && !inWa.value.trim()){sendStatus.textContent='Escribe un correo o WhatsApp.';return;}
+          btnSend.disabled=true;sendStatus.textContent='Enviando…';
+          try{
+            const fpChk=cuerpo.querySelector('input[type=checkbox]')?.checked||false;
+            const msiVal=cuerpo.querySelectorAll('select')[1]?.value??'3';
+            const estVal=cuerpo.querySelectorAll('select')[2]?.value||'19';
+            const nivVals=[...cuerpo.querySelectorAll('input[type=checkbox]')].slice(1).filter(c=>c.checked).map(c=>c.value);
+            const r=await api('/api/jobs/'+j.id+'/enviar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+              email:inEmail.value.trim(),whatsapp:inWa.value.trim(),formasPago:fpChk,msi:msiVal,estadoHosp:estVal,
+              nivelesHosp:nivVals.length?nivVals.join(','):'none'
+            })});
+            sendStatus.textContent='✅ Enviado'+(r.emails?.length?' por correo':'')+(r.whatsapp?' por WhatsApp':'')+'.';
+          }catch(e){sendStatus.textContent='⚠️ '+e.message;}
+          finally{btnSend.disabled=false;}
+        };
+        sendBox.append(sh,rowIn,btnSend,sendStatus);
+        cuerpo.append(sendBox);
         const gnpWrap=document.createElement('div');gnpWrap.style.cssText='margin-top:12px;display:flex;gap:8px;flex-wrap:wrap';
         const gnpLinks=j.solicitud?.modalidad==='comparativo'
           ? j.solicitud.opciones.map((_,i)=>['gnp-'+(i+1),'📄 PDF Original GNP (Opción '+(i+1)+')'])
@@ -199,9 +228,15 @@ async function refrescar() {
       const tdPrima=document.createElement('td');tdPrima.style.cssText='white-space:nowrap;width:1%';
       if(moneda(j.resultado?.totalAnual)!==null){
         const p=document.createElement('span');p.className='prima-historial';p.style.fontSize='14px';p.textContent=moneda(j.resultado.totalAnual);tdPrima.append(p);
-      }else if(j.solicitud?.compararAlta&&j.resultado?.opciones?.length===2){
-        const delta=j.resultado.opciones[1].totalAnual-j.resultado.opciones[0].totalAnual;
-        tdPrima.textContent='Dif. '+moneda(Math.abs(delta));
+      }else if(Array.isArray(j.resultado?.opciones) && j.resultado.opciones.length){
+        const montos=j.resultado.opciones.map(o=>Number(o.totalAnual)).filter(Number.isFinite);
+        if(montos.length){
+          const minM=Math.min(...montos), maxM=Math.max(...montos);
+          const p=document.createElement('span');p.className='prima-historial';p.style.fontSize='13px';p.textContent='Desde '+moneda(minM);
+          const subP=document.createElement('div');subP.className='gmm-cli-sub';
+          subP.textContent=montos.length+' opc.'+(maxM>minM?' · hasta '+moneda(maxM):'');
+          tdPrima.append(p,subP);
+        }else{tdPrima.textContent='—';}
       }else{
         tdPrima.textContent='—';
       }
@@ -292,7 +327,27 @@ $('gmm-confirmar').onclick=async()=>{
   }catch(e){estadoEnvio('No se pudo enviar: '+e.message);aviso(e.message);}finally{enviando=false;$('enviar').disabled=false;$('gmm-confirmar').disabled=false;$('gmm-cancelar').disabled=false;$('gmm-cerrar-modal').disabled=false;$('gmm-revision').removeAttribute('aria-busy');}
 };
 $('gmm-recargar').onclick=()=>iniciarGmm();
-async function cargarConfig(){const c=await api('/api/config');configComparativo=c;opciones('deducible',c.deducibles,'32000');opciones('tabulador',c.tabuladores,'D');opciones('acceso',c.accesos,'Amplio');$('config-text').textContent=(c.logo?'Logo cargado. ':'Falta cargar el logo. ')+(c.gnpConfigurado?'Credenciales de GNP configuradas; el acceso se comprobará al cotizar.':'Faltan las credenciales de GNP; puedes probar con un PDF existente.')+' '+c.nota;if(!c.logo){$('configuracion').hidden=false;$('configuracion').open=true;}}
+async function cargarConfig(){
+  const c=await api('/api/config');configComparativo=c;opciones('deducible',c.deducibles,'32000');opciones('tabulador',c.tabuladores,'D');opciones('acceso',c.accesos,'Amplio');
+  $('config-text').textContent=(c.logo?'Logo cargado. ':'Falta cargar el logo. ')+(c.gnpConfigurado?'Credenciales de GNP configuradas; el acceso se comprobará al cotizar.':'Faltan las credenciales de GNP; puedes probar con un PDF existente.')+' '+c.nota;
+  if(!c.logo){$('configuracion').hidden=false;$('configuracion').open=true;}
+  try{
+    const m=await api('/api/gmm/machotes');
+    if($('machote-asunto'))$('machote-asunto').value=m.correoAsunto||'';
+    if($('machote-correo'))$('machote-correo').value=m.correoCuerpo||'';
+    if($('machote-wa'))$('machote-wa').value=m.whatsappMensaje||'';
+  }catch{}
+}
+if($('machotes-form'))$('machotes-form').onsubmit=async e=>{
+  e.preventDefault();
+  if($('machotes-estado'))$('machotes-estado').textContent='Guardando…';
+  try{
+    await api('/api/gmm/machotes',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      correoAsunto:$('machote-asunto').value,correoCuerpo:$('machote-correo').value,whatsappMensaje:$('machote-wa').value
+    })});
+    if($('machotes-estado'))$('machotes-estado').textContent='✅ Machotes guardados.';
+  }catch(err){if($('machotes-estado'))$('machotes-estado').textContent='⚠️ '+err.message;}
+};
 if($('btn-gmm-config'))$('btn-gmm-config').onclick=()=>{const d=$('configuracion');if(!d)return;d.hidden=!d.hidden;d.open=!d.hidden;};
 let historialIniciado=false;
 let estadosCatalogo=[];

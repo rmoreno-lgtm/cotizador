@@ -48,6 +48,8 @@ async function crearApp({env=process.env,ejecutor}={}) {
   });
   const firma=p=>crypto.createHmac('sha256',secreto).update(p).digest('base64url');
   require('./hospitales-gnp.cjs').configurarAlmacen(base);
+  const machotesGmm = require('./machotes-gmm.cjs');
+  machotesGmm.configurarMachotes(base);
   const sesionMaster={usuario,nombre:'Administrador',empresa:'QUILLUM',rol:'admin',master:true,permisos:[...SECCIONES_DISPONIBLES]};
   const cookieValida=req=>{
     if(!secretValido)return null;
@@ -142,8 +144,72 @@ async function crearApp({env=process.env,ejecutor}={}) {
     return { archivo, nombreDescarga };
   }
 
+  async function enviarCotizacionCliente(j, opts = {}) {
+    const emailRaw = String(opts.email || '').trim();
+    const waRaw = String(opts.whatsapp || '').trim();
+    const emails = emailRaw ? emailRaw.split(/[,;]+/).map((s) => s.trim()).filter((s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) : [];
+    const waNum = machotesGmm.normalizarWhatsappMx(waRaw);
+    if (!emails.length && !waNum) throw new Error('Indica un correo o un WhatsApp válido (10 dígitos).');
+    const formasPago = opts.formasPago === true || opts.formasPago === '1';
+    const diseno = j.solicitud?.modalidad === 'comparativo' ? '' : (String(opts.diseno || 'unificado'));
+    const msi = opts.msi !== undefined ? String(opts.msi) : '3';
+    const urlBase = dot.firmarPdf(j.id, 'propuesta', formasPago ? '1' : '0', 7 * 86400);
+    if (!urlBase) throw new Error('Falta APP_SECRET para firmar el enlace del PDF.');
+    const u = new URL(urlBase);
+    if (diseno) u.searchParams.set('diseno', diseno);
+    if (msi) u.searchParams.set('msi', msi);
+    if (opts.estadoHosp) u.searchParams.set('estadoHosp', String(opts.estadoHosp));
+    if (opts.nivelesHosp) u.searchParams.set('nivelesHosp', String(opts.nivelesHosp));
+    const urlPdf = u.toString();
+
+    const r = await resumen(j);
+    const primaNum = Number.isFinite(Number(r.resultado?.totalAnual))
+      ? '$' + (Number(r.resultado.totalAnual) / 100).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : 'Ver detalle en PDF';
+    const vars = {
+      nombre: j.solicitud?.nombre || 'Cliente',
+      folio: r.resultado?.folio || 'GNP',
+      prima: primaNum,
+      url: urlPdf,
+    };
+    const m = await machotesGmm.leerMachotes();
+    const asunto = machotesGmm.aplicarVariablesMachote(opts.asunto || m.correoAsunto, vars);
+    const textoCorreo = machotesGmm.aplicarVariablesMachote(opts.mensaje || m.correoCuerpo, vars);
+    const waTexto = machotesGmm.aplicarVariablesMachote(opts.waMensaje || m.whatsappMensaje, vars);
+    const escHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#0a3052;line-height:1.55">
+      <div style="background:#0a3052;color:#fff;padding:16px 20px;border-radius:10px 10px 0 0;border-bottom:4px solid #ef8924">
+        <b style="font-size:16px">QUILLUM · Seguros y Fianzas</b>
+      </div>
+      <div style="padding:20px;border:1px solid #dce5ed;border-top:0;border-radius:0 0 10px 10px;background:#fff">
+        <p style="white-space:pre-line;margin:0 0 16px">${escHtml(textoCorreo)}</p>
+        <p style="margin:16px 0 0"><a href="${escHtml(urlPdf)}" style="display:inline-block;background:#0a3052;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-weight:bold">📄 Descargar Propuesta QUILLUM (PDF)</a></p>
+      </div>
+    </div>`;
+
+    const avisos = require('./tramites/avisos.cjs');
+    const c = avisos.canales(env);
+    if (emails.length && !c.correo) throw new Error('Canal de correo no configurado en Railway.');
+    if (waNum && !c.whatsapp) throw new Error('Canal de WhatsApp no configurado en Railway.');
+
+    const directoCorreo = Boolean(env?.RESEND_API_KEY && env?.AVISOS_CORREO_REMITENTE);
+    const directoWa = Boolean(env?.WHATSAPP_TOKEN && env?.WHATSAPP_PHONE_ID && env?.WHATSAPP_PLANTILLA);
+    if (env?.APP_SECRET && ((emails.length && !directoCorreo) || (waNum && !directoWa))) {
+      await avisos.enviarPorPortalRelay(env, {
+        emails: !directoCorreo ? emails : [],
+        whatsapps: !directoWa && waNum ? [waNum] : [],
+        asunto,
+        html,
+        waTexto,
+      });
+    }
+    if (emails.length && directoCorreo) await avisos.enviarCorreo(env, emails, { asunto, texto: textoCorreo, html });
+    if (waNum && directoWa) await avisos.enviarWhatsapp(env, waNum, waTexto);
+    return { ok: true, emails, whatsapp: waNum || null, urlPdf };
+  }
+
   const dot = require('./dot-api.cjs').registrarDot(app, {
-    base, env, cola, logoPath, secretValido, secreto, resolverArchivoJob
+    base, env, cola, logoPath, secretValido, secreto, resolverArchivoJob, enviarCotizacionCliente
   });
   app.get('/login',(req,res)=>auth(req)?res.redirect('/'):res.sendFile(path.join(__dirname,'web/login.html')));
   const intentos=new Map();
@@ -313,6 +379,15 @@ async function crearApp({env=process.env,ejecutor}={}) {
   app.post('/api/pdf',upload.single('pdf'),(req,res)=>{
     if(!req.file?.buffer.subarray(0,5).equals(Buffer.from('%PDF-')))return res.status(400).json({error:'Adjunta un PDF de GNP válido.'});
     return crear(req,res,'pdf',req.file.buffer);
+  });
+  app.get('/api/gmm/machotes',async(req,res)=>{res.json(await machotesGmm.leerMachotes());});
+  app.put('/api/gmm/machotes',async(req,res)=>{res.json(await machotesGmm.guardarMachotes(req.body||{}));});
+  app.post('/api/jobs/:id/enviar',async(req,res)=>{
+    const j=cola.jobs.get(req.params.id);
+    if(!idValido(req.params.id)||!j)return res.status(404).json({error:'Solicitud no encontrada.'});
+    if(j.estado!=='completada')return res.status(409).json({error:'La cotización aún no está completada.'});
+    try{res.json(await enviarCotizacionCliente(j,req.body||{}));}
+    catch(e){res.status(400).json({error:limpiarError(e,env)});}
   });
   app.post('/api/jobs/:id/retry',async(req,res)=>{
     try{res.status(202).json(await resumen(await cola.reintentar(req.params.id)));}catch(e){res.status(409).json({error:limpiarError(e,env)});}

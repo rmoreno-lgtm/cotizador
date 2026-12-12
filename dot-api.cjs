@@ -3,7 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, resolverArchivoJob }) {
+function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, resolverArchivoJob, enviarCotizacionCliente }) {
   const baseUrl = (env.COTIZADOR_PUBLIC_URL || 'https://cotizador.quillum.com').replace(/\/$/, '');
 
   function firmarPdf(id, tipo, formasPago = '0', ttlSegundos = 86400) {
@@ -35,7 +35,15 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
     }
     const j = cola.jobs.get(id);
     if (!j) return res.status(404).json({ error: 'Cotización no encontrada.' });
-    const resuelto = await resolverArchivoJob(j, tipo, formasPago === '1', String(req.query.diseno || ''));
+    const resuelto = await resolverArchivoJob(
+      j,
+      tipo,
+      formasPago === '1',
+      String(req.query.diseno || ''),
+      String(req.query.estadoHosp || ''),
+      String(req.query.nivelesHosp || ''),
+      String(req.query.msi || '')
+    );
     if (!resuelto) return res.status(404).json({ error: 'Archivo PDF no disponible.' });
     res.download(resuelto.archivo, resuelto.nombreDescarga);
   });
@@ -125,6 +133,30 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
             responses: { '200': { description: 'Detalle de cotización con downloadUrls' } }
           }
         },
+        '/api/dot/jobs/{id}/enviar': {
+          post: {
+            operationId: 'enviarCotizacionCliente',
+            summary: 'Enviar propuesta PDF de Gastos Médicos por WhatsApp y/o Correo usando el machote guardado',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      email: { type: 'string', description: 'Correo del cliente (opcional si envías WhatsApp)' },
+                      whatsapp: { type: 'string', description: 'WhatsApp 10 dígitos del cliente (opcional si envías correo)' },
+                      formasPago: { type: 'boolean', default: false },
+                      msi: { type: 'string', enum: ['', '3', '6', '3-6'], default: '3' }
+                    }
+                  }
+                }
+              }
+            },
+            responses: { '200': { description: 'Resultado del envío por correo y/o WhatsApp' } }
+          }
+        },
         '/api/dot/tramites': {
           get: {
             operationId: 'consultarTramitesGnp',
@@ -173,6 +205,17 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
 
   // Endpoint autenticado para Dot: resumen compacto de trámites digitales y asistidos (GMM y Vida)
   function registrarRutasProtegidasDot() {
+    app.post('/api/dot/jobs/:id/enviar', async (req, res) => {
+      const j = cola.jobs.get(req.params.id);
+      if (!j) return res.status(404).json({ error: 'Cotización no encontrada.' });
+      if (j.estado !== 'completada') return res.status(409).json({ error: 'La cotización aún no está completada.' });
+      try {
+        const out = await enviarCotizacionCliente(j, req.body || {});
+        return res.json(out);
+      } catch (e) {
+        return res.status(400).json({ error: e.message });
+      }
+    });
     app.get('/api/dot/hospitales', async (req, res) => {
       const hosp = require('./hospitales-gnp.cjs');
       const refreshRaw = String(req.query.refresh || '0');
