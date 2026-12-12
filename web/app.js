@@ -129,9 +129,10 @@ async function refrescar() {
           ['mensual','Mensual (+8%): 12 × '+moneda(fp.mensual.porPago)+' (Total '+moneda(fp.mensual.totalAnual)+')']
         ]){const o=document.createElement('option');o.value=k;o.textContent=txt;fpSel.append(o);}
         const msiSel=document.createElement('select');msiSel.style.cssText='width:auto;padding:6px 10px;font-size:13px;margin:0';
-        for(const [k,txt] of [['','Sin nota de MSI'],['3','Nota naranja: 3 MSI'],['6','Nota naranja: 6 MSI'],['3-6','Nota naranja: 3 y 6 MSI']]){
+        for(const [k,txt] of [['3','Nota naranja: 3 MSI (default)'],['3-6','Nota naranja: 3 y 6 MSI'],['6','Nota naranja: 6 MSI'],['','Sin nota de MSI']]){
           const o=document.createElement('option');o.value=k;o.textContent=txt;msiSel.append(o);
         }
+        msiSel.value='3';
         const chkWrap=document.createElement('label');chkWrap.style.cssText='display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:12px;font-weight:600;color:#475569;cursor:pointer';
         const chk=document.createElement('input');chk.type='checkbox';chk.checked=false;chk.style.cssText='width:14px;height:14px;margin:0';
         const hospRow=document.createElement('div');hospRow.style.cssText='display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1';
@@ -204,7 +205,7 @@ async function refrescar() {
           const a=document.createElement('a');a.className='btn-pdf';a.href='/api/jobs/'+j.id+'/files/propuesta';a.textContent='📥 Comparativo QUILLUM';pdfAcc.append(a);
         }else{
           const btnDesc=document.createElement('a');btnDesc.className='btn-pdf';btnDesc.textContent='📥 Propuesta QUILLUM';
-          btnDesc.href='/api/jobs/'+j.id+'/files/propuesta?diseno=unificado';
+          btnDesc.href='/api/jobs/'+j.id+'/files/propuesta?diseno=unificado&msi=3';
           pdfAcc.append(btnDesc);
         }
       }else{
@@ -284,7 +285,8 @@ $('gmm-confirmar').onclick=async()=>{
   }catch(e){estadoEnvio('No se pudo enviar: '+e.message);aviso(e.message);}finally{enviando=false;$('enviar').disabled=false;$('gmm-confirmar').disabled=false;$('gmm-cancelar').disabled=false;$('gmm-cerrar-modal').disabled=false;$('gmm-revision').removeAttribute('aria-busy');}
 };
 $('gmm-recargar').onclick=()=>iniciarGmm();
-async function cargarConfig(){const c=await api('/api/config');configComparativo=c;opciones('deducible',c.deducibles,'32000');opciones('tabulador',c.tabuladores,'D');opciones('acceso',c.accesos,'Amplio');$('config-text').textContent=(c.logo?'Logo cargado. ':'Falta cargar el logo. ')+(c.gnpConfigurado?'Credenciales de GNP configuradas; el acceso se comprobará al cotizar.':'Faltan las credenciales de GNP; puedes probar con un PDF existente.')+' '+c.nota;if(!c.logo)$('configuracion').open=true;}
+async function cargarConfig(){const c=await api('/api/config');configComparativo=c;opciones('deducible',c.deducibles,'32000');opciones('tabulador',c.tabuladores,'D');opciones('acceso',c.accesos,'Amplio');$('config-text').textContent=(c.logo?'Logo cargado. ':'Falta cargar el logo. ')+(c.gnpConfigurado?'Credenciales de GNP configuradas; el acceso se comprobará al cotizar.':'Faltan las credenciales de GNP; puedes probar con un PDF existente.')+' '+c.nota;if(!c.logo){$('configuracion').hidden=false;$('configuracion').open=true;}}
+if($('btn-gmm-config'))$('btn-gmm-config').onclick=()=>{const d=$('configuracion');if(!d)return;d.hidden=!d.hidden;d.open=!d.hidden;};
 let historialIniciado=false;
 let estadosCatalogo=[];
 async function cargarHospitales(refreshMode=false){
