@@ -2,7 +2,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { leerPdf, dinero, calculo } = require('./leer-gnp.cjs');
-const { ETIQUETAS_NIVEL, resumenHospitalesNivel } = require('./hospitales-gnp.cjs');
+const { CATALOGO_NL_BASE, ETIQUETAS_NIVEL, resumenHospitalesNivel } = require('./hospitales-gnp.cjs');
 
 function html(v) {
   return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20,8 +20,19 @@ function crearVista(d, opciones = {}) {
   const titular=d.asegurados[0];
   v.perfilHtml=`Titular de ${titular.edad} años · ${html(titular.genero)} · CP ${html(titular.cp)}.`;
   if(d.asegurados.length>1) v.perfilHtml += `<br>Familiares (${d.asegurados.length-1}): `+d.asegurados.slice(1).map((f,i)=>`F${i+1}: ${f.edad} años, ${f.genero==='Masculino'?'M':'F'}`).join(' · ')+'.';
+  const catalogoHosp = opciones.catalogoHospitales || CATALOGO_NL_BASE;
+  const nivelesPermitidos = Array.isArray(opciones.nivelesHospitales)
+    ? new Set(opciones.nivelesHospitales.map((x) => String(x).toUpperCase()))
+    : new Set(['A', 'B', 'C', 'D']);
+  v.catalogoHospitales = catalogoHosp;
+  v.nivelesHospitales = [...nivelesPermitidos];
   v.tablaHtml=d.niveles.map(n=>`<tr><td><b>${n.nivel}</b><br><span class="small-muted">${html(ETIQUETAS_NIVEL[n.nivel] || '')}</span></td><td>$${dinero(n.deducible)}</td><td>${n.porcentaje}%</td><td>$${dinero(n.tope)}</td></tr>`).join('\n');
-  v.tablaHospitalesHtml=d.niveles.map(n=>`<tr><td><b>Nivel ${n.nivel}</b><br><span class="small-muted">${html(ETIQUETAS_NIVEL[n.nivel] || '')}</span></td><td>$${dinero(n.deducible)}</td><td>${n.porcentaje}%</td><td>$${dinero(n.tope)}</td><td class="hosp-col">${html(resumenHospitalesNivel(n.nivel, d.acceso, 4))}</td></tr>`).join('\n');
+  v.tablaHospitalesHtml=d.niveles.map(n=>{
+    const hospTxt = nivelesPermitidos.has(n.nivel)
+      ? html(resumenHospitalesNivel(n.nivel, d.acceso, 4, catalogoHosp))
+      : '<span class="small-muted">—</span>';
+    return `<tr><td><b>Nivel ${n.nivel}</b><br><span class="small-muted">${html(ETIQUETAS_NIVEL[n.nivel] || '')}</span></td><td>$${dinero(n.deducible)}</td><td>${n.porcentaje}%</td><td>$${dinero(n.tope)}</td><td class="hosp-col">${hospTxt}</td></tr>`;
+  }).join('\n');
   const filas=[
     ['Deducible','$'+dinero(a.deducible),'$'+dinero(b.deducible)],
     ['Base después del deducible','$'+dinero(a.base),'$'+dinero(b.base)],

@@ -179,11 +179,11 @@ ${datos.beneficiosHtml || ""}
 ${footer(1)}</section>
 
 <section class="page">${header}
-<div class="eyebrow">02 / HOSPITALES EN NUEVO LEÓN Y RESPALDO QUILLUM</div>
+<div class="eyebrow">02 / HOSPITALES EN ${String(datos.catalogoHospitales?.estado || 'NUEVO LEÓN').toUpperCase()} Y RESPALDO QUILLUM</div>
 <h1>¿Qué hospitales puedes usar y cómo participas?</h1>
-<table><tr><th>Nivel</th><th>Deducible</th><th>Coaseguro</th><th>Tope</th><th>Hospitales representativos (NL)</th></tr>
+<table><tr><th>Nivel</th><th>Deducible</th><th>Coaseguro</th><th>Tope</th><th>Hospitales representativos (${datos.catalogoHospitales?.estado || 'NL'})</th></tr>
 ${tablaNiveles}</table>
-<p class="small"><b>Nota:</b> En Nuevo León no hay hospitales Nivel D; los 22 hospitales de red se distribuyen en Niveles A, B y C. El tabulador médico (${datos.tabulador}) define los honorarios médicos reconocidos.</p>
+<p class="small"><b>Nota:</b> Catálogo de <b>${datos.catalogoHospitales?.estado || 'Nuevo León'}</b>. El tabulador médico (${datos.tabulador}) define los honorarios médicos reconocidos.</p>
 <div class="card" style="margin:8px 0"><h3>Adicionales en tu cotización</h3><p>${datos.adicionalesHtml}</p>${datos.altaHtml ? `<p class="small">${datos.altaHtml}</p>` : ''}</div>
 ${respaldoQuillumHtml}
 <div class="contact" style="margin-top:10px;padding:12px 16px">
@@ -216,13 +216,15 @@ ${datos.beneficiosHtml || ""}
 ${footer(1)}</section>
 
 <section class="page">${header}
-<div class="eyebrow">02 / RED HOSPITALARIA EN NUEVO LEÓN Y SERVICIO DIGITAL</div>
+<div class="eyebrow">02 / RED HOSPITALARIA (${String(datos.catalogoHospitales?.estado || 'NUEVO LEÓN').toUpperCase()}) Y SERVICIO DIGITAL</div>
 <h1>Hospitales por nivel y tu participación</h1>
 <div class="visual-niveles">
 ${(datos.niveles || []).map(n => {
-  const { ETIQUETAS_NIVEL, resumenHospitalesNivel } = require('./hospitales-gnp.cjs');
+  const { CATALOGO_NL_BASE, ETIQUETAS_NIVEL, resumenHospitalesNivel } = require('./hospitales-gnp.cjs');
   const fmt = c => '$' + (Number(c||0)/100).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-  return `<div class="vn-card"><h4>Nivel ${n.nivel} · ${ETIQUETAS_NIVEL[n.nivel] || ''}</h4><div class="vn-nums">Ded. ${fmt(n.deducible)} · Coas. ${n.porcentaje}% · Tope ${fmt(n.tope)}</div><p>${resumenHospitalesNivel(n.nivel, datos.acceso, 4)}</p></div>`;
+  const permitidos = Array.isArray(datos.nivelesHospitales) ? datos.nivelesHospitales : ['A','B','C','D'];
+  const hospTxt = permitidos.includes(n.nivel) ? resumenHospitalesNivel(n.nivel, datos.acceso, 4, datos.catalogoHospitales || CATALOGO_NL_BASE) : 'Nivel oculto en esta vista.';
+  return `<div class="vn-card"><h4>Nivel ${n.nivel} · ${ETIQUETAS_NIVEL[n.nivel] || ''}</h4><div class="vn-nums">Ded. ${fmt(n.deducible)} · Coas. ${n.porcentaje}% · Tope ${fmt(n.tope)}</div><p>${hospTxt}</p></div>`;
 }).join('')}
 </div>
 <div class="card" style="margin:6px 0"><h3>Adicionales incluidos</h3><p>${datos.adicionalesHtml}</p></div>

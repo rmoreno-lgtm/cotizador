@@ -134,17 +134,30 @@ async function refrescar() {
         ]){const o=document.createElement('option');o.value=k;o.textContent=txt;fpSel.append(o);}
         const chkWrap=document.createElement('label');chkWrap.style.cssText='display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:12px;font-weight:600;color:#475569;cursor:pointer';
         const chk=document.createElement('input');chk.type='checkbox';chk.checked=false;chk.style.cssText='width:14px;height:14px;margin:0';
+        const hospRow=document.createElement('div');hospRow.style.cssText='display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1';
+        const estHospSel=document.createElement('select');estHospSel.style.cssText='width:auto;padding:5px 8px;font-size:12px;margin:0';
+        const estadosLista=estadosCatalogo.length?estadosCatalogo:[{clave:'19',nombre:'Nuevo León'},{clave:'5',nombre:'Coahuila'},{clave:'9',nombre:'Ciudad de México'},{clave:'14',nombre:'Jalisco'}];
+        for(const e of estadosLista)estHospSel.append(new Option('Hospitales: '+e.nombre,e.clave));
+        const nivChks=['A','B','C','D'].map(nv=>{
+          const lb=document.createElement('label');lb.style.cssText='display:inline-flex;align-items:center;gap:4px;margin:0;font-size:12px;font-weight:600;color:#0a3052;cursor:pointer';
+          const cb=document.createElement('input');cb.type='checkbox';cb.checked=true;cb.value=nv;cb.style.cssText='width:13px;height:13px;margin:0';
+          lb.append(cb,'Nivel '+nv);
+          return {lb,cb};
+        });
+        hospRow.append(estHospSel,...nivChks.map(x=>x.lb));
         const btnDesc=document.createElement('a');btnDesc.className='btn-pdf';btnDesc.style.cssText='display:inline-block;margin-top:10px;padding:8px 14px;border-radius:7px;background:#0a3052;color:#fff;text-decoration:none;font-weight:700;font-size:13px';
         btnDesc.textContent='📥 Descargar Propuesta QUILLUM';
         const syncLink=()=>{
-          const qs=new URLSearchParams({diseno:disSel.value});
+          const qs=new URLSearchParams({diseno:disSel.value,estadoHosp:estHospSel.value});
+          const activos=nivChks.filter(x=>x.cb.checked).map(x=>x.cb.value);
+          qs.set('nivelesHosp',activos.length?activos.join(','):'none');
           if(chk.checked)qs.set('formasPago','1');
           btnDesc.href='/api/jobs/'+j.id+'/files/propuesta?'+qs.toString();
         };
-        disSel.onchange=syncLink;chk.onchange=syncLink;syncLink();
+        disSel.onchange=syncLink;chk.onchange=syncLink;estHospSel.onchange=syncLink;nivChks.forEach(x=>x.cb.onchange=syncLink);syncLink();
         chkWrap.append(chk,'Incluir formas de pago en el PDF');
         fila.append(disSel,fpSel);
-        fpBox.append(fila,chkWrap,btnDesc);
+        fpBox.append(fila,chkWrap,hospRow,btnDesc);
         cuerpo.append(fpBox);
       }
       cuerpo.append(detalleSolicitud(j,true));
@@ -278,20 +291,24 @@ $('gmm-confirmar').onclick=async()=>{
 $('gmm-recargar').onclick=()=>iniciarGmm();
 async function cargarConfig(){const c=await api('/api/config');configComparativo=c;opciones('deducible',c.deducibles,'32000');opciones('tabulador',c.tabuladores,'D');opciones('acceso',c.accesos,'Amplio');$('config-text').textContent=(c.logo?'Logo cargado. ':'Falta cargar el logo. ')+(c.gnpConfigurado?'Credenciales de GNP configuradas; el acceso se comprobará al cotizar.':'Faltan las credenciales de GNP; puedes probar con un PDF existente.')+' '+c.nota;if(!c.logo)$('configuracion').open=true;}
 let historialIniciado=false;
+let estadosCatalogo=[];
 async function cargarHospitales(refreshMode=false){
-  const grid=$('hosp-grid'), est=$('hosp-estado'), sel=$('hosp-estado-sel');
+  const grid=$('hosp-grid'), est=$('hosp-estado'), sel=$('hosp-estado-sel'), pdfLink=$('hosp-pdf-link');
   if(!grid || !est)return;
   const estadoClave=sel?.value||'19';
+  if(pdfLink)pdfLink.href='/api/hospitales-gnp/pdf?estado='+encodeURIComponent(estadoClave);
   est.textContent=refreshMode==='all'?'Actualizando todos los estados guardados en GNP…':refreshMode?'Consultando red actualizada en GNP…':'Cargando hospitales…';
   try{
     const qs=new URLSearchParams({estado:estadoClave});
     if(refreshMode==='all')qs.set('refresh','all');
     else if(refreshMode)qs.set('refresh','1');
     const cat=await api('/api/hospitales-gnp?'+qs.toString());
+    if(Array.isArray(cat.estados))estadosCatalogo=cat.estados;
     if(sel && Array.isArray(cat.estados)){
       const guardados=new Set(cat.guardados||[]);
       sel.replaceChildren(...cat.estados.map(e=>new Option((guardados.has(e.clave)?'✓ ':'')+e.nombre,e.clave)));
       sel.value=cat.claveEstado||estadoClave;
+      if(pdfLink)pdfLink.href='/api/hospitales-gnp/pdf?estado='+encodeURIComponent(sel.value);
     }
     const nivs=cat.niveles||{};
     const total=(nivs.A?.length||0)+(nivs.B?.length||0)+(nivs.C?.length||0)+(nivs.D?.length||0);

@@ -92,7 +92,7 @@ async function crearApp({env=process.env,ejecutor}={}) {
   app.get('/style.css',(req,res)=>res.sendFile(path.join(__dirname,'web/style.css')));
   app.get('/favicon.svg',(req,res)=>res.type('image/svg+xml').sendFile(path.join(__dirname,'web/favicon.svg')));
 
-  async function resolverArchivoJob(j, tipo, conFormasPago = false, disenoRaw = '') {
+  async function resolverArchivoJob(j, tipo, conFormasPago = false, disenoRaw = '', estadoHosp = '', nivelesHospRaw = '') {
     if (!j || !['gnp', 'gnp-1', 'gnp-2', 'gnp-3', 'propuesta'].includes(tipo)) return null;
     const dir = cola.carpeta(j.id);
     const numero = /^gnp-([123])$/.exec(tipo);
@@ -105,10 +105,14 @@ async function crearApp({env=process.env,ejecutor}={}) {
     let archivo = path.resolve(dir, relativo);
     if (!archivo.startsWith(dir + path.sep)) return null;
     const diseno = ['ejecutivo', 'visual', 'detallado'].includes(disenoRaw) ? disenoRaw : '';
-    const necesitaVariante = tipo === 'propuesta' && j.solicitud.modalidad !== 'comparativo' && (conFormasPago || (diseno && diseno !== 'detallado'));
+    const estH = String(estadoHosp || '').trim();
+    const nivH = String(nivelesHospRaw || '').trim();
+    const customHosp = Boolean((estH && estH !== '19') || (nivH && nivH !== 'A,B,C,D'));
+    const necesitaVariante = tipo === 'propuesta' && j.solicitud.modalidad !== 'comparativo' && (conFormasPago || (diseno && diseno !== 'detallado') || customHosp);
     if (necesitaVariante) {
       const verifPath = archivo.replace(/\.pdf$/i, '.verificado.json');
-      const sufijo = `${diseno && diseno !== 'detallado' ? '-' + diseno : ''}${conFormasPago ? '-fp' : ''}`;
+      const hospTag = customHosp ? `-h${(estH || '19').replace(/[^a-zA-Z0-9]/g, '')}-${(nivH || 'ABCD').replace(/[^ABCDnone]/gi, '')}` : '';
+      const sufijo = `${diseno && diseno !== 'detallado' ? '-' + diseno : ''}${conFormasPago ? '-fp' : ''}${hospTag}`;
       const varPath = archivo.replace(/\.pdf$/i, `${sufijo}.pdf`);
       try {
         await fs.access(varPath);
@@ -118,8 +122,11 @@ async function crearApp({env=process.env,ejecutor}={}) {
           const verif = JSON.parse(await fs.readFile(verifPath, 'utf8'));
           const { crearVista } = require('./integracion.cjs');
           const { generarPropuesta } = require('./propuesta.cjs');
+          const hosp = require('./hospitales-gnp.cjs');
+          const catalogoHospitales = estH ? await hosp.obtenerCatalogoEstado(estH).catch(() => hosp.CATALOGO_NL_BASE) : hosp.CATALOGO_NL_BASE;
+          const nivelesHospitales = nivH === 'none' ? [] : (nivH ? nivH.split(',').filter((x) => ['A', 'B', 'C', 'D'].includes(x)) : ['A', 'B', 'C', 'D']);
           const nombreSalida = path.relative(path.join(dir, 'propuestas'), varPath).replace(/\.pdf$/i, '');
-          await generarPropuesta(crearVista(verif, { mostrarFormasPago: conFormasPago, diseno: diseno || 'detallado' }), {
+          await generarPropuesta(crearVista(verif, { mostrarFormasPago: conFormasPago, diseno: diseno || 'detallado', catalogoHospitales, nivelesHospitales }), {
             baseDir: dir, nombreSalida, abrir: false, executablePath: env.CHROMIUM_EXECUTABLE_PATH, logoPath
           });
           archivo = varPath;
@@ -333,10 +340,25 @@ async function crearApp({env=process.env,ejecutor}={}) {
       res.json({...hosp.CATALOGO_NL_BASE,estados:hosp.ESTADOS_GNP,guardados:hosp.estadosGuardados(),aviso:'Usando catálogo base NL: '+e.message});
     }
   });
+  app.get('/api/hospitales-gnp/pdf',async(req,res)=>{
+    const hosp=require('./hospitales-gnp.cjs');
+    const { generarPdfHospitales }=require('./hospitales-pdf.cjs');
+    const estado=String(req.query.estado||'19');
+    try{
+      const cat=await hosp.obtenerCatalogoEstado(estado,{refresh:req.query.refresh==='1'});
+      const pdfBuf=await generarPdfHospitales(cat,{logoPath,executablePath:env.CHROMIUM_EXECUTABLE_PATH});
+      const nombre=`Hospitales-GNP-${String(cat.estado||'Estado').replace(/\s+/g,'-')}.pdf`;
+      res.setHeader('Content-Type','application/pdf');
+      res.setHeader('Content-Disposition',`attachment; filename="${nombre}"`);
+      res.send(pdfBuf);
+    }catch(e){
+      res.status(500).json({error:'No se pudo generar el PDF de hospitales: '+e.message});
+    }
+  });
   app.get('/api/jobs/:id/files/:tipo',async(req,res)=>{
     const {id,tipo}=req.params;const j=cola.jobs.get(id);
     if(!idValido(id) || !j)return res.status(404).json({error:'Archivo no encontrado.'});
-    const resuelto=await resolverArchivoJob(j,tipo,req.query.formasPago==='1',String(req.query.diseno||''));
+    const resuelto=await resolverArchivoJob(j,tipo,req.query.formasPago==='1',String(req.query.diseno||''),String(req.query.estadoHosp||''),String(req.query.nivelesHosp||''));
     if(!resuelto)return res.status(404).json({error:'El documento aún no está disponible.'});
     res.download(resuelto.archivo,resuelto.nombreDescarga);
   });
