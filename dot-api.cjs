@@ -141,7 +141,7 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
             operationId: 'consultarHospitalesGnp',
             summary: 'Consultar red de hospitales GNP Personaliza Variable por estado y nivel (A, B, C, D)',
             parameters: [
-              { name: 'estado', in: 'query', schema: { type: 'string', default: '19' }, description: 'Clave de estado GNP (19 = Nuevo León)' },
+              { name: 'estado', in: 'query', schema: { type: 'string', default: '19' }, description: 'Clave o nombre de estado (ej. 19 o Nuevo León, 9 o CDMX, 14 o Jalisco)' },
               { name: 'refresh', in: 'query', schema: { type: 'string', enum: ['0', '1'], default: '0' }, description: '1 para consultar en vivo el catálogo oficial de GNP' }
             ],
             responses: { '200': { description: 'Catálogo de hospitales agrupado por nivel A, B, C, D' } }
@@ -175,11 +175,12 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
   function registrarRutasProtegidasDot() {
     app.get('/api/dot/hospitales', async (req, res) => {
       const hosp = require('./hospitales-gnp.cjs');
-      if (req.query.refresh === '1') {
-        try { return res.json(await hosp.actualizarCatalogoGnp(String(req.query.estado || '19'))); }
-        catch (e) { return res.json({ ...hosp.CATALOGO_NL_BASE, aviso: 'Catálogo base NL: ' + e.message }); }
+      try {
+        const cat = await hosp.obtenerCatalogoEstado(String(req.query.estado || '19'), { refresh: req.query.refresh === '1' });
+        return res.json(cat);
+      } catch (e) {
+        return res.json({ ...hosp.CATALOGO_NL_BASE, aviso: 'Catálogo base NL: ' + e.message });
       }
-      res.json(hosp.CATALOGO_NL_BASE);
     });
     app.get('/api/dot/tramites', async (req, res) => {
       const seccionFiltro = String(req.query.seccion || 'todas').trim();

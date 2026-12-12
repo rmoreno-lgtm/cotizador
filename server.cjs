@@ -318,11 +318,14 @@ async function crearApp({env=process.env,ejecutor}={}) {
   });
   app.get('/api/hospitales-gnp',async(req,res)=>{
     const hosp=require('./hospitales-gnp.cjs');
-    if(req.query.refresh==='1'){
-      try{return res.json(await hosp.actualizarCatalogoGnp(String(req.query.estado||'19')));}
-      catch(e){return res.json({...hosp.CATALOGO_NL_BASE,aviso:'Usando catálogo base NL: '+e.message});}
+    const estado=String(req.query.estado||'19');
+    const refresh=req.query.refresh==='1';
+    try{
+      const cat=await hosp.obtenerCatalogoEstado(estado,{refresh});
+      res.json({...cat,estados:hosp.ESTADOS_GNP});
+    }catch(e){
+      res.json({...hosp.CATALOGO_NL_BASE,estados:hosp.ESTADOS_GNP,aviso:'Usando catálogo base NL: '+e.message});
     }
-    res.json(hosp.CATALOGO_NL_BASE);
   });
   app.get('/api/jobs/:id/files/:tipo',async(req,res)=>{
     const {id,tipo}=req.params;const j=cola.jobs.get(id);

@@ -1,5 +1,40 @@
-// Catálogo oficial de hospitales de GNP (Personaliza Variable / RNGD1) para Nuevo León,
-// con soporte de actualización desde soycliente.gnp.com.mx/integracion/catalogo/hospitales.
+// Catálogo oficial de hospitales de GNP (Personaliza Variable / RNGD1) por estado,
+// con soporte de consulta en vivo y caché desde soycliente.gnp.com.mx/integracion/catalogo/hospitales.
+
+const ESTADOS_GNP = [
+  { clave: '19', nombre: 'Nuevo León' },
+  { clave: '9', nombre: 'Ciudad de México' },
+  { clave: '14', nombre: 'Jalisco' },
+  { clave: '15', nombre: 'Estado de México' },
+  { clave: '5', nombre: 'Coahuila' },
+  { clave: '28', nombre: 'Tamaulipas' },
+  { clave: '1', nombre: 'Aguascalientes' },
+  { clave: '2', nombre: 'Baja California' },
+  { clave: '3', nombre: 'Baja California Sur' },
+  { clave: '4', nombre: 'Campeche' },
+  { clave: '7', nombre: 'Chiapas' },
+  { clave: '8', nombre: 'Chihuahua' },
+  { clave: '6', nombre: 'Colima' },
+  { clave: '10', nombre: 'Durango' },
+  { clave: '11', nombre: 'Guanajuato' },
+  { clave: '12', nombre: 'Guerrero' },
+  { clave: '13', nombre: 'Hidalgo' },
+  { clave: '16', nombre: 'Michoacán' },
+  { clave: '17', nombre: 'Morelos' },
+  { clave: '18', nombre: 'Nayarit' },
+  { clave: '20', nombre: 'Oaxaca' },
+  { clave: '21', nombre: 'Puebla' },
+  { clave: '22', nombre: 'Querétaro' },
+  { clave: '23', nombre: 'Quintana Roo' },
+  { clave: '24', nombre: 'San Luis Potosí' },
+  { clave: '25', nombre: 'Sinaloa' },
+  { clave: '26', nombre: 'Sonora' },
+  { clave: '27', nombre: 'Tabasco' },
+  { clave: '29', nombre: 'Tlaxcala' },
+  { clave: '30', nombre: 'Veracruz' },
+  { clave: '31', nombre: 'Yucatán' },
+  { clave: '32', nombre: 'Zacatecas' },
+];
 
 const CATALOGO_NL_BASE = {
   estado: 'Nuevo León',
@@ -46,6 +81,21 @@ const ETIQUETAS_NIVEL = {
   D: 'Corta estancia, consultorios y red básica',
 };
 
+const normTxt = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+function resolverEstado(entrada) {
+  const raw = String(entrada || '').trim();
+  if (!raw) return ESTADOS_GNP[0];
+  const sinCero = raw.replace(/^0+/, '');
+  const porClave = ESTADOS_GNP.find((e) => e.clave === sinCero);
+  if (porClave) return porClave;
+  const n = normTxt(raw);
+  if (n === 'cdmx' || n === 'df') return ESTADOS_GNP.find((e) => e.clave === '9');
+  if (n === 'nl') return ESTADOS_GNP[0];
+  if (n === 'edomex') return ESTADOS_GNP.find((e) => e.clave === '15');
+  return ESTADOS_GNP.find((e) => normTxt(e.nombre).includes(n)) || ESTADOS_GNP[0];
+}
+
 function normalizarAcceso(acceso) {
   const s = String(acceso || '').toLowerCase();
   if (s.includes('esencial')) return 'Esencial';
@@ -76,51 +126,69 @@ function resumenHospitalesNivel(nivel, acceso = 'Amplio', limite = 4, catalogo =
   return `${principales.join(', ')}${extra}`;
 }
 
-async function actualizarCatalogoGnp(claveEstado = '19', fetchImpl = globalThis.fetch) {
+async function actualizarCatalogoGnp(estadoInput = '19', fetchImpl = globalThis.fetch) {
   if (typeof fetchImpl !== 'function') throw new Error('fetch no disponible');
+  const estObj = resolverEstado(estadoInput);
   const niveles = { A: [], B: [], C: [], D: [] };
   const vistos = new Set();
-  for (let pagina = 1; pagina <= 5; pagina++) {
-    const url = `https://soycliente.gnp.com.mx/integracion/catalogo/hospitales?claveEstado=${encodeURIComponent(claveEstado)}&clavePlan=RNGD1&origen=intermediarios&pagina=${pagina}`;
+  for (let pagina = 1; pagina <= 10; pagina++) {
+    const url = `https://soycliente.gnp.com.mx/integracion/catalogo/hospitales?claveEstado=${encodeURIComponent(estObj.clave)}&clavePlan=RNGD1&origen=intermediarios&pagina=${pagina}`;
     const res = await fetchImpl(url, { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    const items = Array.isArray(data?.hospitales) ? data.hospitales
-      : Array.isArray(data?.data) ? data.data
-      : Array.isArray(data?.content) ? data.content
-      : [];
+    const grupos = Array.isArray(data?.gruposHospitalarios) ? data.gruposHospitalarios : [];
+    const items = grupos.length
+      ? grupos.flatMap((g) => (Array.isArray(g.hospitales) ? g.hospitales : []))
+      : (Array.isArray(data?.hospitales) ? data.hospitales : Array.isArray(data?.data) ? data.data : []);
     if (!items.length) break;
     for (const item of items) {
-      const niv = String(item.nivel || item.nivelHospitalario || '').trim().toUpperCase();
+      const nivRaw = String(item.nivelHospitalarioAbreviado || item.nivelHosptilarioNuevaGama || item.nivel || item.nivelHospitalario || '').trim().toUpperCase();
+      const m = /\b([ABCD])\b/.exec(nivRaw);
+      const niv = m ? m[1] : (['A', 'B', 'C', 'D'].includes(nivRaw) ? nivRaw : '');
       if (!niveles[niv]) continue;
-      const nombre = String(item.nombre || item.nombreHospital || '').trim();
+      const nombre = String(item.nombreComercial || item.nombre || item.nombreHospital || '').trim();
       if (!nombre || vistos.has(`${niv}:${nombre}`)) continue;
       vistos.add(`${niv}:${nombre}`);
       niveles[niv].push({
         nombre,
         municipio: String(item.municipio || item.ciudad || '').trim(),
-        acceso: /esencial/i.test(String(item.acceso || '')) ? ['Amplio', 'Esencial'] : ['Amplio'],
-        centroAtencion: Boolean(item.centroAtencion || item.centroAtencionGnp),
+        acceso: /esencial/i.test(String(item.accesoHospitalario || item.acceso || '')) ? ['Amplio', 'Esencial'] : ['Amplio'],
+        centroAtencion: Boolean(item.centroDeAtencion || item.centroAtencion || item.centroAtencionGnp),
       });
     }
-    const totalPag = Number(data?.totalPaginas || data?.totalPages || 1);
+    const totalPag = Number(data?.pagTotales || data?.totalPaginas || data?.totalPages || 1);
     if (pagina >= totalPag) break;
   }
   const total = niveles.A.length + niveles.B.length + niveles.C.length + niveles.D.length;
   if (!total) throw new Error('Catálogo vacío desde GNP');
   return {
-    estado: claveEstado === '19' ? 'Nuevo León' : `Estado ${claveEstado}`,
-    claveEstado: String(claveEstado),
+    estado: estObj.nombre,
+    claveEstado: estObj.clave,
     plan: 'GNP Personaliza Variable (RNGD1)',
     actualizado: new Date().toISOString().slice(0, 10),
     niveles,
   };
 }
 
+const cachePorEstado = new Map([['19', CATALOGO_NL_BASE]]);
+
+async function obtenerCatalogoEstado(estadoInput = '19', { refresh = false, fetchImpl = globalThis.fetch } = {}) {
+  const estObj = resolverEstado(estadoInput);
+  if (!refresh && cachePorEstado.has(estObj.clave)) {
+    return cachePorEstado.get(estObj.clave);
+  }
+  const cat = await actualizarCatalogoGnp(estObj.clave, fetchImpl);
+  cachePorEstado.set(estObj.clave, cat);
+  return cat;
+}
+
 module.exports = {
+  ESTADOS_GNP,
   CATALOGO_NL_BASE,
   ETIQUETAS_NIVEL,
+  resolverEstado,
   obtenerHospitalesNivel,
   resumenHospitalesNivel,
   actualizarCatalogoGnp,
+  obtenerCatalogoEstado,
 };

@@ -279,11 +279,18 @@ $('gmm-recargar').onclick=()=>iniciarGmm();
 async function cargarConfig(){const c=await api('/api/config');configComparativo=c;opciones('deducible',c.deducibles,'32000');opciones('tabulador',c.tabuladores,'D');opciones('acceso',c.accesos,'Amplio');$('config-text').textContent=(c.logo?'Logo cargado. ':'Falta cargar el logo. ')+(c.gnpConfigurado?'Credenciales de GNP configuradas; el acceso se comprobará al cotizar.':'Faltan las credenciales de GNP; puedes probar con un PDF existente.')+' '+c.nota;if(!c.logo)$('configuracion').open=true;}
 let historialIniciado=false;
 async function cargarHospitales(refresh=false){
-  const grid=$('hosp-grid'), est=$('hosp-estado');
+  const grid=$('hosp-grid'), est=$('hosp-estado'), sel=$('hosp-estado-sel');
   if(!grid || !est)return;
-  if(refresh)est.textContent='Consultando red actualizada en GNP…';
+  const estadoClave=sel?.value||'19';
+  est.textContent=refresh?'Consultando red actualizada en GNP…':'Cargando hospitales…';
   try{
-    const cat=await api('/api/hospitales-gnp'+(refresh?'?refresh=1':''));
+    const qs=new URLSearchParams({estado:estadoClave});
+    if(refresh)qs.set('refresh','1');
+    const cat=await api('/api/hospitales-gnp?'+qs.toString());
+    if(sel && Array.isArray(cat.estados) && sel.options.length<=1){
+      sel.replaceChildren(...cat.estados.map(e=>new Option(e.nombre,e.clave)));
+      sel.value=cat.claveEstado||estadoClave;
+    }
     const nivs=cat.niveles||{};
     const total=(nivs.A?.length||0)+(nivs.B?.length||0)+(nivs.C?.length||0)+(nivs.D?.length||0);
     est.textContent=(cat.estado||'Nuevo León')+' · '+total+' hospitales en red · Actualizado: '+(cat.actualizado||'—')+(cat.aviso?' ('+cat.aviso+')':'');
@@ -293,7 +300,7 @@ async function cargarHospitales(refresh=false){
       const h4=document.createElement('h4');h4.textContent=titulos[k]+' ('+(nivs[k]?.length||0)+')';card.append(h4);
       const lista=nivs[k]||[];
       if(!lista.length){
-        card.append(parrafo(k==='D'?'Sin hospitales Nivel D en Nuevo León (aplica en clínicas de corta estancia/consultorios en otras plazas).':'Sin registros.','hint'));
+        card.append(parrafo(k==='D'?'Sin hospitales Nivel D en '+(cat.estado||'este estado')+' (aplica en clínicas de corta estancia/consultorios en otras plazas).':'Sin registros en '+(cat.estado||'este estado')+'.','hint'));
       }else{
         const ul=document.createElement('ul');
         for(const h of lista){
@@ -309,6 +316,7 @@ async function cargarHospitales(refresh=false){
     est.textContent='No se pudo cargar el catálogo: '+e.message;
   }
 }
+if($('hosp-estado-sel'))$('hosp-estado-sel').onchange=()=>cargarHospitales(false);
 if($('hosp-actualizar'))$('hosp-actualizar').onclick=()=>cargarHospitales(true);
 async function iniciarGmm(){ $('enviar').disabled=true;$('gmm-recargar').hidden=true;try{await cargarConfig();void cargarHospitales(false);familiares();if($('modalidad').value==='comparativo')opcionesComparativo();$('enviar').disabled=false;estadoEnvio('Completa los datos y pulsa «Revisar y enviar solicitud».');if(!historialIniciado){historialIniciado=true;await refrescar();setInterval(refrescar,5000);}}catch(e){estadoEnvio('No se pudieron cargar las opciones: '+e.message);$('gmm-recargar').hidden=false;aviso(e.message);}}
 iniciarGmm();
