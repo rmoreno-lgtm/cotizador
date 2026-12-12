@@ -547,7 +547,9 @@
     $('vig-canales').textContent=(estado.configurado?'':'Faltan las credenciales de GNP en Railway. ')+
       'Canales: Correo '+(c.correo?'listo':'sin configurar')+' · WhatsApp '+(c.whatsapp?'listo':'sin configurar')+' · Horario: '+estado.zona+
       (estado.ocupado?' · Revisando reglas ahora: '+(estado.progreso.at(-1) || 'iniciando'):'');
-    $('vig-lista').replaceChildren(...(estado.reglas.length?estado.reglas.map(tarjeta):[el('p',{className:'hint',textContent:'No es obligatorio crear reglas para ver tus trámites arriba. Si quieres alertas automáticas al equipo, usa «⚡ Regla general equipo» o «+ Nueva regla».'})]));
+    if($('vig-regla-gmm'))$('vig-regla-gmm').textContent=buscarReglaEquipo('gmm')?'✏️ Regla equipo GMM':'⚡ Regla equipo GMM';
+    if($('vig-regla-vida'))$('vig-regla-vida').textContent=buscarReglaEquipo('vida')?'✏️ Regla equipo Vida':'⚡ Regla equipo Vida';
+    $('vig-lista').replaceChildren(...(estado.reglas.length?estado.reglas.map(tarjeta):[el('p',{className:'hint',textContent:'No es obligatorio crear reglas para ver tus trámites arriba. Si quieres alertas automáticas al equipo, usa «⚡ Regla equipo GMM/Vida» o «+ Nueva regla».'})]));
     pintarBandejaGeneral();
     pintarAvisos();
   }
@@ -657,20 +659,31 @@
   $('gen-desde')?.addEventListener('change',()=>{genPagina=1;pintarBandejaGeneral();});
   $('gen-buscar')?.addEventListener('input',()=>{genPagina=1;pintarBandejaGeneral();});
 
-  const abrirReglaAsistidos=(sec)=>abrirFormulario({
-    nombre:sec==='vida'?'Alerta equipo · Vida Asistidos (cambios)':'Alerta equipo · GMM Asistidos (cambios)',
-    seccion:sec,
-    fechaDesde:$('gen-desde')?.value || '2026-11-01',
-    estatus:estado.secciones[sec]?.estatus || [],
-    cadaMinutos:120,
-    horario:{dias:[1,2,3,4,5],desde:'08:00',hasta:'20:00'},
-    avisar:{nuevos:true,estatus:true,observaciones:true,compromiso:true,salidas:true},
-    leerObservaciones:true,
-    autoPausarTerminados:false,
-    correos:[],
-    whatsapp:[],
-    activa:true
-  });
+  const buscarReglaEquipo=(sec)=>
+    (estado?.reglas || []).find(r=>r.seccion===sec && !(r.ots && r.ots.length) && /equipo|asistidos/i.test(r.nombre || ''))
+    || (estado?.reglas || []).find(r=>r.seccion===sec && !(r.ots && r.ots.length));
+
+  const abrirReglaAsistidos=(sec)=>{
+    const existente=buscarReglaEquipo(sec);
+    if(existente){
+      abrirFormulario(existente);
+      return;
+    }
+    abrirFormulario({
+      nombre:sec==='vida'?'Alerta equipo · Vida Asistidos (cambios)':'Alerta equipo · GMM Asistidos (cambios)',
+      seccion:sec,
+      fechaDesde:$('gen-desde')?.value || '2026-11-01',
+      estatus:estado.secciones[sec]?.estatus || [],
+      cadaMinutos:120,
+      horario:{dias:[1,2,3,4,5],desde:'08:00',hasta:'20:00'},
+      avisar:{nuevos:true,estatus:true,observaciones:true,compromiso:true,salidas:true},
+      leerObservaciones:true,
+      autoPausarTerminados:false,
+      correos:[],
+      whatsapp:[],
+      activa:true
+    });
+  };
   $('vig-regla-gmm')?.addEventListener('click',()=>estado && abrirReglaAsistidos('gmm'));
   $('vig-regla-vida')?.addEventListener('click',()=>estado && abrirReglaAsistidos('vida'));
 
