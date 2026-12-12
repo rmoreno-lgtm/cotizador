@@ -148,6 +148,18 @@ async function refrescar() {
         cuerpo.append(fpBox);
       }
       cuerpo.append(detalleSolicitud(j,true));
+      if(j.estado==='completada'){
+        const gnpWrap=document.createElement('div');gnpWrap.style.cssText='margin-top:12px;display:flex;gap:8px;flex-wrap:wrap';
+        const gnpLinks=j.solicitud?.modalidad==='comparativo'
+          ? j.solicitud.opciones.map((_,i)=>['gnp-'+(i+1),'📄 PDF Original GNP (Opción '+(i+1)+')'])
+          : [['gnp','📄 PDF Original GNP']];
+        for(const [tipo,txt] of gnpLinks){
+          const a=document.createElement('a');a.href='/api/jobs/'+j.id+'/files/'+tipo;a.textContent=txt;
+          a.style.cssText='display:inline-block;padding:7px 12px;border-radius:6px;background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;text-decoration:none;font-weight:700;font-size:12px';
+          gnpWrap.append(a);
+        }
+        cuerpo.append(gnpWrap);
+      }
       if(!modal.open)modal.showModal();
     };
     if($('gmm-det-cerrar'))$('gmm-det-cerrar').onclick=()=>$('gmm-detalle-modal')?.close();
@@ -175,13 +187,17 @@ async function refrescar() {
       const pdfAcc=document.createElement('div');pdfAcc.className='acciones';
       if(j.estado==='completada'){
         if(j.solicitud?.modalidad==='comparativo'){
-          const a=document.createElement('a');a.className='btn-pdf';a.href='/api/jobs/'+j.id+'/files/propuesta';a.textContent='📄 Comparativo';pdfAcc.append(a);
-          j.solicitud.opciones.forEach((_,i)=>{const g=document.createElement('a');g.className='btn-gnp';g.href='/api/jobs/'+j.id+'/files/gnp-'+(i+1);g.textContent='GNP '+(i+1);pdfAcc.append(g);});
+          const a=document.createElement('a');a.className='btn-pdf';a.href='/api/jobs/'+j.id+'/files/propuesta';a.textContent='📥 Comparativo QUILLUM';pdfAcc.append(a);
         }else{
-          for(const [dis,lbl,cls] of [['ejecutivo','📄 Ej.','btn-pdf'],['visual','✨ Vis.','btn-pdf-alt'],['detallado','📋 Det.','btn-pdf-alt']]){
-            const a=document.createElement('a');a.className=cls;a.href='/api/jobs/'+j.id+'/files/propuesta?diseno='+dis;a.textContent=lbl;a.title='Descargar diseño '+dis;pdfAcc.append(a);
+          const selDis=document.createElement('select');
+          selDis.style.cssText='width:auto;height:28px;padding:2px 8px;font-size:12px;margin:0;border-radius:6px;border:1px solid #cbd5e1';
+          for(const [dis,lbl] of [['ejecutivo','Ejecutivo (2 págs)'],['visual','Visual (íconos)'],['detallado','Detallado (3 págs)']]){
+            const o=document.createElement('option');o.value=dis;o.textContent=lbl;selDis.append(o);
           }
-          const g=document.createElement('a');g.className='btn-gnp';g.href='/api/jobs/'+j.id+'/files/gnp';g.textContent='GNP';g.title='PDF original GNP';pdfAcc.append(g);
+          const btnDesc=document.createElement('a');btnDesc.className='btn-pdf';btnDesc.textContent='📥 Descargar';
+          btnDesc.href='/api/jobs/'+j.id+'/files/propuesta?diseno=ejecutivo';
+          selDis.onchange=()=>{btnDesc.href='/api/jobs/'+j.id+'/files/propuesta?diseno='+selDis.value;};
+          pdfAcc.append(selDis,btnDesc);
         }
       }else{
         pdfAcc.textContent='—';
