@@ -64,6 +64,13 @@ function crearVista(d, opciones = {}) {
   v.psicologicaHtml=d.asistencias.psicologica?'<b>2 videoconsultas mensuales incluidas</b> sin costo durante la vigencia de tu póliza.':'Frecuencia de apoyo psicológico no verificada en este PDF. Consulta el alcance con GNP.';
   v.movilHtml=d.asistencias.movil?'<b>Videoconsultas médicas ilimitadas sin costo</b>. Consulta a domicilio y envío de ambulancia con <b>copago preferencial</b>.':'Servicios de Médica Móvil no verificados en este PDF. Consulta el alcance con GNP.';
   v.formasPagoHtml=opciones.mostrarFormasPago ? require('./propuesta.cjs').renderFormasPagoHtml(d.monto) : '';
+  const msiOpt = String(opciones.msi || '');
+  const msiTextos = {
+    '3': '3 meses sin intereses con tarjetas participantes.',
+    '6': '6 meses sin intereses con tarjetas participantes.',
+    '3-6': '3 y 6 meses sin intereses con tarjetas participantes.'
+  };
+  v.msiHtml = msiTextos[msiOpt] ? `<div class="msi-nota">💳 <b>Opción de pago:</b> ${msiTextos[msiOpt]}</div>` : '';
   if(opciones.diseno) v.diseno=opciones.diseno;
   return v;
 }

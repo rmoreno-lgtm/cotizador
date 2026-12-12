@@ -15,7 +15,7 @@ function documentoHospitalesHtml(logo, cat) {
     const filas = lista.length
       ? lista.map((h) => `
           <tr>
-            <td><b>${esc(h.nombre)}</b>${h.centroAtencion ? ' <span class="badge-gnp">Centro de Atención GNP</span>' : ''}</td>
+            <td><b>${esc(h.nombre)}</b>${h.centroAtencion ? ' <span class="badge-gnp">Módulo GNP en sitio</span>' : ''}</td>
             <td>${esc(h.municipio || '—')}</td>
             <td>${esc(Array.isArray(h.acceso) ? h.acceso.join(' / ') : 'Amplio')}</td>
           </tr>`).join('')
@@ -78,8 +78,8 @@ function documentoHospitalesHtml(logo, cat) {
 </div>
 ${tarjetas}
 <div class="pie">
-  <span>QUILLUM Seguros y Fianzas · Atención 100% digitalizada · WhatsApp 81 80 20 24 14</span>
-  <span>Fuente: Catálogo oficial GNP (${esc(cat.estado)})</span>
+  <span>QUILLUM Seguros y Fianzas · Atención 100% personalizada y digital · WhatsApp 81 80 20 24 14 · *Módulo GNP en sitio: personal de GNP dentro del hospital.</span>
+  <span>Catálogo GNP (${esc(cat.estado)})</span>
 </div>
 </html>`;
 }

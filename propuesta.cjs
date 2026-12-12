@@ -66,10 +66,10 @@ function documento(logo, qr, datos, opciones = {}) {
     ambulancia: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17h4V5H2v12h3m15-5h-4v5h4v-5zM16 7l3 5h1"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/><path d="M7 9h4m-2-2v4"/></svg>',
     tech: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>'
   };
-  const respaldoQuillumHtml = `<h2>El respaldo de QUILLUM · Atención Personalizada y Alta Tecnología</h2>
+  const respaldoQuillumHtml = `<h2>El respaldo de QUILLUM · Cercanía Humana y Alta Tecnología</h2>
 <div class="quillum-grid">
-  <div class="q-item"><b>${icono.escudo} Soporte médico y 100% personalizado</b><p>Contamos con respaldo de médicos especialistas y convenios en hospitales clave (<b>Grupo Muguerza, Auna, Ángeles, Hospitaria y más</b>) con atención 100% personalizada.</p></div>
-  <div class="q-item"><b>${icono.tech} Alta tecnología de principio a fin</b><p>Nos apoyamos 100% en la tecnología para agilizar tus trámites: nos encargamos desde que entras al hospital hasta que sales (programación, autorizaciones y reembolsos).</p></div>
+  <div class="q-item"><b>${icono.escudo} Atención 100% personalizada y al pie contigo</b><p>Contacto humano cercano en cada momento: revisamos contigo tus cuentas hospitalarias, autorizaciones y reembolsos para que todo salga correcto.</p></div>
+  <div class="q-item"><b>${icono.tech} Agilidad con apoyo de la tecnología</b><p>Con soporte de médicos especialistas y convenios en hospitales clave (<b>Muguerza, Auna, Ángeles, Hospitaria y más</b>), agilizamos tus trámites de principio a fin.</p></div>
 </div>`;
   const tablaNiveles = datos.tablaHospitalesHtml || datos.tablaHtml;
   return `<!doctype html><html lang="es"><meta charset="utf-8"><title>Propuesta QUILLUM ${datos.folio}</title>
@@ -115,6 +115,7 @@ footer { position:absolute; left:16mm; right:16mm; bottom:11mm; border-top:1px s
 footer span { float:right; }
 .eyebrow { border-left:3px solid #ef8924; padding-left:9px; }
 .desglose-suave { color:#7a8b9c; font-size:9.5px; margin:4px 0 8px; }
+.msi-nota { background:#fff7ed; border:1px solid #fdba74; border-left:4px solid #ef8924; color:#9a3412; border-radius:7px; padding:6px 10px; font-size:10.5px; margin:4px 0 8px; }
 .formas-pago-nota { background:#f8fafc; border:1px solid #cbd5e1; border-left:3px solid #104b74; border-radius:8px; padding:8px 11px; margin:6px 0 10px; }
 .fp-titulo { font-size:9px; font-weight:700; color:#104b74; letter-spacing:.5px; margin-bottom:5px; }
 .fp-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; font-size:10px; color:#0a3052; }
@@ -161,6 +162,7 @@ ${(diseno === 'unificado' || diseno === 'ejecutivo' || diseno === 'visual') ? `
 <p>Preparada para <b>${datos.nombre}</b>.<br>${datos.perfilHtml}</p>
 ${datos.altaBeneficioHtml || ""}
 <div class="hero"><div><small>INVERSIÓN ANUAL TOTAL · COSTO DE TU PÓLIZA (MXN)</small><strong>$${datos.total}</strong></div><p>Pago anual.<br>Incluye derecho de póliza e IVA.</p></div>
+${datos.msiHtml || ''}
 <p class="small desglose-suave">Desglose: Prima neta $${datos.neta} · Derecho de póliza $${datos.derecho} · IVA $${datos.iva} · Recargo $${datos.recargo} · Descuento por Solidez Familiar${datos.descuentoIncluidoEnNeta ? ' (ya aplicado)' : ''}: $${datos.descuento}.</p>
 ${datos.formasPagoHtml || ''}
 <div class="row">
@@ -212,6 +214,7 @@ ${datos.altaBeneficioHtml || ""}
 <div class="card"><h3>Tu configuración</h3><strong>Acceso ${datos.acceso}</strong><p>Tabulador médico ${datos.tabulador}. Participación variable según nivel hospitalario.</p></div>
 </div>
 <div class="hero"><div><small>INVERSIÓN ANUAL TOTAL · COSTO DE TU PÓLIZA (MXN)</small><strong>$${datos.total}</strong></div><p>Pago anual.<br>Incluye derecho de póliza e IVA.</p></div>
+${datos.msiHtml || ''}
 <p class="small desglose-suave">Desglose: Prima neta $${datos.neta} · Derecho de póliza $${datos.derecho} · IVA $${datos.iva} · Recargo $${datos.recargo} · Descuento por Solidez Familiar${datos.descuentoIncluidoEnNeta ? ' (ya aplicado)' : ''}: $${datos.descuento}.</p>
 ${datos.formasPagoHtml || ''}
 <h2>También te acompaña en el día a día</h2>

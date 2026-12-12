@@ -92,7 +92,7 @@ async function crearApp({env=process.env,ejecutor}={}) {
   app.get('/style.css',(req,res)=>res.sendFile(path.join(__dirname,'web/style.css')));
   app.get('/favicon.svg',(req,res)=>res.type('image/svg+xml').sendFile(path.join(__dirname,'web/favicon.svg')));
 
-  async function resolverArchivoJob(j, tipo, conFormasPago = false, disenoRaw = '', estadoHosp = '', nivelesHospRaw = '') {
+  async function resolverArchivoJob(j, tipo, conFormasPago = false, disenoRaw = '', estadoHosp = '', nivelesHospRaw = '', msiRaw = '') {
     if (!j || !['gnp', 'gnp-1', 'gnp-2', 'gnp-3', 'propuesta'].includes(tipo)) return null;
     const dir = cola.carpeta(j.id);
     const numero = /^gnp-([123])$/.exec(tipo);
@@ -107,12 +107,14 @@ async function crearApp({env=process.env,ejecutor}={}) {
     const diseno = ['unificado', 'ejecutivo', 'visual', 'detallado'].includes(disenoRaw) ? disenoRaw : '';
     const estH = String(estadoHosp || '').trim();
     const nivH = String(nivelesHospRaw || '').trim();
+    const msi = ['3', '6', '3-6'].includes(String(msiRaw || '')) ? String(msiRaw) : '';
     const customHosp = Boolean((estH && estH !== '19') || (nivH && nivH !== 'A,B,C,D'));
-    const necesitaVariante = tipo === 'propuesta' && j.solicitud.modalidad !== 'comparativo' && (conFormasPago || (diseno && diseno !== 'detallado') || customHosp);
+    const necesitaVariante = tipo === 'propuesta' && j.solicitud.modalidad !== 'comparativo' && (conFormasPago || (diseno && diseno !== 'detallado') || customHosp || msi);
     if (necesitaVariante) {
       const verifPath = archivo.replace(/\.pdf$/i, '.verificado.json');
       const hospTag = customHosp ? `-h${(estH || '19').replace(/[^a-zA-Z0-9]/g, '')}-${(nivH || 'ABCD').replace(/[^ABCDnone]/gi, '')}` : '';
-      const sufijo = `${diseno && diseno !== 'detallado' ? '-' + diseno : ''}${conFormasPago ? '-fp' : ''}${hospTag}`;
+      const msiTag = msi ? `-msi${msi}` : '';
+      const sufijo = `${diseno && diseno !== 'detallado' ? '-' + diseno : ''}${conFormasPago ? '-fp' : ''}${hospTag}${msiTag}`;
       const varPath = archivo.replace(/\.pdf$/i, `${sufijo}.pdf`);
       try {
         await fs.access(varPath);
@@ -126,7 +128,7 @@ async function crearApp({env=process.env,ejecutor}={}) {
           const catalogoHospitales = estH ? await hosp.obtenerCatalogoEstado(estH).catch(() => hosp.CATALOGO_NL_BASE) : hosp.CATALOGO_NL_BASE;
           const nivelesHospitales = nivH === 'none' ? [] : (nivH ? nivH.split(',').filter((x) => ['A', 'B', 'C', 'D'].includes(x)) : ['A', 'B', 'C', 'D']);
           const nombreSalida = path.relative(path.join(dir, 'propuestas'), varPath).replace(/\.pdf$/i, '');
-          await generarPropuesta(crearVista(verif, { mostrarFormasPago: conFormasPago, diseno: diseno || 'detallado', catalogoHospitales, nivelesHospitales }), {
+          await generarPropuesta(crearVista(verif, { mostrarFormasPago: conFormasPago, diseno: diseno || 'detallado', catalogoHospitales, nivelesHospitales, msi }), {
             baseDir: dir, nombreSalida, abrir: false, executablePath: env.CHROMIUM_EXECUTABLE_PATH, logoPath
           });
           archivo = varPath;
@@ -358,7 +360,7 @@ async function crearApp({env=process.env,ejecutor}={}) {
   app.get('/api/jobs/:id/files/:tipo',async(req,res)=>{
     const {id,tipo}=req.params;const j=cola.jobs.get(id);
     if(!idValido(id) || !j)return res.status(404).json({error:'Archivo no encontrado.'});
-    const resuelto=await resolverArchivoJob(j,tipo,req.query.formasPago==='1',String(req.query.diseno||''),String(req.query.estadoHosp||''),String(req.query.nivelesHosp||''));
+    const resuelto=await resolverArchivoJob(j,tipo,req.query.formasPago==='1',String(req.query.diseno||''),String(req.query.estadoHosp||''),String(req.query.nivelesHosp||''),String(req.query.msi||''));
     if(!resuelto)return res.status(404).json({error:'El documento aún no está disponible.'});
     res.download(resuelto.archivo,resuelto.nombreDescarga);
   });

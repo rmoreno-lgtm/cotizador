@@ -128,6 +128,10 @@ async function refrescar() {
           ['trimestral','Trimestral (+6.3%): 4 × '+moneda(fp.trimestral.porPago)+' (Total '+moneda(fp.trimestral.totalAnual)+')'],
           ['mensual','Mensual (+8%): 12 × '+moneda(fp.mensual.porPago)+' (Total '+moneda(fp.mensual.totalAnual)+')']
         ]){const o=document.createElement('option');o.value=k;o.textContent=txt;fpSel.append(o);}
+        const msiSel=document.createElement('select');msiSel.style.cssText='width:auto;padding:6px 10px;font-size:13px;margin:0';
+        for(const [k,txt] of [['','Sin nota de MSI'],['3','Nota naranja: 3 MSI'],['6','Nota naranja: 6 MSI'],['3-6','Nota naranja: 3 y 6 MSI']]){
+          const o=document.createElement('option');o.value=k;o.textContent=txt;msiSel.append(o);
+        }
         const chkWrap=document.createElement('label');chkWrap.style.cssText='display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:12px;font-weight:600;color:#475569;cursor:pointer';
         const chk=document.createElement('input');chk.type='checkbox';chk.checked=false;chk.style.cssText='width:14px;height:14px;margin:0';
         const hospRow=document.createElement('div');hospRow.style.cssText='display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1';
@@ -148,11 +152,12 @@ async function refrescar() {
           const activos=nivChks.filter(x=>x.cb.checked).map(x=>x.cb.value);
           qs.set('nivelesHosp',activos.length?activos.join(','):'none');
           if(chk.checked)qs.set('formasPago','1');
+          if(msiSel.value)qs.set('msi',msiSel.value);
           btnDesc.href='/api/jobs/'+j.id+'/files/propuesta?'+qs.toString();
         };
-        chk.onchange=syncLink;estHospSel.onchange=syncLink;nivChks.forEach(x=>x.cb.onchange=syncLink);syncLink();
+        chk.onchange=syncLink;msiSel.onchange=syncLink;estHospSel.onchange=syncLink;nivChks.forEach(x=>x.cb.onchange=syncLink);syncLink();
         chkWrap.append(chk,'Incluir formas de pago en el PDF');
-        fila.append(fpSel);
+        fila.append(fpSel,msiSel);
         fpBox.append(fila,chkWrap,hospRow,btnDesc);
         cuerpo.append(fpBox);
       }
