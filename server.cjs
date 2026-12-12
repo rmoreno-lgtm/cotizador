@@ -282,7 +282,7 @@ async function crearApp({env=process.env,ejecutor}={}) {
     const filtrado=completo.filter(j=>(!estado || j.estado===estado) && (!q || [j.solicitud.nombre,j.resultado?.folio,j.solicitud.cp].some(v=>String(v||'').toLocaleLowerCase('es-MX').includes(q))));
     // Mantener el formato anterior para clientes que no soliciten paginación.
     if(req.query.page===undefined)return res.json(await Promise.all(filtrado.slice(0,30).map(resumen)));
-    const page=Number(req.query.page), limite=10;
+    const page=Number(req.query.page), limite=Math.min(50,Math.max(5,Number(req.query.limit)||10));
     if(!Number.isSafeInteger(page) || page<1 || page>1000000)return res.status(400).json({error:'Página inválida.'});
     res.json({items:await Promise.all(filtrado.slice((page-1)*limite,page*limite).map(resumen)),total:filtrado.length,page,pages:Math.max(1,Math.ceil(filtrado.length/limite))});
   });

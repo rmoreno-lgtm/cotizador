@@ -87,55 +87,84 @@ function detalleSolicitud(j,abierto) {
 async function refrescar() {
   const version=++versionHistorial;
   try {
-    const query=new URLSearchParams({page:String(paginaHistorial),q:$('buscar').value,estado:$('estado').value});
+    const limit=Number($('por-pagina')?.value)||10;
+    const query=new URLSearchParams({page:String(paginaHistorial),limit:String(limit),q:$('buscar').value,estado:$('estado').value});
     const resultado=await api('/api/jobs?'+query);
     if(version!==versionHistorial)return;
     if(paginaHistorial>resultado.pages){paginaHistorial=resultado.pages;return refrescar();}
     paginasHistorial=resultado.pages;
     const abiertos=new Set([...$('trabajos').querySelectorAll('details[open]')].map(d=>d.dataset.id));
-    const elementos=[];
+    if(!resultado.items.length){
+      $('trabajos').replaceChildren(parrafo($('buscar').value||$('estado').value?'No hay solicitudes que coincidan con tu búsqueda.':'Tus próximas solicitudes aparecerán aquí.'));
+      $('historial-total').textContent='0 solicitudes';
+      $('pagina').textContent='Página 1 de 1';
+      $('anterior').disabled=true;$('siguiente').disabled=true;
+      return;
+    }
+    const wrap=document.createElement('div');wrap.className='gmm-tabla-wrap';
+    const tabla=document.createElement('table');tabla.className='gmm-tabla';
+    const thead=document.createElement('thead');
+    const trh=document.createElement('tr');
+    for(const t of ['Cliente / Folio','Asegurados','Condiciones','Prima anual','Diseño PDF / Pago','Acciones']){
+      const th=document.createElement('th');th.textContent=t;trh.append(th);
+    }
+    thead.append(trh);tabla.append(thead);
+    const tbody=document.createElement('tbody');
     for(const j of resultado.items) {
-      const div=document.createElement('article');div.className='job';
-      const h=document.createElement('h3');h.textContent='Cliente / referencia: '+j.nombre;div.append(h);
-      const estado=document.createElement('span');estado.className='estado estado-'+j.estado;
-      estado.textContent=({pendiente:'En cola',procesando:'Procesando',completada:'Completada',error:'Requiere revisión'})[j.estado];div.append(estado);
+      const tr=document.createElement('tr');
+      const tdCliente=document.createElement('td');
+      const strong=document.createElement('strong');strong.textContent=j.nombre;tdCliente.append(strong);
+      const estSpan=document.createElement('span');estSpan.className='estado estado-'+j.estado;estSpan.style.marginLeft='6px';
+      estSpan.textContent=({pendiente:'En cola',procesando:'Procesando',completada:'Completada',error:'Requiere revisión'})[j.estado];
+      tdCliente.append(estSpan);
+      tdCliente.append(parrafo(fechaHistorial(j.creadaEn)+(j.resultado?.folio?' · Folio '+j.resultado.folio:''),'hint'));
+      if(j.error)tdCliente.append(parrafo(j.error,'error'));
+      for(const a of j.resultado?.advertencias||[])tdCliente.append(parrafo(a,'hint'));
+      tdCliente.append(detalleSolicitud(j,abiertos.has(j.id)));
+
+      const tdAseg=document.createElement('td');
       const n=1+(j.solicitud?.familiares?.length||0);
-      div.append(parrafo(n+' asegurado'+(n===1?'':'s')+' · '+fechaHistorial(j.creadaEn),'hint'));
-      if(j.solicitud?.modalidad==='comparativo')div.append(parrafo('Comparativo de '+j.solicitud.opciones.length+' opciones'));
-      for(const [i,o] of (j.resultado?.opciones||[]).entries())div.append(parrafo('Opción '+(i+1)+': deducible '+moneda(Number(o.deducible)*100)+' · tabulador '+o.tabulador+(j.solicitud.compararAlta?' · '+(o.alta?'Con':'Sin')+' Alta Tecnología':'')+' · prima anual '+moneda(o.totalAnual)));
-      if(j.solicitud?.compararAlta&&j.resultado?.opciones?.length===2){const delta=j.resultado.opciones[1].totalAnual-j.resultado.opciones[0].totalAnual;div.append(parrafo('Diferencia con Alta Tecnología: '+moneda(Math.abs(delta))+(delta<0?' menos':delta>0?' más':' de diferencia')+' al año.'));}
-      if(j.resultado?.folio)div.append(parrafo('Folio GNP: '+j.resultado.folio));
-      if(moneda(j.resultado?.totalAnual)!==null)div.append(parrafo('Prima anual: '+moneda(j.resultado.totalAnual),'prima-historial'));
+      tdAseg.textContent=n+' asegurado'+(n===1?'':'s');
+      if(j.solicitud?.edad)tdAseg.append(parrafo('Titular '+j.solicitud.edad+'a · CP '+(j.solicitud.cp||'—'),'hint'));
+
+      const tdCond=document.createElement('td');
+      if(j.solicitud?.modalidad==='comparativo'){
+        tdCond.textContent='Comparativo ('+(j.solicitud.opciones?.length||0)+' opc.)';
+        for(const [i,o] of (j.resultado?.opciones||[]).entries())tdCond.append(parrafo('Op.'+(i+1)+': Ded. '+moneda(Number(o.deducible)*100)+' · Tab. '+o.tabulador,'hint'));
+      }else{
+        tdCond.textContent='Ded. '+moneda(Number(j.solicitud?.deducible||0)*100);
+        tdCond.append(parrafo('Tab. '+(j.solicitud?.tabulador||'—')+' · '+(j.solicitud?.acceso||'—')+(j.solicitud?.alta?' · Alta Tec.':''),'hint'));
+      }
+
+      const tdPrima=document.createElement('td');
+      if(moneda(j.resultado?.totalAnual)!==null){
+        const p=document.createElement('div');p.className='prima-historial';p.textContent=moneda(j.resultado.totalAnual);tdPrima.append(p);
+      }else if(j.solicitud?.compararAlta&&j.resultado?.opciones?.length===2){
+        const delta=j.resultado.opciones[1].totalAnual-j.resultado.opciones[0].totalAnual;
+        tdPrima.textContent='Dif. Alta Tec.: '+moneda(Math.abs(delta));
+      }else{
+        tdPrima.textContent='—';
+      }
+
+      const tdPdf=document.createElement('td');
       let linkPropuesta=null;
       if(j.estado==='completada' && j.resultado?.formasPago && j.solicitud?.modalidad!=='comparativo'){
         const fp=j.resultado.formasPago;
-        const fpBox=document.createElement('div');fpBox.className='fp-selector-box';
-        fpBox.style.cssText='margin:8px 0;padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;display:flex;flex-direction:column;gap:8px';
-        const filaControles=document.createElement('div');filaControles.style.cssText='display:flex;gap:12px;flex-wrap:wrap;align-items:center';
-        const lbl=document.createElement('label');lbl.style.cssText='display:flex;align-items:center;gap:6px;margin:0;font-weight:700;color:#0d233a';
-        lbl.textContent='Forma de pago: ';
-        const sel=document.createElement('select');sel.style.cssText='width:auto;height:30px;padding:2px 8px;font-size:13px;border-radius:6px;border:1px solid #cbd5e1';
+        const fpSel=document.createElement('select');
         for(const [k,txt] of [
-          ['anual','Anual · 1 pago de '+moneda(fp.anual.porPago)],
-          ['semestral','Semestral (+4%) · 2 pagos de '+moneda(fp.semestral.porPago)+' (Total '+moneda(fp.semestral.totalAnual)+')'],
-          ['trimestral','Trimestral (+6.30%) · 4 pagos de '+moneda(fp.trimestral.porPago)+' (Total '+moneda(fp.trimestral.totalAnual)+')'],
-          ['mensual','Mensual (+8%) · 12 pagos de '+moneda(fp.mensual.porPago)+' (Total '+moneda(fp.mensual.totalAnual)+')']
-        ]){const o=document.createElement('option');o.value=k;o.textContent=txt;sel.append(o);}
-        lbl.append(sel);filaControles.append(lbl);
-
-        const lblDis=document.createElement('label');lblDis.style.cssText='display:flex;align-items:center;gap:6px;margin:0;font-weight:700;color:#0d233a';
-        lblDis.textContent='Diseño PDF: ';
-        const disSel=document.createElement('select');disSel.style.cssText='width:auto;height:30px;padding:2px 8px;font-size:13px;border-radius:6px;border:1px solid #cbd5e1';
+          ['anual','Anual: '+moneda(fp.anual.porPago)],
+          ['semestral','Semestral (+4%): 2 × '+moneda(fp.semestral.porPago)],
+          ['trimestral','Trimestral (+6.3%): 4 × '+moneda(fp.trimestral.porPago)],
+          ['mensual','Mensual (+8%): 12 × '+moneda(fp.mensual.porPago)]
+        ]){const o=document.createElement('option');o.value=k;o.textContent=txt;fpSel.append(o);}
+        const disSel=document.createElement('select');disSel.style.marginTop='5px';
         for(const [k,txt] of [
-          ['ejecutivo','Ejecutivo (2 págs · sin ejemplos)'],
-          ['visual','Visual (2 págs · con íconos)'],
-          ['detallado','Detallado (3 págs · completo)']
+          ['ejecutivo','Ejecutivo (2 págs)'],
+          ['visual','Visual (con íconos)'],
+          ['detallado','Detallado (3 págs)']
         ]){const o=document.createElement('option');o.value=k;o.textContent=txt;disSel.append(o);}
-        lblDis.append(disSel);filaControles.append(lblDis);
-        fpBox.append(filaControles);
-
-        const chkWrap=document.createElement('label');chkWrap.style.cssText='display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:600;color:#475569;cursor:pointer';
-        const chk=document.createElement('input');chk.type='checkbox';chk.checked=false;chk.style.cssText='width:14px;height:14px;margin:0';
+        const chkWrap=document.createElement('label');chkWrap.style.cssText='display:flex;align-items:center;gap:5px;margin:5px 0 0;font-size:11px;font-weight:600;color:#475569;cursor:pointer';
+        const chk=document.createElement('input');chk.type='checkbox';chk.checked=false;chk.style.cssText='width:13px;height:13px;margin:0';
         const actualizarHref=()=>{
           if(!linkPropuesta)return;
           const qs=new URLSearchParams();
@@ -145,37 +174,38 @@ async function refrescar() {
         };
         chk.onchange=actualizarHref;
         disSel.onchange=actualizarHref;
-        chkWrap.append(chk,'Incluir formas de pago (Anual/Semestral/Trimestral/Mensual) en el PDF');
-        fpBox.append(chkWrap);
-        div.append(fpBox);
+        chkWrap.append(chk,'Incluir formas de pago');
+        tdPdf.append(disSel,fpSel,chkWrap);
         setTimeout(actualizarHref,0);
+      }else{
+        tdPdf.textContent='—';
       }
-      if(j.error)div.append(parrafo(j.error,'error'));
-      for(const a of j.resultado?.advertencias||[])div.append(parrafo(a,'hint'));
-      div.append(detalleSolicitud(j,abiertos.has(j.id)));
+
+      const tdAcc=document.createElement('td');
       const acciones=document.createElement('div');acciones.className='acciones';
-      if(j.estado==='completada')for(const [tipo,texto] of [['propuesta',j.solicitud?.modalidad==='comparativo'?'Comparativo QUILLUM':'Propuesta QUILLUM'],...(j.solicitud?.modalidad==='comparativo'?j.solicitud.opciones.map((_,i)=>['gnp-'+(i+1),'GNP opción '+(i+1)]):[['gnp','Cotización GNP']])]){
+      if(j.estado==='completada')for(const [tipo,texto] of [['propuesta',j.solicitud?.modalidad==='comparativo'?'Comparativo QUILLUM':'Propuesta QUILLUM'],...(j.solicitud?.modalidad==='comparativo'?j.solicitud.opciones.map((_,i)=>['gnp-'+(i+1),'GNP op.'+(i+1)]):[['gnp','GNP']])]){
         const a=document.createElement('a');a.href='/api/jobs/'+j.id+'/files/'+tipo;a.textContent=texto;if(tipo==='propuesta')linkPropuesta=a;acciones.append(a);
       }
       if(j.estado==='error'){
         const b=document.createElement('button');b.textContent='Reintentar';b.className='secondary';
-        b.onclick=async()=>{if(!confirm('¿Reintentar esta solicitud? Si hubo un PDF previo, revísalo primero.'))return;b.disabled=true;try{await api('/api/jobs/'+j.id+'/retry',{method:'POST'});await refrescar();}catch(e){aviso(e.message);b.disabled=false;}};acciones.append(b);
-        for(const tipo of (j.solicitud?.modalidad==='comparativo'?j.solicitud.opciones.map((_,i)=>'gnp-'+(i+1)):['gnp'])){const a=document.createElement('a');a.href='/api/jobs/'+j.id+'/files/'+tipo;a.textContent='Revisar PDF '+tipo+', si se generó';acciones.append(a);}
+        b.onclick=async()=>{if(!confirm('¿Reintentar esta solicitud?'))return;b.disabled=true;try{await api('/api/jobs/'+j.id+'/retry',{method:'POST'});await refrescar();}catch(e){aviso(e.message);b.disabled=false;}};acciones.append(b);
       }
       if(['completada','error'].includes(j.estado)) {
         const borrar=document.createElement('button');borrar.className='danger';borrar.textContent='Eliminar';
         borrar.onclick=async()=>{
-          if(!confirm('¿Eliminar la solicitud de '+j.nombre+' y sus documentos de GNP y QUILLUM? Esta acción no se puede deshacer.'))return;
+          if(!confirm('¿Eliminar la solicitud de '+j.nombre+' y sus documentos?'))return;
           borrar.disabled=true;
           try{await api('/api/jobs/'+j.id,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmar:true})});aviso('Solicitud y documentos eliminados.');await refrescar();}
           catch(e){aviso(e.message);borrar.disabled=false;}
         };
         acciones.append(borrar);
       }
-      div.append(acciones);elementos.push(div);
+      tdAcc.append(acciones);
+      tr.append(tdCliente,tdAseg,tdCond,tdPrima,tdPdf,tdAcc);
+      tbody.append(tr);
     }
-    if(!elementos.length)elementos.push(parrafo($('buscar').value||$('estado').value?'No hay solicitudes que coincidan con tu búsqueda.':'Tus próximas solicitudes aparecerán aquí.'));
-    $('trabajos').replaceChildren(...elementos);
+    tabla.append(tbody);wrap.append(tabla);
+    $('trabajos').replaceChildren(wrap);
     $('historial-total').textContent=resultado.total+' solicitud'+(resultado.total===1?'':'es');
     $('pagina').textContent='Página '+paginaHistorial+' de '+paginasHistorial;
     $('anterior').disabled=paginaHistorial<=1;$('siguiente').disabled=paginaHistorial>=paginasHistorial;
@@ -184,6 +214,7 @@ async function refrescar() {
 let busquedaPendiente;
 $('buscar').oninput=()=>{clearTimeout(busquedaPendiente);busquedaPendiente=setTimeout(()=>{paginaHistorial=1;refrescar();},250);};
 $('estado').onchange=()=>{paginaHistorial=1;refrescar();};
+if($('por-pagina'))$('por-pagina').onchange=()=>{paginaHistorial=1;refrescar();};
 $('anterior').onclick=()=>{if(paginaHistorial>1){paginaHistorial--;refrescar();}};
 $('siguiente').onclick=()=>{if(paginaHistorial<paginasHistorial){paginaHistorial++;refrescar();}};
 $('cantidad').onchange=familiares;
@@ -225,5 +256,37 @@ $('gmm-confirmar').onclick=async()=>{
 $('gmm-recargar').onclick=()=>iniciarGmm();
 async function cargarConfig(){const c=await api('/api/config');configComparativo=c;opciones('deducible',c.deducibles,'32000');opciones('tabulador',c.tabuladores,'D');opciones('acceso',c.accesos,'Amplio');$('config-text').textContent=(c.logo?'Logo cargado. ':'Falta cargar el logo. ')+(c.gnpConfigurado?'Credenciales de GNP configuradas; el acceso se comprobará al cotizar.':'Faltan las credenciales de GNP; puedes probar con un PDF existente.')+' '+c.nota;if(!c.logo)$('configuracion').open=true;}
 let historialIniciado=false;
-async function iniciarGmm(){ $('enviar').disabled=true;$('gmm-recargar').hidden=true;try{await cargarConfig();familiares();if($('modalidad').value==='comparativo')opcionesComparativo();$('enviar').disabled=false;estadoEnvio('Completa los datos y pulsa «Revisar y enviar solicitud».');if(!historialIniciado){historialIniciado=true;await refrescar();setInterval(refrescar,5000);}}catch(e){estadoEnvio('No se pudieron cargar las opciones: '+e.message);$('gmm-recargar').hidden=false;aviso(e.message);}}
+async function cargarHospitales(refresh=false){
+  const grid=$('hosp-grid'), est=$('hosp-estado');
+  if(!grid || !est)return;
+  if(refresh)est.textContent='Consultando red actualizada en GNP…';
+  try{
+    const cat=await api('/api/hospitales-gnp'+(refresh?'?refresh=1':''));
+    const nivs=cat.niveles||{};
+    const total=(nivs.A?.length||0)+(nivs.B?.length||0)+(nivs.C?.length||0)+(nivs.D?.length||0);
+    est.textContent=(cat.estado||'Nuevo León')+' · '+total+' hospitales en red · Actualizado: '+(cat.actualizado||'—')+(cat.aviso?' ('+cat.aviso+')':'');
+    const titulos={A:'Nivel A · Alta Especialidad',B:'Nivel B · Gama Media-Alta',C:'Nivel C · Gama Media / Accesible',D:'Nivel D · Corta estancia y consultorios'};
+    grid.replaceChildren(...['A','B','C','D'].map(k=>{
+      const card=document.createElement('div');card.className='hosp-card';
+      const h4=document.createElement('h4');h4.textContent=titulos[k]+' ('+(nivs[k]?.length||0)+')';card.append(h4);
+      const lista=nivs[k]||[];
+      if(!lista.length){
+        card.append(parrafo(k==='D'?'Sin hospitales Nivel D en Nuevo León (aplica en clínicas de corta estancia/consultorios en otras plazas).':'Sin registros.','hint'));
+      }else{
+        const ul=document.createElement('ul');
+        for(const h of lista){
+          const li=document.createElement('li');
+          li.textContent=h.nombre+(h.municipio?' ('+h.municipio+')':'');
+          ul.append(li);
+        }
+        card.append(ul);
+      }
+      return card;
+    }));
+  }catch(e){
+    est.textContent='No se pudo cargar el catálogo: '+e.message;
+  }
+}
+if($('hosp-actualizar'))$('hosp-actualizar').onclick=()=>cargarHospitales(true);
+async function iniciarGmm(){ $('enviar').disabled=true;$('gmm-recargar').hidden=true;try{await cargarConfig();void cargarHospitales(false);familiares();if($('modalidad').value==='comparativo')opcionesComparativo();$('enviar').disabled=false;estadoEnvio('Completa los datos y pulsa «Revisar y enviar solicitud».');if(!historialIniciado){historialIniciado=true;await refrescar();setInterval(refrescar,5000);}}catch(e){estadoEnvio('No se pudieron cargar las opciones: '+e.message);$('gmm-recargar').hidden=false;aviso(e.message);}}
 iniciarGmm();

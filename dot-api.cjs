@@ -35,7 +35,7 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
     }
     const j = cola.jobs.get(id);
     if (!j) return res.status(404).json({ error: 'Cotización no encontrada.' });
-    const resuelto = await resolverArchivoJob(j, tipo, formasPago === '1');
+    const resuelto = await resolverArchivoJob(j, tipo, formasPago === '1', String(req.query.diseno || ''));
     if (!resuelto) return res.status(404).json({ error: 'Archivo PDF no disponible.' });
     res.download(resuelto.archivo, resuelto.nombreDescarga);
   });
@@ -136,6 +136,17 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
             responses: { '200': { description: 'Resumen de trámites por sección y estatus' } }
           }
         },
+        '/api/dot/hospitales': {
+          get: {
+            operationId: 'consultarHospitalesGnp',
+            summary: 'Consultar red de hospitales GNP Personaliza Variable por estado y nivel (A, B, C, D)',
+            parameters: [
+              { name: 'estado', in: 'query', schema: { type: 'string', default: '19' }, description: 'Clave de estado GNP (19 = Nuevo León)' },
+              { name: 'refresh', in: 'query', schema: { type: 'string', enum: ['0', '1'], default: '0' }, description: '1 para consultar en vivo el catálogo oficial de GNP' }
+            ],
+            responses: { '200': { description: 'Catálogo de hospitales agrupado por nivel A, B, C, D' } }
+          }
+        },
         '/api/tramites/sincronizar': {
           post: {
             operationId: 'sincronizarTramitesGnp',
@@ -162,6 +173,14 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
 
   // Endpoint autenticado para Dot: resumen compacto de trámites digitales y asistidos (GMM y Vida)
   function registrarRutasProtegidasDot() {
+    app.get('/api/dot/hospitales', async (req, res) => {
+      const hosp = require('./hospitales-gnp.cjs');
+      if (req.query.refresh === '1') {
+        try { return res.json(await hosp.actualizarCatalogoGnp(String(req.query.estado || '19'))); }
+        catch (e) { return res.json({ ...hosp.CATALOGO_NL_BASE, aviso: 'Catálogo base NL: ' + e.message }); }
+      }
+      res.json(hosp.CATALOGO_NL_BASE);
+    });
     app.get('/api/dot/tramites', async (req, res) => {
       const seccionFiltro = String(req.query.seccion || 'todas').trim();
       const estatusFiltro = String(req.query.estatus || 'todos').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
