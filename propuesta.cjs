@@ -71,7 +71,10 @@ function documento(logo, qr, datos, opciones = {}) {
   <div class="q-item"><b>${icono.escudo} Atención 100% personalizada y al pie contigo</b><p>Contacto humano cercano en cada momento: revisamos contigo tus cuentas hospitalarias, autorizaciones y reembolsos para que todo salga correcto.</p></div>
   <div class="q-item"><b>${icono.tech} Agilidad con plataforma digital</b><p>Con soporte de médicos especialistas, convenios en hospitales (<b>Grupo Auna, Grupo Ángeles, Grupo Muguerza, Hospitaria y más</b>) y seguimiento automatizado, agilizamos tus trámites de principio a fin.</p></div>
 </div>`;
-  const tablaNiveles = datos.tablaHospitalesHtml || datos.tablaHtml;
+  const descVal = Number(String(datos.descuento || '0').replace(/,/g, ''));
+  const desgloseTexto = `Desglose: Prima neta $${datos.neta} · Derecho de póliza $${datos.derecho} · IVA $${datos.iva}`
+    + (descVal > 0 ? ` · Descuento por Solidez Familiar${datos.descuentoIncluidoEnNeta ? ' (ya aplicado)' : ''}: $${datos.descuento}` : '')
+    + '.';
   return `<!doctype html><html lang="es"><meta charset="utf-8"><title>Propuesta QUILLUM ${datos.folio}</title>
 <style>
 @page { size:A4; margin:0; }
@@ -163,7 +166,7 @@ ${(diseno === 'unificado' || diseno === 'ejecutivo' || diseno === 'visual') ? `
 ${datos.altaBeneficioHtml || ""}
 <div class="hero"><div><small>INVERSIÓN ANUAL TOTAL · COSTO DE TU PÓLIZA (MXN)</small><strong>$${datos.total}</strong></div><p>Pago anual.<br>Incluye derecho de póliza e IVA.</p></div>
 ${datos.msiHtml || ''}
-<p class="small desglose-suave">Desglose: Prima neta $${datos.neta} · Derecho de póliza $${datos.derecho} · IVA $${datos.iva} · Recargo $${datos.recargo} · Descuento por Solidez Familiar${datos.descuentoIncluidoEnNeta ? ' (ya aplicado)' : ''}: $${datos.descuento}.</p>
+<p class="small desglose-suave">${desgloseTexto}</p>
 ${datos.formasPagoHtml || ''}
 <div class="row">
 <div class="card"><h3>${icono.escudo} Suma asegurada básica</h3><strong>$${datos.suma}</strong><p>Por año póliza, por asegurado.</p></div>
@@ -215,7 +218,7 @@ ${datos.altaBeneficioHtml || ""}
 </div>
 <div class="hero"><div><small>INVERSIÓN ANUAL TOTAL · COSTO DE TU PÓLIZA (MXN)</small><strong>$${datos.total}</strong></div><p>Pago anual.<br>Incluye derecho de póliza e IVA.</p></div>
 ${datos.msiHtml || ''}
-<p class="small desglose-suave">Desglose: Prima neta $${datos.neta} · Derecho de póliza $${datos.derecho} · IVA $${datos.iva} · Recargo $${datos.recargo} · Descuento por Solidez Familiar${datos.descuentoIncluidoEnNeta ? ' (ya aplicado)' : ''}: $${datos.descuento}.</p>
+<p class="small desglose-suave">${desgloseTexto}</p>
 ${datos.formasPagoHtml || ''}
 <h2>También te acompaña en el día a día</h2>
 <div class="row asistencias">
