@@ -66,10 +66,10 @@ function documento(logo, qr, datos, opciones = {}) {
     ambulancia: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17h4V5H2v12h3m15-5h-4v5h4v-5zM16 7l3 5h1"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/><path d="M7 9h4m-2-2v4"/></svg>',
     tech: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>'
   };
-  const respaldoQuillumHtml = `<h2>El respaldo de QUILLUM · Cercanía Humana y Alta Tecnología</h2>
+  const respaldoQuillumHtml = `<h2>El respaldo de QUILLUM · Cercanía Humana y Atención Digital</h2>
 <div class="quillum-grid">
   <div class="q-item"><b>${icono.escudo} Atención 100% personalizada y al pie contigo</b><p>Contacto humano cercano en cada momento: revisamos contigo tus cuentas hospitalarias, autorizaciones y reembolsos para que todo salga correcto.</p></div>
-  <div class="q-item"><b>${icono.tech} Agilidad con apoyo de la tecnología</b><p>Con soporte de médicos especialistas y convenios en hospitales clave (<b>Muguerza, Auna, Ángeles, Hospitaria y más</b>), agilizamos tus trámites de principio a fin.</p></div>
+  <div class="q-item"><b>${icono.tech} Agilidad con plataforma digital</b><p>Con soporte de médicos especialistas, convenios en hospitales (<b>Grupo Auna, Grupo Ángeles, Grupo Muguerza, Hospitaria y más</b>) y seguimiento automatizado, agilizamos tus trámites de principio a fin.</p></div>
 </div>`;
   const tablaNiveles = datos.tablaHospitalesHtml || datos.tablaHtml;
   return `<!doctype html><html lang="es"><meta charset="utf-8"><title>Propuesta QUILLUM ${datos.folio}</title>
