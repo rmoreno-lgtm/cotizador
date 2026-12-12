@@ -43,7 +43,7 @@ const ETIQUETAS_NIVEL = {
   A: 'Alta Especialidad',
   B: 'Gama Media-Alta',
   C: 'Gama Media / Accesible',
-  D: 'Red Básica (sin hospitales en NL)',
+  D: 'Corta estancia, consultorios y red básica',
 };
 
 function normalizarAcceso(acceso) {
@@ -68,7 +68,7 @@ function resumenHospitalesNivel(nivel, acceso = 'Amplio', limite = 4, catalogo =
   const lista = obtenerHospitalesNivel(clave, acceso, catalogo);
   if (!lista.length) {
     return clave === 'D'
-      ? 'Sin hospitales Nivel D en Nuevo León (aplica en otras plazas).'
+      ? 'Clínicas de corta estancia, consultorios y red básica (en NL no hay hospitales Nivel D; aplica en otras plazas).'
       : 'Consulta red vigente en GNP.';
   }
   const principales = lista.slice(0, limite).map((h) => h.nombre);
