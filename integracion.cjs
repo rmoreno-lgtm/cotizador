@@ -2,6 +2,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { leerPdf, dinero, calculo } = require('./leer-gnp.cjs');
+const { ETIQUETAS_NIVEL, resumenHospitalesNivel } = require('./hospitales-gnp.cjs');
 
 function html(v) {
   return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -19,7 +20,8 @@ function crearVista(d, opciones = {}) {
   const titular=d.asegurados[0];
   v.perfilHtml=`Titular de ${titular.edad} años · ${html(titular.genero)} · CP ${html(titular.cp)}.`;
   if(d.asegurados.length>1) v.perfilHtml += `<br>Familiares (${d.asegurados.length-1}): `+d.asegurados.slice(1).map((f,i)=>`F${i+1}: ${f.edad} años, ${f.genero==='Masculino'?'M':'F'}`).join(' · ')+'.';
-  v.tablaHtml=d.niveles.map(n=>`<tr><td>${n.nivel}</td><td>$${dinero(n.deducible)}</td><td>${n.porcentaje}%</td><td>$${dinero(n.tope)}</td></tr>`).join('\n');
+  v.tablaHtml=d.niveles.map(n=>`<tr><td><b>${n.nivel}</b><br><span class="small-muted">${html(ETIQUETAS_NIVEL[n.nivel] || '')}</span></td><td>$${dinero(n.deducible)}</td><td>${n.porcentaje}%</td><td>$${dinero(n.tope)}</td></tr>`).join('\n');
+  v.tablaHospitalesHtml=d.niveles.map(n=>`<tr><td><b>Nivel ${n.nivel}</b><br><span class="small-muted">${html(ETIQUETAS_NIVEL[n.nivel] || '')}</span></td><td>$${dinero(n.deducible)}</td><td>${n.porcentaje}%</td><td>$${dinero(n.tope)}</td><td class="hosp-col">${html(resumenHospitalesNivel(n.nivel, d.acceso, 4))}</td></tr>`).join('\n');
   const filas=[
     ['Deducible','$'+dinero(a.deducible),'$'+dinero(b.deducible)],
     ['Base después del deducible','$'+dinero(a.base),'$'+dinero(b.base)],
@@ -35,6 +37,7 @@ function crearVista(d, opciones = {}) {
   v.adicionalesHtml=d.coberturas.length?d.coberturas.map(c=>'• '+html(c)+'.').join('<br>'):'El PDF no describe expresamente adicionales de esta lista; consulta el documento original.';
   v.beneficiosHtml = '';
   const destacados=[];
+  destacados.push('<div class="keybenefit"><h3>Máximo 2 deducibles por año póliza</h3><p>Si en el año se presentan 3 o más padecimientos o integrantes enfermos, a partir del 3.º ya no pagas deducible.</p></div>');
   if(d.coberturas.includes('Cero deducible por accidente cubierto')) {
     destacados.push('<div class="keybenefit"><h3>Cero deducible por accidente</h3><p>En accidente cubierto no pagas deducible.</p></div>');
   }
@@ -50,6 +53,7 @@ function crearVista(d, opciones = {}) {
   v.psicologicaHtml=d.asistencias.psicologica?'Dos videoconsultas mensuales durante la vigencia de la póliza.':'Frecuencia de apoyo psicológico no verificada en este PDF. Consulta el alcance con GNP.';
   v.movilHtml=d.asistencias.movil?'Orientación telefónica y videoconsultas ilimitadas sin costo. Domicilio y ambulancia con copago.':'Servicios de Médica Móvil no verificados en este PDF. Consulta el alcance con GNP.';
   v.formasPagoHtml=opciones.mostrarFormasPago ? require('./propuesta.cjs').renderFormasPagoHtml(d.monto) : '';
+  if(opciones.diseno) v.diseno=opciones.diseno;
   return v;
 }
 

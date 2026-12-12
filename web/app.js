@@ -110,9 +110,10 @@ async function refrescar() {
       if(j.estado==='completada' && j.resultado?.formasPago && j.solicitud?.modalidad!=='comparativo'){
         const fp=j.resultado.formasPago;
         const fpBox=document.createElement('div');fpBox.className='fp-selector-box';
-        fpBox.style.cssText='margin:8px 0;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-size:13px';
-        const lbl=document.createElement('label');lbl.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;font-weight:700;color:#0d233a';
-        lbl.textContent='Forma de pago (MXN): ';
+        fpBox.style.cssText='margin:8px 0;padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;display:flex;flex-direction:column;gap:8px';
+        const filaControles=document.createElement('div');filaControles.style.cssText='display:flex;gap:12px;flex-wrap:wrap;align-items:center';
+        const lbl=document.createElement('label');lbl.style.cssText='display:flex;align-items:center;gap:6px;margin:0;font-weight:700;color:#0d233a';
+        lbl.textContent='Forma de pago: ';
         const sel=document.createElement('select');sel.style.cssText='width:auto;height:30px;padding:2px 8px;font-size:13px;border-radius:6px;border:1px solid #cbd5e1';
         for(const [k,txt] of [
           ['anual','Anual · 1 pago de '+moneda(fp.anual.porPago)],
@@ -120,13 +121,34 @@ async function refrescar() {
           ['trimestral','Trimestral (+6.30%) · 4 pagos de '+moneda(fp.trimestral.porPago)+' (Total '+moneda(fp.trimestral.totalAnual)+')'],
           ['mensual','Mensual (+8%) · 12 pagos de '+moneda(fp.mensual.porPago)+' (Total '+moneda(fp.mensual.totalAnual)+')']
         ]){const o=document.createElement('option');o.value=k;o.textContent=txt;sel.append(o);}
-        lbl.append(sel);fpBox.append(lbl);
-        const chkWrap=document.createElement('label');chkWrap.style.cssText='display:inline-flex;align-items:center;gap:6px;margin:6px 0 0;font-size:12px;font-weight:600;color:#475569;cursor:pointer';
+        lbl.append(sel);filaControles.append(lbl);
+
+        const lblDis=document.createElement('label');lblDis.style.cssText='display:flex;align-items:center;gap:6px;margin:0;font-weight:700;color:#0d233a';
+        lblDis.textContent='Diseño PDF: ';
+        const disSel=document.createElement('select');disSel.style.cssText='width:auto;height:30px;padding:2px 8px;font-size:13px;border-radius:6px;border:1px solid #cbd5e1';
+        for(const [k,txt] of [
+          ['ejecutivo','Ejecutivo (2 págs · sin ejemplos)'],
+          ['visual','Visual (2 págs · con íconos)'],
+          ['detallado','Detallado (3 págs · completo)']
+        ]){const o=document.createElement('option');o.value=k;o.textContent=txt;disSel.append(o);}
+        lblDis.append(disSel);filaControles.append(lblDis);
+        fpBox.append(filaControles);
+
+        const chkWrap=document.createElement('label');chkWrap.style.cssText='display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:600;color:#475569;cursor:pointer';
         const chk=document.createElement('input');chk.type='checkbox';chk.checked=false;chk.style.cssText='width:14px;height:14px;margin:0';
-        chk.onchange=()=>{if(linkPropuesta)linkPropuesta.href='/api/jobs/'+j.id+'/files/propuesta'+(chk.checked?'?formasPago=1':'');};
+        const actualizarHref=()=>{
+          if(!linkPropuesta)return;
+          const qs=new URLSearchParams();
+          qs.set('diseno',disSel.value);
+          if(chk.checked)qs.set('formasPago','1');
+          linkPropuesta.href='/api/jobs/'+j.id+'/files/propuesta?'+qs.toString();
+        };
+        chk.onchange=actualizarHref;
+        disSel.onchange=actualizarHref;
         chkWrap.append(chk,'Incluir formas de pago (Anual/Semestral/Trimestral/Mensual) en el PDF');
         fpBox.append(chkWrap);
         div.append(fpBox);
+        setTimeout(actualizarHref,0);
       }
       if(j.error)div.append(parrafo(j.error,'error'));
       for(const a of j.resultado?.advertencias||[])div.append(parrafo(a,'hint'));

@@ -160,12 +160,14 @@ function analizarPaginas(paginas, solicitud) {
   if(solicitud.solidez && monto.descuento===0) advertencias.push('Solidez Familiar fue solicitada, pero el PDF refleja descuento de $0.00.');
   if(!solicitud.solidez && monto.descuento>0) throw new Error('El PDF refleja descuento de Solidez Familiar no solicitado.');
   const fuenteAsistencias = textos.find(t=>/diferentes Asistencias/i.test(t)) || '';
+  const basic=todo.replace(/\s+/g,' ');
   const asistencias = {
     dental:/2\s+limpiezas dentales al año/i.test(fuenteAsistencias) && /Revisión y diagnóstico/i.test(fuenteAsistencias),
     psicologica:/2\s+videoconsultas mensuales/i.test(fuenteAsistencias),
-    movil:/Médica Móvil/i.test(fuenteAsistencias) && /videoconsultas ilimitadas sin costo/i.test(fuenteAsistencias) && /copago/i.test(fuenteAsistencias)
+    movil:/Médica Móvil/i.test(fuenteAsistencias) && /videoconsultas ilimitadas sin costo/i.test(fuenteAsistencias) && /copago/i.test(fuenteAsistencias),
+    ambulancia:/ambulancia/i.test(fuenteAsistencias) || /ambulancia/i.test(basic)
   };
-  const basic=todo.replace(/\s+/g,' ');
+  const dosDeducibles = /(?:2|dos)\s+deducibles?\s+por\s+a[nñ]o/i.test(basic);
   if(!/Honorarios médicos/.test(basic) || !/Gastos hospitalarios/.test(basic) || !/Rehabilitación/.test(basic)) throw new Error('No se pudo verificar la descripción de cobertura básica.');
   return {
     schemaVersion:1, nombre:solicitud.nombre.trim(), folio,plan:'Personaliza Variable',
@@ -174,7 +176,7 @@ function analizarPaginas(paginas, solicitud) {
     agente:obligatorio(p,/Agente:\s*([^\n]+)/i,'asesor'),
     acceso,tabulador,asegurados,niveles,monto,descuentoIncluidoEnNeta,
     suma:importe(tabla,'Suma Asegurada Cobertura Básica','suma asegurada'),
-    coberturas,altaSolicitada:solicitud.alta,altaConfirmada,altaVerificadaEnPortal:solicitud.altaVerificadaEnPortal===true,asistencias,advertencias,
+    coberturas,altaSolicitada:solicitud.alta,altaConfirmada,altaVerificadaEnPortal:solicitud.altaVerificadaEnPortal===true,asistencias,dosDeducibles,advertencias,
     solidezSolicitada:solicitud.solidez
   };
 }

@@ -91,7 +91,7 @@ async function crearApp({env=process.env,ejecutor}={}) {
   app.get('/style.css',(req,res)=>res.sendFile(path.join(__dirname,'web/style.css')));
   app.get('/favicon.svg',(req,res)=>res.type('image/svg+xml').sendFile(path.join(__dirname,'web/favicon.svg')));
 
-  async function resolverArchivoJob(j, tipo, conFormasPago = false) {
+  async function resolverArchivoJob(j, tipo, conFormasPago = false, disenoRaw = '') {
     if (!j || !['gnp', 'gnp-1', 'gnp-2', 'gnp-3', 'propuesta'].includes(tipo)) return null;
     const dir = cola.carpeta(j.id);
     const numero = /^gnp-([123])$/.exec(tipo);
@@ -103,22 +103,25 @@ async function crearApp({env=process.env,ejecutor}={}) {
     if (!relativo) return null;
     let archivo = path.resolve(dir, relativo);
     if (!archivo.startsWith(dir + path.sep)) return null;
-    if (tipo === 'propuesta' && conFormasPago && j.solicitud.modalidad !== 'comparativo') {
+    const diseno = ['ejecutivo', 'visual', 'detallado'].includes(disenoRaw) ? disenoRaw : '';
+    const necesitaVariante = tipo === 'propuesta' && j.solicitud.modalidad !== 'comparativo' && (conFormasPago || (diseno && diseno !== 'detallado'));
+    if (necesitaVariante) {
       const verifPath = archivo.replace(/\.pdf$/i, '.verificado.json');
-      const fpPath = archivo.replace(/\.pdf$/i, '-fp.pdf');
+      const sufijo = `${diseno && diseno !== 'detallado' ? '-' + diseno : ''}${conFormasPago ? '-fp' : ''}`;
+      const varPath = archivo.replace(/\.pdf$/i, `${sufijo}.pdf`);
       try {
-        await fs.access(fpPath);
-        archivo = fpPath;
+        await fs.access(varPath);
+        archivo = varPath;
       } catch {
         try {
           const verif = JSON.parse(await fs.readFile(verifPath, 'utf8'));
           const { crearVista } = require('./integracion.cjs');
           const { generarPropuesta } = require('./propuesta.cjs');
-          const nombreSalida = path.relative(path.join(dir, 'propuestas'), fpPath).replace(/\.pdf$/i, '');
-          await generarPropuesta(crearVista(verif, { mostrarFormasPago: true }), {
+          const nombreSalida = path.relative(path.join(dir, 'propuestas'), varPath).replace(/\.pdf$/i, '');
+          await generarPropuesta(crearVista(verif, { mostrarFormasPago: conFormasPago, diseno: diseno || 'detallado' }), {
             baseDir: dir, nombreSalida, abrir: false, executablePath: env.CHROMIUM_EXECUTABLE_PATH, logoPath
           });
-          archivo = fpPath;
+          archivo = varPath;
         } catch {}
       }
     }
@@ -313,10 +316,18 @@ async function crearApp({env=process.env,ejecutor}={}) {
       res.json(resultado);
     }catch(e){res.status(409).json({error:limpiarError(e,env)});}
   });
+  app.get('/api/hospitales-gnp',async(req,res)=>{
+    const hosp=require('./hospitales-gnp.cjs');
+    if(req.query.refresh==='1'){
+      try{return res.json(await hosp.actualizarCatalogoGnp(String(req.query.estado||'19')));}
+      catch(e){return res.json({...hosp.CATALOGO_NL_BASE,aviso:'Usando catálogo base NL: '+e.message});}
+    }
+    res.json(hosp.CATALOGO_NL_BASE);
+  });
   app.get('/api/jobs/:id/files/:tipo',async(req,res)=>{
     const {id,tipo}=req.params;const j=cola.jobs.get(id);
     if(!idValido(id) || !j)return res.status(404).json({error:'Archivo no encontrado.'});
-    const resuelto=await resolverArchivoJob(j,tipo,req.query.formasPago==='1');
+    const resuelto=await resolverArchivoJob(j,tipo,req.query.formasPago==='1',String(req.query.diseno||''));
     if(!resuelto)return res.status(404).json({error:'El documento aún no está disponible.'});
     res.download(resuelto.archivo,resuelto.nombreDescarga);
   });
