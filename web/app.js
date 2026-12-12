@@ -121,10 +121,6 @@ async function refrescar() {
         const fp=j.resultado.formasPago;
         const fpBox=document.createElement('div');fpBox.className='fp-selector-box';
         const fila=document.createElement('div');fila.style.cssText='display:flex;gap:10px;flex-wrap:wrap;align-items:center';
-        const disSel=document.createElement('select');disSel.style.cssText='width:auto;padding:6px 10px;font-size:13px;margin:0';
-        for(const [k,txt] of [['ejecutivo','Ejecutivo (2 págs · sin ejemplos)'],['visual','Visual (2 págs · con íconos)'],['detallado','Detallado (3 págs · completo)']]){
-          const o=document.createElement('option');o.value=k;o.textContent=txt;disSel.append(o);
-        }
         const fpSel=document.createElement('select');fpSel.style.cssText='width:auto;padding:6px 10px;font-size:13px;margin:0';
         for(const [k,txt] of [
           ['anual','Anual: '+moneda(fp.anual.porPago)],
@@ -148,15 +144,15 @@ async function refrescar() {
         const btnDesc=document.createElement('a');btnDesc.className='btn-pdf';btnDesc.style.cssText='display:inline-block;margin-top:10px;padding:8px 14px;border-radius:7px;background:#0a3052;color:#fff;text-decoration:none;font-weight:700;font-size:13px';
         btnDesc.textContent='📥 Descargar Propuesta QUILLUM';
         const syncLink=()=>{
-          const qs=new URLSearchParams({diseno:disSel.value,estadoHosp:estHospSel.value});
+          const qs=new URLSearchParams({diseno:'unificado',estadoHosp:estHospSel.value});
           const activos=nivChks.filter(x=>x.cb.checked).map(x=>x.cb.value);
           qs.set('nivelesHosp',activos.length?activos.join(','):'none');
           if(chk.checked)qs.set('formasPago','1');
           btnDesc.href='/api/jobs/'+j.id+'/files/propuesta?'+qs.toString();
         };
-        disSel.onchange=syncLink;chk.onchange=syncLink;estHospSel.onchange=syncLink;nivChks.forEach(x=>x.cb.onchange=syncLink);syncLink();
+        chk.onchange=syncLink;estHospSel.onchange=syncLink;nivChks.forEach(x=>x.cb.onchange=syncLink);syncLink();
         chkWrap.append(chk,'Incluir formas de pago en el PDF');
-        fila.append(disSel,fpSel);
+        fila.append(fpSel);
         fpBox.append(fila,chkWrap,hospRow,btnDesc);
         cuerpo.append(fpBox);
       }
@@ -202,15 +198,9 @@ async function refrescar() {
         if(j.solicitud?.modalidad==='comparativo'){
           const a=document.createElement('a');a.className='btn-pdf';a.href='/api/jobs/'+j.id+'/files/propuesta';a.textContent='📥 Comparativo QUILLUM';pdfAcc.append(a);
         }else{
-          const selDis=document.createElement('select');
-          selDis.style.cssText='width:auto;height:28px;padding:2px 8px;font-size:12px;margin:0;border-radius:6px;border:1px solid #cbd5e1';
-          for(const [dis,lbl] of [['ejecutivo','Ejecutivo (2 págs)'],['visual','Visual (íconos)'],['detallado','Detallado (3 págs)']]){
-            const o=document.createElement('option');o.value=dis;o.textContent=lbl;selDis.append(o);
-          }
-          const btnDesc=document.createElement('a');btnDesc.className='btn-pdf';btnDesc.textContent='📥 Descargar';
-          btnDesc.href='/api/jobs/'+j.id+'/files/propuesta?diseno=ejecutivo';
-          selDis.onchange=()=>{btnDesc.href='/api/jobs/'+j.id+'/files/propuesta?diseno='+selDis.value;};
-          pdfAcc.append(selDis,btnDesc);
+          const btnDesc=document.createElement('a');btnDesc.className='btn-pdf';btnDesc.textContent='📥 Propuesta QUILLUM';
+          btnDesc.href='/api/jobs/'+j.id+'/files/propuesta?diseno=unificado';
+          pdfAcc.append(btnDesc);
         }
       }else{
         pdfAcc.textContent='—';

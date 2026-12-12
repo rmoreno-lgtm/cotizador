@@ -53,7 +53,7 @@ function renderFormasPagoHtml(monto) {
 
 function documento(logo, qr, datos, opciones = {}) {
   const alta=!!datos.altaBeneficioHtml;
-  const diseno = ['ejecutivo', 'visual', 'detallado'].includes(datos.diseno || opciones.diseno)
+  const diseno = ['unificado', 'ejecutivo', 'visual', 'detallado'].includes(datos.diseno || opciones.diseno)
     ? (datos.diseno || opciones.diseno)
     : 'detallado';
   const totalPaginas = diseno === 'detallado' ? 3 : 2;
@@ -66,12 +66,11 @@ function documento(logo, qr, datos, opciones = {}) {
     ambulancia: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17h4V5H2v12h3m15-5h-4v5h4v-5zM16 7l3 5h1"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/><path d="M7 9h4m-2-2v4"/></svg>',
     tech: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>'
   };
-  const respaldoQuillumHtml = `<h2>El respaldo de QUILLUM · Tecnología y Acompañamiento</h2>
+  const respaldoQuillumHtml = `<h2>El respaldo de QUILLUM · Atención Personalizada y Alta Tecnología</h2>
 <div class="quillum-grid">
-  <div class="q-item"><b>${icono.tech} Atención 100% digitalizada</b><p>Procesos automatizados con alta tecnología para agilizar autorizaciones, expediente digital y alertas puntuales.</p></div>
-  <div class="q-item"><b>${icono.escudo} Acompañamiento en cada paso</b><p>Te acompañamos en programación de cirugías, gestión de reembolsos y seguimiento durante tu hospitalización.</p></div>
-</div>
-<p class="small">Contamos con convenios con <b>Grupo Muguerza, Grupo Auna, Grupo Ángeles y Hospitaria, entre otros</b>, para coordinar la atención y facilitar tus trámites.</p>`;
+  <div class="q-item"><b>${icono.escudo} Soporte médico y 100% personalizado</b><p>Contamos con respaldo de médicos especialistas y convenios en hospitales clave (<b>Grupo Muguerza, Auna, Ángeles, Hospitaria y más</b>) con atención 100% personalizada.</p></div>
+  <div class="q-item"><b>${icono.tech} Alta tecnología de principio a fin</b><p>Nos apoyamos 100% en la tecnología para agilizar tus trámites: nos encargamos desde que entras al hospital hasta que sales (programación, autorizaciones y reembolsos).</p></div>
+</div>`;
   const tablaNiveles = datos.tablaHospitalesHtml || datos.tablaHtml;
   return `<!doctype html><html lang="es"><meta charset="utf-8"><title>Propuesta QUILLUM ${datos.folio}</title>
 <style>
@@ -155,87 +154,51 @@ ${require('node:fs').readFileSync(path.join(__dirname,'participacion.css'),'utf8
 .alta-portada .asistencias .card { padding:8px; }
 .alta-portada .alta-beneficio { margin:8px 0; }
 </style>
-${diseno === 'ejecutivo' ? `
+${(diseno === 'unificado' || diseno === 'ejecutivo' || diseno === 'visual') ? `
 <section class="page${alta?' alta-portada':''}">${header}
-<div class="eyebrow">01 / PROPUESTA EJECUTIVA · COSTO Y BENEFICIOS</div>
-<h1>Tu protección médica,<br>clara desde el primer vistazo.</h1>
+<div class="eyebrow">01 / PROPUESTA PERSONALIZADA · INVERSIÓN Y BENEFICIOS</div>
+<h1>Tu protección médica,<br>clara y con el respaldo de QUILLUM.</h1>
 <p>Preparada para <b>${datos.nombre}</b>.<br>${datos.perfilHtml}</p>
 ${datos.altaBeneficioHtml || ""}
 <div class="hero"><div><small>INVERSIÓN ANUAL TOTAL · COSTO DE TU PÓLIZA (MXN)</small><strong>$${datos.total}</strong></div><p>Pago anual.<br>Incluye derecho de póliza e IVA.</p></div>
 <p class="small desglose-suave">Desglose: Prima neta $${datos.neta} · Derecho de póliza $${datos.derecho} · IVA $${datos.iva} · Recargo $${datos.recargo} · Descuento por Solidez Familiar${datos.descuentoIncluidoEnNeta ? ' (ya aplicado)' : ''}: $${datos.descuento}.</p>
 ${datos.formasPagoHtml || ''}
 <div class="row">
-<div class="card"><h3>Suma asegurada básica</h3><strong>$${datos.suma}</strong><p>Por año póliza, por asegurado.</p></div>
-<div class="card"><h3>Tu configuración</h3><strong>Acceso ${datos.acceso}</strong><p>Tabulador médico ${datos.tabulador}. Participación variable por nivel.</p></div>
+<div class="card"><h3>${icono.escudo} Suma asegurada básica</h3><strong>$${datos.suma}</strong><p>Por año póliza, por asegurado.</p></div>
+<div class="card"><h3>${icono.tech} Tu configuración</h3><strong>Acceso ${datos.acceso}</strong><p>Tabulador médico ${datos.tabulador}. Participación variable por nivel.</p></div>
 </div>
 ${datos.beneficiosHtml || ""}
-<h2>Asistencias y servicios incluidos</h2>
+<h2>Asistencias incluidas sin costo adicional y con copago preferencial</h2>
 <div class="row asistencias">
 <div class="card"><h3>${icono.dental} Asistencia dental</h3><p>${datos.dentalHtml}</p></div>
-<div class="card"><h3>${icono.mente} Apoyo psicológico</h3><p>${datos.psicologicaHtml}</p></div>
+<div class="card"><h3>${icono.mente} Psicólogo gratis</h3><p>${datos.psicologicaHtml}</p></div>
 <div class="card"><h3>${icono.ambulancia} Médica Móvil y Ambulancia</h3><p>${datos.movilHtml}</p></div>
 </div>
 <p class="small">Cotizada: ${datos.fecha} · Válida hasta: ${datos.vence} · Asesor registrado en GNP: ${datos.agente}.</p>
 ${footer(1)}</section>
 
 <section class="page">${header}
-<div class="eyebrow">02 / HOSPITALES EN ${String(datos.catalogoHospitales?.estado || 'NUEVO LEÓN').toUpperCase()} Y RESPALDO QUILLUM</div>
-<h1>¿Qué hospitales puedes usar y cómo participas?</h1>
-<table><tr><th>Nivel</th><th>Deducible</th><th>Coaseguro</th><th>Tope</th><th>Hospitales representativos (${datos.catalogoHospitales?.estado || 'NL'})</th></tr>
-${tablaNiveles}</table>
-<p class="small"><b>Nota:</b> Catálogo de <b>${datos.catalogoHospitales?.estado || 'Nuevo León'}</b>. El tabulador médico (${datos.tabulador}) define los honorarios médicos reconocidos.</p>
-<div class="card" style="margin:8px 0"><h3>Adicionales en tu cotización</h3><p>${datos.adicionalesHtml}</p>${datos.altaHtml ? `<p class="small">${datos.altaHtml}</p>` : ''}</div>
-${respaldoQuillumHtml}
-<div class="contact" style="margin-top:10px;padding:12px 16px">
-<img src="${qr}" alt="QR de WhatsApp" style="width:76px;height:76px">
-<div><h3>Revisemos juntos tu propuesta</h3>
-<p>Escanea el QR o escríbenos por WhatsApp.</p>
-<a href="https://wa.me/528180202414">81 80 20 24 14</a></div>
-</div>
-<p class="small">Resumen informativo GNP ${datos.folio}. No es una póliza; sujeto a condiciones contractuales y autorización de GNP.</p>
-${footer(2)}</section></html>
-` : diseno === 'visual' ? `
-<section class="page${alta?' alta-portada':''}">${header}
-<div class="eyebrow">01 / PROPUESTA VISUAL · TU INVERSIÓN</div>
-<h1>Protección médica moderna,<br>con el respaldo de QUILLUM.</h1>
-<p>Preparada para <b>${datos.nombre}</b> · ${datos.perfilHtml}</p>
-${datos.altaBeneficioHtml || ""}
-<div class="hero"><div><small>INVERSIÓN ANUAL TOTAL · COSTO DE TU PÓLIZA (MXN)</small><strong>$${datos.total}</strong></div><p>Pago anual.<br>Incluye derecho de póliza e IVA.</p></div>
-${datos.formasPagoHtml || ''}
-<div class="row">
-<div class="card"><h3>${icono.escudo} Suma asegurada</h3><strong>$${datos.suma}</strong><p>Por año póliza, por asegurado.</p></div>
-<div class="card"><h3>${icono.tech} Configuración</h3><strong>Acceso ${datos.acceso}</strong><p>Tabulador ${datos.tabulador} · Solidez${datos.descuentoIncluidoEnNeta ? ' aplicada' : ''}: $${datos.descuento}</p></div>
-</div>
-${datos.beneficiosHtml || ""}
-<div class="row asistencias">
-<div class="card"><h3>${icono.dental} Dental</h3><p>${datos.dentalHtml}</p></div>
-<div class="card"><h3>${icono.mente} Psicólogo</h3><p>${datos.psicologicaHtml}</p></div>
-<div class="card"><h3>${icono.ambulancia} Médica Móvil</h3><p>${datos.movilHtml}</p></div>
-</div>
-<p class="small">Cotizada: ${datos.fecha} · Válida hasta: ${datos.vence} · Asesor GNP: ${datos.agente}.</p>
-${footer(1)}</section>
-
-<section class="page">${header}
-<div class="eyebrow">02 / RED HOSPITALARIA (${String(datos.catalogoHospitales?.estado || 'NUEVO LEÓN').toUpperCase()}) Y SERVICIO DIGITAL</div>
-<h1>Hospitales por nivel y tu participación</h1>
+<div class="eyebrow">02 / RED HOSPITALARIA (${String(datos.catalogoHospitales?.estado || 'NUEVO LEÓN').toUpperCase()}) Y RESPALDO QUILLUM</div>
+<h1>Hospitales por nivel y cómo participas</h1>
 <div class="visual-niveles">
 ${(datos.niveles || []).map(n => {
   const { CATALOGO_NL_BASE, ETIQUETAS_NIVEL, resumenHospitalesNivel } = require('./hospitales-gnp.cjs');
   const fmt = c => '$' + (Number(c||0)/100).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
   const permitidos = Array.isArray(datos.nivelesHospitales) ? datos.nivelesHospitales : ['A','B','C','D'];
-  const hospTxt = permitidos.includes(n.nivel) ? resumenHospitalesNivel(n.nivel, datos.acceso, 4, datos.catalogoHospitales || CATALOGO_NL_BASE) : 'Nivel oculto en esta vista.';
-  return `<div class="vn-card"><h4>Nivel ${n.nivel} · ${ETIQUETAS_NIVEL[n.nivel] || ''}</h4><div class="vn-nums">Ded. ${fmt(n.deducible)} · Coas. ${n.porcentaje}% · Tope ${fmt(n.tope)}</div><p>${hospTxt}</p></div>`;
+  const hospTxt = permitidos.includes(n.nivel) ? resumenHospitalesNivel(n.nivel, datos.acceso, 4, datos.catalogoHospitales || CATALOGO_NL_BASE) : 'Nivel omitido en esta vista.';
+  return `<div class="vn-card"><h4>Nivel ${n.nivel} · ${ETIQUETAS_NIVEL[n.nivel] || ''}</h4><div class="vn-nums">Deducible ${fmt(n.deducible)} · Coaseguro ${n.porcentaje}% · Tope ${fmt(n.tope)}</div><p>${hospTxt}</p></div>`;
 }).join('')}
 </div>
-<div class="card" style="margin:6px 0"><h3>Adicionales incluidos</h3><p>${datos.adicionalesHtml}</p></div>
+<p class="small"><b>Nota importante:</b> Cuando un gasto médico cubierto <b>no requiere hospitalización</b> (consultas, estudios o tratamientos ambulatorios), GNP toma como referencia el <b>deducible más bajo (Nivel D)</b>. El tabulador médico (${datos.tabulador}) define los honorarios médicos reconocidos.</p>
+<div class="card" style="margin:6px 0"><h3>Adicionales incluidos en tu cotización</h3><p>${datos.adicionalesHtml}</p>${datos.altaHtml ? `<p class="small">${datos.altaHtml}</p>` : ''}</div>
 ${respaldoQuillumHtml}
-<div class="contact" style="margin-top:10px;padding:12px 16px">
-<img src="${qr}" alt="QR de WhatsApp" style="width:74px;height:74px">
-<div><h3>¿Listo para avanzar?</h3>
-<p>Atención 100% digital por WhatsApp.</p>
+<div class="contact" style="margin-top:8px;padding:11px 15px">
+<img src="${qr}" alt="QR de WhatsApp" style="width:72px;height:72px">
+<div><h3>¿Revisamos juntos tu propuesta?</h3>
+<p>Atención 100% personalizada y digital por WhatsApp.</p>
 <a href="https://wa.me/528180202414">81 80 20 24 14</a></div>
 </div>
-<p class="small">Resumen informativo GNP ${datos.folio}. Sujeto a condiciones de póliza y suscripción.</p>
+<p class="small">Resumen informativo GNP ${datos.folio}. No es una póliza; sujeto a condiciones contractuales y autorización de GNP.</p>
 ${footer(2)}</section></html>
 ` : `
 <section class="page${alta?' alta-portada':''}">${header}

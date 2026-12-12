@@ -48,7 +48,7 @@ function crearVista(d, opciones = {}) {
   v.adicionalesHtml=d.coberturas.length?d.coberturas.map(c=>'• '+html(c)+'.').join('<br>'):'El PDF no describe expresamente adicionales de esta lista; consulta el documento original.';
   v.beneficiosHtml = '';
   const destacados=[];
-  destacados.push('<div class="keybenefit"><h3>Máximo 2 deducibles por año póliza</h3><p>Si en el año se presentan 3 o más padecimientos o integrantes enfermos, a partir del 3.º ya no pagas deducible.</p></div>');
+  destacados.push('<div class="keybenefit"><h3>Máximo 2 deducibles por año póliza</h3><p>Solo pagas un máximo de <b>2 deducibles al año</b> (por persona o familia). A partir del <b>3.º evento o padecimiento cubierto en el año, ya no pagas deducible</b>.</p></div>');
   if(d.coberturas.includes('Cero deducible por accidente cubierto')) {
     destacados.push('<div class="keybenefit"><h3>Cero deducible por accidente</h3><p>En accidente cubierto no pagas deducible.</p></div>');
   }
@@ -60,9 +60,9 @@ function crearVista(d, opciones = {}) {
   }
   if(destacados.length) v.beneficiosHtml='<div class="keybenefits">'+destacados.join('')+'</div>';
   if(d.solidezSolicitada && d.monto.descuento===0) v.altaHtml+='<br><b>Solidez Familiar:</b> solicitada, pero el PDF refleja descuento de $0.00; confirma su aplicación con GNP.';
-  v.dentalHtml=d.asistencias.dental?'Revisión y diagnóstico, dos limpiezas al año y descuentos en servicios indicados por GNP.':'Beneficios dentales no verificados en este PDF. Consulta el alcance con GNP.';
-  v.psicologicaHtml=d.asistencias.psicologica?'Dos videoconsultas mensuales durante la vigencia de la póliza.':'Frecuencia de apoyo psicológico no verificada en este PDF. Consulta el alcance con GNP.';
-  v.movilHtml=d.asistencias.movil?'Orientación telefónica y videoconsultas ilimitadas sin costo. Domicilio y ambulancia con copago.':'Servicios de Médica Móvil no verificados en este PDF. Consulta el alcance con GNP.';
+  v.dentalHtml=d.asistencias.dental?'Revisión, diagnóstico y <b>2 limpiezas al año sin costo</b>, más descuentos en tratamientos.':'Beneficios dentales no verificados en este PDF. Consulta el alcance con GNP.';
+  v.psicologicaHtml=d.asistencias.psicologica?'<b>2 videoconsultas mensuales incluidas</b> sin costo durante la vigencia de tu póliza.':'Frecuencia de apoyo psicológico no verificada en este PDF. Consulta el alcance con GNP.';
+  v.movilHtml=d.asistencias.movil?'<b>Videoconsultas médicas ilimitadas sin costo</b>. Consulta a domicilio y envío de ambulancia con <b>copago preferencial</b>.':'Servicios de Médica Móvil no verificados en este PDF. Consulta el alcance con GNP.';
   v.formasPagoHtml=opciones.mostrarFormasPago ? require('./propuesta.cjs').renderFormasPagoHtml(d.monto) : '';
   if(opciones.diseno) v.diseno=opciones.diseno;
   return v;
@@ -79,7 +79,7 @@ async function generarDesdePdf(pdf,solicitud,opciones={}) {
   await fs.writeFile(path.join(salida,nombre+'.verificado.json'),JSON.stringify(verificado,null,2));
   for(const aviso of datos.advertencias) console.warn('Pendiente de verificar:',aviso);
   const { generarPropuesta }=require('./propuesta.cjs');
-  const archivo=await generarPropuesta(crearVista(datos),{
+  const archivo=await generarPropuesta(crearVista(datos,{diseno:opciones.diseno||'unificado'}),{
     baseDir:carpeta,nombreSalida:nombre,abrir:opciones.abrir!==false,
     executablePath:opciones.executablePath,logoPath:opciones.logoPath
   });

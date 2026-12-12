@@ -104,7 +104,7 @@ async function crearApp({env=process.env,ejecutor}={}) {
     if (!relativo) return null;
     let archivo = path.resolve(dir, relativo);
     if (!archivo.startsWith(dir + path.sep)) return null;
-    const diseno = ['ejecutivo', 'visual', 'detallado'].includes(disenoRaw) ? disenoRaw : '';
+    const diseno = ['unificado', 'ejecutivo', 'visual', 'detallado'].includes(disenoRaw) ? disenoRaw : '';
     const estH = String(estadoHosp || '').trim();
     const nivH = String(nivelesHospRaw || '').trim();
     const customHosp = Boolean((estH && estH !== '19') || (nivH && nivH !== 'A,B,C,D'));
