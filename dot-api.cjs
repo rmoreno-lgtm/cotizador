@@ -175,8 +175,14 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
   function registrarRutasProtegidasDot() {
     app.get('/api/dot/hospitales', async (req, res) => {
       const hosp = require('./hospitales-gnp.cjs');
+      const refreshRaw = String(req.query.refresh || '0');
       try {
-        const cat = await hosp.obtenerCatalogoEstado(String(req.query.estado || '19'), { refresh: req.query.refresh === '1' });
+        if (refreshRaw === 'all') {
+          const resumen = await hosp.actualizarTodosGuardados();
+          const cat = await hosp.obtenerCatalogoEstado(String(req.query.estado || '19'), { refresh: false });
+          return res.json({ ...cat, actualizadosTodos: resumen.actualizados });
+        }
+        const cat = await hosp.obtenerCatalogoEstado(String(req.query.estado || '19'), { refresh: refreshRaw === '1' });
         return res.json(cat);
       } catch (e) {
         return res.json({ ...hosp.CATALOGO_NL_BASE, aviso: 'Catálogo base NL: ' + e.message });

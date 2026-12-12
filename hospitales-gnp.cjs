@@ -1,5 +1,8 @@
+const fs = require('node:fs/promises');
+const path = require('node:path');
+
 // Catálogo oficial de hospitales de GNP (Personaliza Variable / RNGD1) por estado,
-// con soporte de consulta en vivo y caché desde soycliente.gnp.com.mx/integracion/catalogo/hospitales.
+// con soporte de consulta en vivo y persistencia en disco (DATA_DIR/hospitales-gnp.json).
 
 const ESTADOS_GNP = [
   { clave: '19', nombre: 'Nuevo León' },
@@ -87,7 +90,7 @@ function resolverEstado(entrada) {
   const raw = String(entrada || '').trim();
   if (!raw) return ESTADOS_GNP[0];
   const sinCero = raw.replace(/^0+/, '');
-  const porClave = ESTADOS_GNP.find((e) => e.clave === sinCero);
+  const porClave = ESTADOS_GNP.find((e) => e.clave.replace(/^0+/, '') === sinCero);
   if (porClave) return porClave;
   const n = normTxt(raw);
   if (n === 'cdmx' || n === 'df') return ESTADOS_GNP.find((e) => e.clave === '9');
@@ -131,8 +134,9 @@ async function actualizarCatalogoGnp(estadoInput = '19', fetchImpl = globalThis.
   const estObj = resolverEstado(estadoInput);
   const niveles = { A: [], B: [], C: [], D: [] };
   const vistos = new Set();
+  const claveApi = String(estObj.clave).padStart(2, '0');
   for (let pagina = 1; pagina <= 10; pagina++) {
-    const url = `https://soycliente.gnp.com.mx/integracion/catalogo/hospitales?claveEstado=${encodeURIComponent(estObj.clave)}&clavePlan=RNGD1&origen=intermediarios&pagina=${pagina}`;
+    const url = `https://soycliente.gnp.com.mx/integracion/catalogo/hospitales?claveEstado=${encodeURIComponent(claveApi)}&clavePlan=RNGD1&origen=intermediarios&pagina=${pagina}`;
     const res = await fetchImpl(url, { signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -170,25 +174,89 @@ async function actualizarCatalogoGnp(estadoInput = '19', fetchImpl = globalThis.
   };
 }
 
+const DIAS_VIGENCIA_DEFAULT = 30;
 const cachePorEstado = new Map([['19', CATALOGO_NL_BASE]]);
+let archivoAlmacen = null;
+let almacenCargado = false;
 
-async function obtenerCatalogoEstado(estadoInput = '19', { refresh = false, fetchImpl = globalThis.fetch } = {}) {
+function configurarAlmacen(baseDir) {
+  if (!baseDir) return;
+  archivoAlmacen = path.join(baseDir, 'hospitales-gnp.json');
+  almacenCargado = false;
+}
+
+async function cargarAlmacen() {
+  if (almacenCargado || !archivoAlmacen) return;
+  almacenCargado = true;
+  try {
+    const raw = JSON.parse(await fs.readFile(archivoAlmacen, 'utf8'));
+    if (raw && typeof raw === 'object') {
+      for (const [clave, cat] of Object.entries(raw)) {
+        if (cat && cat.niveles) cachePorEstado.set(String(clave), cat);
+      }
+    }
+  } catch (e) {
+    if (e.code !== 'ENOENT') console.warn('No se pudo leer hospitales-gnp.json:', e.message);
+  }
+}
+
+async function guardarAlmacen() {
+  if (!archivoAlmacen) return;
+  const obj = Object.fromEntries(cachePorEstado.entries());
+  const tmp = archivoAlmacen + '.tmp';
+  await fs.mkdir(path.dirname(archivoAlmacen), { recursive: true });
+  await fs.writeFile(tmp, JSON.stringify(obj, null, 2), { mode: 0o600 });
+  await fs.rename(tmp, archivoAlmacen);
+}
+
+function estaVencido(cat, diasVigencia = DIAS_VIGENCIA_DEFAULT) {
+  if (!cat?.actualizado) return true;
+  const ms = Date.now() - Date.parse(cat.actualizado);
+  return !Number.isFinite(ms) || ms > diasVigencia * 86400000;
+}
+
+async function obtenerCatalogoEstado(estadoInput = '19', { refresh = false, diasVigencia = DIAS_VIGENCIA_DEFAULT, fetchImpl = globalThis.fetch } = {}) {
+  await cargarAlmacen();
   const estObj = resolverEstado(estadoInput);
-  if (!refresh && cachePorEstado.has(estObj.clave)) {
-    return cachePorEstado.get(estObj.clave);
+  const existente = cachePorEstado.get(estObj.clave);
+  if (!refresh && existente && !estaVencido(existente, diasVigencia)) {
+    return existente;
   }
   const cat = await actualizarCatalogoGnp(estObj.clave, fetchImpl);
   cachePorEstado.set(estObj.clave, cat);
+  await guardarAlmacen().catch(() => {});
   return cat;
+}
+
+async function actualizarTodosGuardados({ fetchImpl = globalThis.fetch } = {}) {
+  await cargarAlmacen();
+  const claves = [...cachePorEstado.keys()];
+  const actualizados = [];
+  for (const clave of claves) {
+    try {
+      const cat = await actualizarCatalogoGnp(clave, fetchImpl);
+      cachePorEstado.set(clave, cat);
+      actualizados.push(cat.estado);
+    } catch {}
+  }
+  await guardarAlmacen().catch(() => {});
+  return { actualizados, totalEstados: cachePorEstado.size };
+}
+
+function estadosGuardados() {
+  return [...cachePorEstado.keys()];
 }
 
 module.exports = {
   ESTADOS_GNP,
   CATALOGO_NL_BASE,
   ETIQUETAS_NIVEL,
+  configurarAlmacen,
   resolverEstado,
   obtenerHospitalesNivel,
   resumenHospitalesNivel,
   actualizarCatalogoGnp,
   obtenerCatalogoEstado,
+  actualizarTodosGuardados,
+  estadosGuardados,
 };

@@ -47,6 +47,7 @@ async function crearApp({env=process.env,ejecutor}={}) {
     try{return await ejecutar(j,d);}catch(e){throw new Error(limpiarError(e,env));}
   });
   const firma=p=>crypto.createHmac('sha256',secreto).update(p).digest('base64url');
+  require('./hospitales-gnp.cjs').configurarAlmacen(base);
   const sesionMaster={usuario,nombre:'Administrador',empresa:'QUILLUM',rol:'admin',master:true,permisos:[...SECCIONES_DISPONIBLES]};
   const cookieValida=req=>{
     if(!secretValido)return null;
@@ -319,12 +320,17 @@ async function crearApp({env=process.env,ejecutor}={}) {
   app.get('/api/hospitales-gnp',async(req,res)=>{
     const hosp=require('./hospitales-gnp.cjs');
     const estado=String(req.query.estado||'19');
-    const refresh=req.query.refresh==='1';
+    const refreshRaw=String(req.query.refresh||'0');
     try{
-      const cat=await hosp.obtenerCatalogoEstado(estado,{refresh});
-      res.json({...cat,estados:hosp.ESTADOS_GNP});
+      if(refreshRaw==='all'){
+        const resumen=await hosp.actualizarTodosGuardados();
+        const cat=await hosp.obtenerCatalogoEstado(estado,{refresh:false});
+        return res.json({...cat,estados:hosp.ESTADOS_GNP,guardados:hosp.estadosGuardados(),aviso:'Actualizados '+resumen.actualizados.length+' estados guardados'});
+      }
+      const cat=await hosp.obtenerCatalogoEstado(estado,{refresh:refreshRaw==='1'});
+      res.json({...cat,estados:hosp.ESTADOS_GNP,guardados:hosp.estadosGuardados()});
     }catch(e){
-      res.json({...hosp.CATALOGO_NL_BASE,estados:hosp.ESTADOS_GNP,aviso:'Usando catálogo base NL: '+e.message});
+      res.json({...hosp.CATALOGO_NL_BASE,estados:hosp.ESTADOS_GNP,guardados:hosp.estadosGuardados(),aviso:'Usando catálogo base NL: '+e.message});
     }
   });
   app.get('/api/jobs/:id/files/:tipo',async(req,res)=>{

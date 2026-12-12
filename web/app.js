@@ -278,22 +278,24 @@ $('gmm-confirmar').onclick=async()=>{
 $('gmm-recargar').onclick=()=>iniciarGmm();
 async function cargarConfig(){const c=await api('/api/config');configComparativo=c;opciones('deducible',c.deducibles,'32000');opciones('tabulador',c.tabuladores,'D');opciones('acceso',c.accesos,'Amplio');$('config-text').textContent=(c.logo?'Logo cargado. ':'Falta cargar el logo. ')+(c.gnpConfigurado?'Credenciales de GNP configuradas; el acceso se comprobará al cotizar.':'Faltan las credenciales de GNP; puedes probar con un PDF existente.')+' '+c.nota;if(!c.logo)$('configuracion').open=true;}
 let historialIniciado=false;
-async function cargarHospitales(refresh=false){
+async function cargarHospitales(refreshMode=false){
   const grid=$('hosp-grid'), est=$('hosp-estado'), sel=$('hosp-estado-sel');
   if(!grid || !est)return;
   const estadoClave=sel?.value||'19';
-  est.textContent=refresh?'Consultando red actualizada en GNP…':'Cargando hospitales…';
+  est.textContent=refreshMode==='all'?'Actualizando todos los estados guardados en GNP…':refreshMode?'Consultando red actualizada en GNP…':'Cargando hospitales…';
   try{
     const qs=new URLSearchParams({estado:estadoClave});
-    if(refresh)qs.set('refresh','1');
+    if(refreshMode==='all')qs.set('refresh','all');
+    else if(refreshMode)qs.set('refresh','1');
     const cat=await api('/api/hospitales-gnp?'+qs.toString());
-    if(sel && Array.isArray(cat.estados) && sel.options.length<=1){
-      sel.replaceChildren(...cat.estados.map(e=>new Option(e.nombre,e.clave)));
+    if(sel && Array.isArray(cat.estados)){
+      const guardados=new Set(cat.guardados||[]);
+      sel.replaceChildren(...cat.estados.map(e=>new Option((guardados.has(e.clave)?'✓ ':'')+e.nombre,e.clave)));
       sel.value=cat.claveEstado||estadoClave;
     }
     const nivs=cat.niveles||{};
     const total=(nivs.A?.length||0)+(nivs.B?.length||0)+(nivs.C?.length||0)+(nivs.D?.length||0);
-    est.textContent=(cat.estado||'Nuevo León')+' · '+total+' hospitales en red · Actualizado: '+(cat.actualizado||'—')+(cat.aviso?' ('+cat.aviso+')':'');
+    est.textContent=(cat.estado||'Nuevo León')+' · '+total+' hospitales · Guardado: '+(cat.actualizado||'—')+(cat.aviso?' ('+cat.aviso+')':'');
     const titulos={A:'Nivel A · Alta Especialidad',B:'Nivel B · Gama Media-Alta',C:'Nivel C · Gama Media / Accesible',D:'Nivel D · Corta estancia y consultorios'};
     grid.replaceChildren(...['A','B','C','D'].map(k=>{
       const card=document.createElement('div');card.className='hosp-card';
@@ -318,5 +320,6 @@ async function cargarHospitales(refresh=false){
 }
 if($('hosp-estado-sel'))$('hosp-estado-sel').onchange=()=>cargarHospitales(false);
 if($('hosp-actualizar'))$('hosp-actualizar').onclick=()=>cargarHospitales(true);
+if($('hosp-actualizar-todos'))$('hosp-actualizar-todos').onclick=()=>cargarHospitales('all');
 async function iniciarGmm(){ $('enviar').disabled=true;$('gmm-recargar').hidden=true;try{await cargarConfig();void cargarHospitales(false);familiares();if($('modalidad').value==='comparativo')opcionesComparativo();$('enviar').disabled=false;estadoEnvio('Completa los datos y pulsa «Revisar y enviar solicitud».');if(!historialIniciado){historialIniciado=true;await refrescar();setInterval(refrescar,5000);}}catch(e){estadoEnvio('No se pudieron cargar las opciones: '+e.message);$('gmm-recargar').hidden=false;aviso(e.message);}}
 iniciarGmm();
