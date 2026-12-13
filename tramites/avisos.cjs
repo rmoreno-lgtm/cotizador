@@ -113,6 +113,22 @@ async function enviarAviso(env, regla, aviso, hacerFetch = fetch) {
       catch (error) { resultado.whatsapp.push({ numero, ok: false, error: error.message }); }
     }
   }
+  try {
+    const firebasePush = require('../firebase-push.cjs');
+    if (firebasePush.cargarCredenciales()) {
+      const texto = String(aviso.whatsapp || aviso.texto || '').trim();
+      const categoria = firebasePush.detectarCategoria((aviso.asunto || '') + ' ' + texto);
+      resultado.push = await firebasePush.enviarPush({
+        titulo: aviso.asunto || 'Quillum · Trámite GNP',
+        cuerpo: texto.slice(0, 220) || 'Actualización de trámite en GNP',
+        categoria,
+        data: { tipo: 'tramite', categoria },
+      }, hacerFetch);
+    }
+  } catch (error) {
+    resultado.push = { ok: false, error: error.message };
+  }
+
   return resultado;
 }
 

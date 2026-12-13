@@ -50,6 +50,8 @@ async function crearApp({env=process.env,ejecutor}={}) {
   require('./hospitales-gnp.cjs').configurarAlmacen(base);
   const machotesGmm = require('./machotes-gmm.cjs');
   machotesGmm.configurarMachotes(base);
+  const firebasePush = require('./firebase-push.cjs');
+  firebasePush.configurarPush(base, env);
   const sesionMaster={usuario,nombre:'Administrador',empresa:'QUILLUM',rol:'admin',master:true,permisos:[...SECCIONES_DISPONIBLES]};
   const cookieValida=req=>{
     if(!secretValido)return null;
@@ -80,11 +82,23 @@ async function crearApp({env=process.env,ejecutor}={}) {
     }
     return false;
   };
+  const ORIGINS_APP = new Set(['https://localhost', 'http://localhost', 'capacitor://localhost']);
   app.use((req,res,next)=>{
+    const origin = req.get('Origin') || '';
+    if (ORIGINS_APP.has(origin)) {
+      res.set({
+        'Access-Control-Allow-Origin': origin,
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+        'Vary': 'Origin'
+      });
+      if (req.method === 'OPTIONS') return res.status(204).end();
+    }
     res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'"});
-    if(['POST','PUT','PATCH','DELETE'].includes(req.method) && req.get('Origin')) {
-      let host;try{host=new URL(req.get('Origin')).host;}catch{return res.status(403).json({error:'Origen no permitido.'});}
-      if(host!==req.get('Host'))return res.status(403).json({error:'Origen no permitido.'});
+    if(['POST','PUT','PATCH','DELETE'].includes(req.method) && origin) {
+      let host;try{host=new URL(origin).host;}catch{return res.status(403).json({error:'Origen no permitido.'});}
+      const esAppConBearer = ORIGINS_APP.has(origin) && String(req.get('Authorization')||'').startsWith('Bearer ');
+      if(host!==req.get('Host') && !esAppConBearer)return res.status(403).json({error:'Origen no permitido.'});
     }
     next();
   });
@@ -318,6 +332,7 @@ async function crearApp({env=process.env,ejecutor}={}) {
     res.status(204).end();
   });
   require('./tramites/rutas.cjs').registrar(app,{env,base});
+  firebasePush.registrarRutasPush(app, auth);
   app.post('/api/logo',uploadLogo.single('logo'),async(req,res)=>{
     if(!png(req.file?.buffer))return res.status(400).json({error:'Adjunta tu logo como PNG real, de hasta 2 MB.'});
     const temp=logoPath+'.'+crypto.randomUUID();await fs.writeFile(temp,req.file.buffer);await fs.rename(temp,logoPath);res.json({ok:true});
