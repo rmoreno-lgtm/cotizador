@@ -26,6 +26,46 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
     return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
+  function firmarHospitalesPdf(estado = '19', ttlSegundos = 7 * 86400) {
+    if (!secretValido) return null;
+    const est = String(estado || '19').trim();
+    const exp = Math.floor(Date.now() / 1000) + ttlSegundos;
+    const msg = `hosp:${est}:${exp}`;
+    const sig = crypto.createHmac('sha256', secreto).update(msg).digest('base64url');
+    const qs = new URLSearchParams({ estado: est, exp: String(exp), sig });
+    return `${baseUrl}/api/dot/hospitales/pdf?${qs.toString()}`;
+  }
+
+  function verificarFirmaHospitalesPdf(estado, expStr, sig) {
+    if (!secretValido || !expStr || !sig) return false;
+    const exp = Number(expStr);
+    if (!Number.isSafeInteger(exp) || exp < Math.floor(Date.now() / 1000)) return false;
+    const msg = `hosp:${String(estado || '19').trim()}:${exp}`;
+    const esperada = crypto.createHmac('sha256', secreto).update(msg).digest('base64url');
+    const a = Buffer.from(esperada);
+    const b = Buffer.from(String(sig));
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+
+  app.get('/api/dot/hospitales/pdf', async (req, res) => {
+    const estado = String(req.query.estado || '19').trim();
+    if (!verificarFirmaHospitalesPdf(estado, req.query.exp, req.query.sig)) {
+      return res.status(403).json({ error: 'Enlace de descarga expirado o inválido.' });
+    }
+    const hosp = require('./hospitales-gnp.cjs');
+    const { generarPdfHospitales } = require('./hospitales-pdf.cjs');
+    try {
+      const cat = await hosp.obtenerCatalogoEstado(estado, { refresh: false });
+      const pdfBuf = await generarPdfHospitales(cat, { logoPath, executablePath: env.CHROMIUM_EXECUTABLE_PATH });
+      const nombre = `Hospitales-GNP-${String(cat.estado || 'Estado').replace(/\s+/g, '-')}.pdf`;
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${nombre}"`);
+      res.send(pdfBuf);
+    } catch (e) {
+      res.status(500).json({ error: 'No se pudo generar el PDF de hospitales: ' + e.message });
+    }
+  });
+
   // Ruta pública firmada por HMAC para descargar PDFs desde ChatGPT sin cookie de sesión
   app.get('/api/dot/pdf/:id/:tipo', async (req, res) => {
     const { id, tipo } = req.params;
@@ -212,6 +252,62 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
       try {
         const out = await enviarCotizacionCliente(j, req.body || {});
         return res.json(out);
+      } catch (e) {
+        return res.status(400).json({ error: e.message });
+      }
+    });
+    app.post('/api/dot/hospitales/enviar', async (req, res) => {
+      try {
+        const body = req.body || {};
+        const estado = String(body.estado || '19').trim();
+        const emailRaw = String(body.email || '').trim();
+        const waRaw = String(body.whatsapp || '').trim();
+        const machotesGmm = require('./machotes-gmm.cjs');
+        const emails = emailRaw ? emailRaw.split(/[,;]+/).map((s) => s.trim()).filter((s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) : [];
+        const waNum = machotesGmm.normalizarWhatsappMx(waRaw);
+        if (!emails.length && !waNum) return res.status(400).json({ error: 'Indica un correo o un WhatsApp válido (10 dígitos).' });
+
+        const hosp = require('./hospitales-gnp.cjs');
+        const cat = await hosp.obtenerCatalogoEstado(estado, { refresh: false }).catch(() => hosp.CATALOGO_NL_BASE);
+        const nombreEstado = cat.estado || 'Estado seleccionado';
+        const urlPdf = firmarHospitalesPdf(estado, 7 * 86400);
+        if (!urlPdf) return res.status(500).json({ error: 'Falta APP_SECRET para firmar el PDF.' });
+
+        const nombreCliente = String(body.nombre || '').trim();
+        const saludo = nombreCliente ? `Hola ${nombreCliente}, ` : 'Hola, ';
+        const waTexto = `${saludo}te compartimos la Red de Hospitales GNP (${nombreEstado}) de *QUILLUM Seguros y Fianzas*.\n\n📄 Descarga el directorio oficial en PDF aquí:\n${urlPdf}`;
+        const asunto = `Red de Hospitales GNP · ${nombreEstado} — QUILLUM Seguros y Fianzas`;
+        const escHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#0a3052;line-height:1.55">
+          <div style="background:#0a3052;color:#fff;padding:16px 20px;border-radius:10px 10px 0 0;border-bottom:4px solid #ef8924">
+            <b style="font-size:16px">QUILLUM · Seguros y Fianzas</b>
+          </div>
+          <div style="padding:20px;border:1px solid #dce5ed;border-top:0;border-radius:0 0 10px 10px;background:#fff">
+            <p>${escHtml(saludo)}te compartimos el directorio oficial de la <strong>Red de Hospitales GNP — ${escHtml(nombreEstado)}</strong> (Personaliza Variable, niveles A, B, C y D).</p>
+            <p style="margin:16px 0 0"><a href="${escHtml(urlPdf)}" style="display:inline-block;background:#0a3052;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-weight:bold">🏥 Descargar Directorio de Hospitales (PDF)</a></p>
+          </div>
+        </div>`;
+
+        const avisos = require('./tramites/avisos.cjs');
+        const c = avisos.canales(env);
+        if (emails.length && !c.correo) return res.status(400).json({ error: 'Canal de correo no configurado.' });
+        if (waNum && !c.whatsapp) return res.status(400).json({ error: 'Canal de WhatsApp no configurado.' });
+
+        const directoCorreo = Boolean(env?.RESEND_API_KEY && env?.AVISOS_CORREO_REMITENTE);
+        const directoWa = Boolean(env?.WHATSAPP_TOKEN && env?.WHATSAPP_PHONE_ID && env?.WHATSAPP_PLANTILLA);
+        if (env?.APP_SECRET && ((emails.length && !directoCorreo) || (waNum && !directoWa))) {
+          await avisos.enviarPorPortalRelay(env, {
+            emails: !directoCorreo ? emails : [],
+            whatsapps: !directoWa && waNum ? [waNum] : [],
+            asunto,
+            html,
+            waTexto,
+          });
+        }
+        if (emails.length && directoCorreo) await avisos.enviarCorreo(env, emails, { asunto, texto: waTexto, html });
+        if (waNum && directoWa) await avisos.enviarWhatsapp(env, waNum, waTexto);
+
+        return res.json({ ok: true, estado: nombreEstado, urlPdf, enviados: { emails, whatsapp: waNum } });
       } catch (e) {
         return res.status(400).json({ error: e.message });
       }
