@@ -26,21 +26,24 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
     return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
-  function firmarHospitalesPdf(estado = '19', ttlSegundos = 7 * 86400) {
+  function firmarHospitalesPdf(estado = '19', ttlSegundos = 7 * 86400, tipo = 'pdf') {
     if (!secretValido) return null;
     const est = String(estado || '19').trim();
     const exp = Math.floor(Date.now() / 1000) + ttlSegundos;
-    const msg = `hosp:${est}:${exp}`;
+    const pref = tipo === 'excel' ? 'hosp-excel' : 'hosp';
+    const msg = `${pref}:${est}:${exp}`;
     const sig = crypto.createHmac('sha256', secreto).update(msg).digest('base64url');
     const qs = new URLSearchParams({ estado: est, exp: String(exp), sig });
-    return `${baseUrl}/api/dot/hospitales/pdf?${qs.toString()}`;
+    const ruta = tipo === 'excel' ? 'excel' : 'pdf';
+    return `${baseUrl}/api/dot/hospitales/${ruta}?${qs.toString()}`;
   }
 
-  function verificarFirmaHospitalesPdf(estado, expStr, sig) {
+  function verificarFirmaHospitalesPdf(estado, expStr, sig, tipo = 'pdf') {
     if (!secretValido || !expStr || !sig) return false;
     const exp = Number(expStr);
     if (!Number.isSafeInteger(exp) || exp < Math.floor(Date.now() / 1000)) return false;
-    const msg = `hosp:${String(estado || '19').trim()}:${exp}`;
+    const pref = tipo === 'excel' ? 'hosp-excel' : 'hosp';
+    const msg = `${pref}:${String(estado || '19').trim()}:${exp}`;
     const esperada = crypto.createHmac('sha256', secreto).update(msg).digest('base64url');
     const a = Buffer.from(esperada);
     const b = Buffer.from(String(sig));
@@ -63,6 +66,50 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
       res.send(pdfBuf);
     } catch (e) {
       res.status(500).json({ error: 'No se pudo generar el PDF de hospitales: ' + e.message });
+    }
+  });
+
+  app.get('/api/dot/hospitales/excel', async (req, res) => {
+    const estado = String(req.query.estado || '19').trim();
+    if (!verificarFirmaHospitalesPdf(estado, req.query.exp, req.query.sig, 'excel')) {
+      return res.status(403).json({ error: 'Enlace de descarga expirado o inválido.' });
+    }
+    const hosp = require('./hospitales-gnp.cjs');
+    try {
+      const cat = await hosp.obtenerCatalogoEstado(estado, { refresh: false });
+      const escXml = (v) => String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+      const fila = (celdas) => '<Row>' + celdas.map((c) => `<Cell><Data ss:Type="String">${escXml(c)}</Data></Cell>`).join('') + '</Row>';
+      const filas = [fila(['Nivel', 'Hospital', 'Municipio', 'Estado', 'Acceso', 'Módulo GNP'])];
+      for (const niv of ['A', 'B', 'C', 'D']) {
+        for (const h of (cat.niveles?.[niv] || [])) {
+          filas.push(fila([
+            niv,
+            h.nombre || '',
+            h.municipio || '',
+            cat.estado || '',
+            Array.isArray(h.acceso) ? h.acceso.join(' / ') : 'Amplio',
+            h.centroAtencion ? 'Sí' : 'No'
+          ]));
+        }
+      }
+      const xml = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<?mso-application progid="Excel.Sheet"?>',
+        '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">',
+        '<Worksheet ss:Name="Hospitales"><Table>',
+        ...filas,
+        '</Table></Worksheet></Workbook>'
+      ].join('');
+      const nombre = `Hospitales-GNP-${String(cat.estado || 'Estado').replace(/\s+/g, '-')}.xls`;
+      res.setHeader('Content-Type', 'application/vnd.ms-excel; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${nombre}"`);
+      res.send(Buffer.from(xml, 'utf8'));
+    } catch (e) {
+      res.status(500).json({ error: 'No se pudo generar el Excel de hospitales: ' + e.message });
     }
   });
 
@@ -315,16 +362,26 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
     app.get('/api/dot/hospitales', async (req, res) => {
       const hosp = require('./hospitales-gnp.cjs');
       const refreshRaw = String(req.query.refresh || '0');
+      const conUrls = (cat) => {
+        const est = String(cat?.claveEstado || req.query.estado || '19').trim();
+        return {
+          ...cat,
+          downloadUrls: {
+            pdf: firmarHospitalesPdf(est, 7 * 86400, 'pdf'),
+            excel: firmarHospitalesPdf(est, 7 * 86400, 'excel'),
+          },
+        };
+      };
       try {
         if (refreshRaw === 'all') {
           const resumen = await hosp.actualizarTodosGuardados();
           const cat = await hosp.obtenerCatalogoEstado(String(req.query.estado || '19'), { refresh: false });
-          return res.json({ ...cat, actualizadosTodos: resumen.actualizados });
+          return res.json(conUrls({ ...cat, actualizadosTodos: resumen.actualizados }));
         }
         const cat = await hosp.obtenerCatalogoEstado(String(req.query.estado || '19'), { refresh: refreshRaw === '1' });
-        return res.json(cat);
+        return res.json(conUrls(cat));
       } catch (e) {
-        return res.json({ ...hosp.CATALOGO_NL_BASE, aviso: 'Catálogo base NL: ' + e.message });
+        return res.json(conUrls({ ...hosp.CATALOGO_NL_BASE, aviso: 'Catálogo base NL: ' + e.message }));
       }
     });
     app.get('/api/dot/tramites', async (req, res) => {
