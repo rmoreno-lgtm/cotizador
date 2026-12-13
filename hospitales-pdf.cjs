@@ -5,7 +5,7 @@ const { ETIQUETAS_NIVEL } = require('./hospitales-gnp.cjs');
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function documentoHospitalesHtml(logo, cat) {
+function documentoHospitalesHtml(logo, cat, qr = '') {
   const nivs = cat?.niveles || { A: [], B: [], C: [], D: [] };
   const total = (nivs.A?.length || 0) + (nivs.B?.length || 0) + (nivs.C?.length || 0) + (nivs.D?.length || 0);
   const orden = ['A', 'B', 'C', 'D'];
@@ -61,7 +61,15 @@ function documentoHospitalesHtml(logo, cat) {
   tbody tr:nth-child(even) td { background: #f8fafc; }
   .vacio { color: #64748b; font-style: italic; text-align: center; padding: 8px; }
   .badge-gnp { display: inline-block; margin-left: 5px; background: #fff1e3; color: #9a3412; border: 1px solid #fed7aa; border-radius: 4px; padding: 1px 5px; font-size: 8px; font-weight: 700; }
-  .pie { margin-top: 14px; padding-top: 8px; border-top: 1px solid #cbd5e1; font-size: 9px; color: #64748b; display: flex; justify-content: space-between; }
+  .contacto-card { margin-top: 16px; background: #0a3052; color: #fff; border-radius: 10px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 14px; border-left: 5px solid #ef8924; break-inside: avoid-page; }
+  .contacto-card h3 { margin: 0 0 4px; font-size: 13px; color: #fff; }
+  .contacto-card p { margin: 0 0 6px; font-size: 10px; color: #cbd5e1; line-height: 1.45; }
+  .contacto-datos { font-size: 11px; font-weight: 700; color: #fed7aa; }
+  .contacto-datos a { color: #fff; text-decoration: none; }
+  .qr-wrap { background: #fff; padding: 6px; border-radius: 8px; text-align: center; flex-shrink: 0; }
+  .qr-wrap img { width: 74px; height: 74px; display: block; }
+  .qr-wrap span { display: block; font-size: 8px; color: #0a3052; font-weight: 700; margin-top: 2px; }
+  .pie { margin-top: 12px; padding-top: 8px; border-top: 1px solid #cbd5e1; font-size: 9px; color: #64748b; display: flex; justify-content: space-between; }
 </style>
 <header>
   ${logo ? `<img class="logo" src="${logo}" alt="QUILLUM">` : '<div style="font-size:20px;font-weight:800;letter-spacing:2px">QUILLUM</div>'}
@@ -77,6 +85,16 @@ function documentoHospitalesHtml(logo, cat) {
   <div class="kpi"><span>Nivel D · Corta est.</span><strong>${nivs.D?.length || 0}</strong></div>
 </div>
 ${tarjetas}
+<div class="contacto-card">
+  <div>
+    <h3>QUILLUM Seguros y Fianzas · Contigo en todo momento</h3>
+    <p>Atención 100% personalizada y cercanía humana apoyada en alta tecnología para programación de cirugías, reembolsos y acompañamiento hospitalario desde que entras hasta que sales.</p>
+    <div class="contacto-datos">
+      WhatsApp / Teléfono: <a href="https://wa.me/528180202414">81 80 20 24 14</a> · portal.quillum.com
+    </div>
+  </div>
+  ${qr ? `<div class="qr-wrap"><img src="${qr}" alt="QR WhatsApp QUILLUM"><span>Escríbenos</span></div>` : ''}
+</div>
 <div class="pie">
   <span>QUILLUM Seguros y Fianzas · Atención 100% personalizada y digital · WhatsApp 81 80 20 24 14 · *Módulo GNP en sitio: personal de GNP dentro del hospital.</span>
   <span>Catálogo GNP (${esc(cat.estado)})</span>
@@ -94,7 +112,13 @@ async function generarPdfHospitales(cat, { logoPath, executablePath } = {}) {
       }
     } catch {}
   }
-  const html = documentoHospitalesHtml(logo, cat);
+  const QR = require('qrcode');
+  let qr = '';
+  try {
+    const svg = await QR.toString('https://wa.me/528180202414', { type: 'svg', margin: 2, errorCorrectionLevel: 'M' });
+    qr = 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64');
+  } catch {}
+  const html = documentoHospitalesHtml(logo, cat, qr);
   const browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
   try {
     const page = await browser.newPage();
