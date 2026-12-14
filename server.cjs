@@ -52,12 +52,10 @@ async function crearApp({env=process.env,ejecutor}={}) {
   machotesGmm.configurarMachotes(base);
   const firebasePush = require('./firebase-push.cjs');
   firebasePush.configurarPush(base, env);
-  const sesionMaster={usuario,nombre:'Administrador',empresa:'QUILLUM',rol:'admin',master:true,permisos:[...SECCIONES_DISPONIBLES]};
-  const cookieValida=req=>{
-    if(!secretValido)return null;
-    const cookie=String(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('quillum='));
-    if(!cookie)return null;
-    const [p,sign,...extra]=cookie.slice(8).split('.');
+  const sesionMaster={usuario,nombre:'Administrador',empresa:'QUILLUM',rol:'admin',master:true,permisos:[...SECCIONES_DISPONIBLES],appPushRules:{activada:true,enProceso:true,emitida:true,rechazada:true,cotizaciones:true}};
+  const tokenValido=rawToken=>{
+    if(!secretValido || !rawToken)return null;
+    const [p,sign,...extra]=String(rawToken).split('.');
     if(!p || !sign || extra.length || !iguales(sign,firma(p)))return null;
     try{
       const data=JSON.parse(Buffer.from(p,'base64url').toString());
@@ -65,7 +63,16 @@ async function crearApp({env=process.env,ejecutor}={}) {
       if(data.u && !data.master){
         const u=(tiendaUsuarios.cache || []).find(x=>x.usuario===data.u && x.activo!==false);
         if(!u || !iguales(data.v || '',u.versionHash || ''))return null;
-        return {id:u.id,usuario:u.usuario,nombre:u.nombre,empresa:u.empresa || '',rol:u.rol==='admin'?'admin':'equipo',master:false,permisos:u.rol==='admin'?[...SECCIONES_DISPONIBLES]:u.permisos};
+        return {
+          id:u.id,
+          usuario:u.usuario,
+          nombre:u.nombre,
+          empresa:u.empresa || '',
+          rol:u.rol==='admin'?'admin':'equipo',
+          master:false,
+          permisos:u.rol==='admin'?[...SECCIONES_DISPONIBLES]:u.permisos,
+          appPushRules:u.appPushRules || {activada:true,enProceso:true,emitida:true,rechazada:true,cotizaciones:true}
+        };
       }
       const vActual = (tiendaUsuarios.principalContacto && tiendaUsuarios.principalContacto.versionHash)
         ? tiendaUsuarios.principalContacto.versionHash
@@ -73,12 +80,21 @@ async function crearApp({env=process.env,ejecutor}={}) {
       return loginValido && data.v===vActual ? sesionMaster : null;
     }catch{return null;}
   };
+  const cookieValida=req=>{
+    const cookie=String(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('quillum='));
+    return cookie ? tokenValido(cookie.slice(8)) : null;
+  };
   const auth=req=>{
     const deCookie=cookieValida(req);
     if(deCookie){req.sesion=deCookie;return true;}
-    if(secretValido && iguales(req.get('Authorization')||'','Bearer '+secreto)){
+    const authHdr=String(req.get('Authorization')||'');
+    if(secretValido && iguales(authHdr,'Bearer '+secreto)){
       req.sesion=sesionMaster;
       return true;
+    }
+    if(authHdr.startsWith('Bearer ')){
+      const ses=tokenValido(authHdr.slice(7).trim());
+      if(ses){req.sesion=ses;return true;}
     }
     return false;
   };
@@ -253,7 +269,92 @@ async function crearApp({env=process.env,ejecutor}={}) {
     res.cookie('quillum',token+'.'+firma(token),{httpOnly:true,secure:env.NODE_ENV==='production',sameSite:'lax',maxAge:duracion,path:'/'});
     res.redirect('/');
   });
+  app.post('/api/app/login', async (req, res) => {
+    const ip = req.ip || req.socket?.remoteAddress || 'local';
+    const ahora = Date.now();
+    const t = intentos.get(ip);
+    if (t && t.cantidad >= 10 && t.hasta > ahora) {
+      return res.status(429).json({ error: 'Demasiados intentos. Espera 15 minutos.' });
+    }
+    const u = String(req.body?.usuario || '').trim().toLowerCase();
+    const p = String(req.body?.password || '');
+    let payload = null;
+    let userObj = null;
+    if (loginValido && iguales(u, usuario.toLowerCase()) && await tiendaUsuarios.verificarClavePrincipal(p, password, iguales)) {
+      const vPrincipal = await tiendaUsuarios.versionPrincipal(sesionVersion);
+      payload = { master: true, v: vPrincipal };
+      const prin = await tiendaUsuarios.obtenerPrincipalContacto();
+      userObj = {
+        id: 'principal',
+        usuario,
+        nombre: prin.nombre || 'Administrador',
+        rol: 'admin',
+        esAdmin: true,
+        permisos: [...SECCIONES_DISPONIBLES],
+        appPushRules: sesionMaster.appPushRules,
+      };
+    } else {
+      const emp = await tiendaUsuarios.autenticar(u, p);
+      if (emp) {
+        payload = { master: false, u: emp.usuario, v: emp.versionHash };
+        userObj = {
+          id: emp.id,
+          usuario: emp.usuario,
+          nombre: emp.nombre,
+          rol: emp.rol,
+          esAdmin: emp.rol === 'admin',
+          permisos: emp.permisos,
+          appPushRules: emp.appPushRules,
+        };
+      }
+    }
+    if (!payload) {
+      if (!t || t.hasta <= ahora) intentos.set(ip, { cantidad: 1, hasta: ahora + 900000 });
+      else t.cantidad++;
+      return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
+    }
+    intentos.delete(ip);
+    const duracion = 30 * 86400000;
+    const raw = Buffer.from(JSON.stringify({ exp: Date.now() + duracion, ...payload, nonce: crypto.randomBytes(12).toString('hex') })).toString('base64url');
+    const token = raw + '.' + firma(raw);
+    return res.json({ token, user: userObj });
+  });
   app.use((req,res,next)=>auth(req)?next():req.path.startsWith('/api/')?res.status(401).json({error:'Inicia sesión.'}):res.redirect('/login'));
+  app.get('/api/app/me', async (req, res) => {
+    const s = req.sesion || sesionMaster;
+    let live = null;
+    if (!s.master && s.id) {
+      live = tiendaUsuarios.obtenerPorIdSync(s.id);
+    }
+    const baseUser = live || s;
+    const esAdmin = Boolean(s.master || baseUser.rol === 'admin');
+    res.json({
+      user: {
+        id: baseUser.id || 'principal',
+        usuario: baseUser.usuario,
+        nombre: baseUser.nombre,
+        rol: baseUser.rol || 'admin',
+        esAdmin,
+        permisos: esAdmin ? [...SECCIONES_DISPONIBLES] : (baseUser.permisos || []),
+        appPushRules: baseUser.appPushRules || sesionMaster.appPushRules,
+      }
+    });
+  });
+  app.put('/api/app/notificaciones', async (req, res) => {
+    const s = req.sesion || {};
+    const esAdmin = Boolean(s.master || s.rol === 'admin');
+    if (!esAdmin && !(s.permisos || []).includes('app-notificaciones')) {
+      return res.status(403).json({ error: 'El administrador no habilitó la edición de notificaciones para tu cuenta.' });
+    }
+    const reglas = req.body?.reglas || {};
+    if (!s.master && s.id) {
+      const act = await tiendaUsuarios.actualizarAppPushRules(s.id, reglas);
+      if (act) await firebasePush.actualizarReglasUsuario(act.usuario, act.appPushRules);
+      return res.json({ ok: true, appPushRules: act?.appPushRules || reglas });
+    }
+    await firebasePush.actualizarReglasUsuario(s.usuario, reglas);
+    return res.json({ ok: true, appPushRules: reglas });
+  });
   app.post('/logout',(req,res)=>{res.clearCookie('quillum',{path:'/'});res.redirect('/login');});
   app.get('/',(req,res)=>res.sendFile(path.join(__dirname,'web/index.html')));
   app.get('/app.js',(req,res)=>res.sendFile(path.join(__dirname,'web/app.js')));
@@ -320,6 +421,7 @@ async function crearApp({env=process.env,ejecutor}={}) {
     try{
       const actualizado=await tiendaUsuarios.actualizar(req.params.id,req.body || {});
       if(!actualizado)return res.status(404).json({error:'Usuario no encontrado.'});
+      await firebasePush.actualizarReglasUsuario(actualizado.usuario, actualizado.appPushRules).catch(()=>{});
       res.json({usuario:actualizado});
     }catch(error){
       if(error instanceof UsuarioInvalido)return res.status(400).json({error:error.message});

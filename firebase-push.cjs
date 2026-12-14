@@ -66,7 +66,7 @@ async function guardarDispositivos(lista) {
   await fsp.writeFile(file, JSON.stringify(lista, null, 2));
 }
 
-async function registrarDispositivo({ token, nombre = 'Android', reglas = {} }) {
+async function registrarDispositivo({ token, nombre = 'Android', usuario = '', reglas = {} }) {
   const clean = String(token || '').trim();
   if (!clean || clean.length < 20) throw new Error('Token FCM inválido.');
   const lista = await leerDispositivos();
@@ -75,6 +75,7 @@ async function registrarDispositivo({ token, nombre = 'Android', reglas = {} }) 
   const normalizado = {
     token: clean,
     nombre: String(nombre || 'Android').slice(0, 80),
+    usuario: String(usuario || prev?.usuario || '').trim().toLowerCase(),
     reglas: {
       activada: reglas.activada !== false,
       enProceso: reglas.enProceso !== false,
@@ -208,6 +209,29 @@ async function enviarPush({ titulo, cuerpo, categoria = '', data = {}, tokenEspe
   return { ok: enviados > 0 || errores.length === 0, enviados, errores };
 }
 
+async function actualizarReglasUsuario(usuario, reglas = {}) {
+  const u = String(usuario || '').trim().toLowerCase();
+  if (!u) return 0;
+  const lista = await leerDispositivos();
+  let cambios = 0;
+  const normReglas = {
+    activada: reglas.activada !== false,
+    enProceso: reglas.enProceso !== false,
+    emitida: reglas.emitida !== false,
+    rechazada: reglas.rechazada !== false,
+    cotizaciones: reglas.cotizaciones !== false,
+  };
+  const next = lista.map((d) => {
+    if (d.usuario === u) {
+      cambios += 1;
+      return { ...d, reglas: normReglas, actualizadoEn: new Date().toISOString() };
+    }
+    return d;
+  });
+  if (cambios > 0) await guardarDispositivos(next);
+  return cambios;
+}
+
 function registrarRutasPush(app, auth) {
   app.get('/api/push/status', async (req, res) => {
     if (!auth(req)) return res.status(401).json({ error: 'Inicia sesión para continuar.' });
@@ -223,7 +247,11 @@ function registrarRutasPush(app, auth) {
   app.post('/api/push/register', async (req, res) => {
     if (!auth(req)) return res.status(401).json({ error: 'Inicia sesión para continuar.' });
     try {
-      const reg = await registrarDispositivo(req.body || {});
+      const s = req.sesion || {};
+      const puedeEditar = Boolean(s.master || s.rol === 'admin' || (s.permisos || []).includes('app-notificaciones'));
+      const body = req.body || {};
+      const reglasFinal = puedeEditar ? body.reglas : (s.appPushRules || body.reglas);
+      const reg = await registrarDispositivo({ ...body, usuario: s.usuario || '', reglas: reglasFinal });
       res.json({ ok: true, dispositivo: { nombre: reg.nombre, reglas: reg.reglas, actualizadoEn: reg.actualizadoEn } });
     } catch (e) {
       res.status(400).json({ error: e.message });
@@ -250,6 +278,7 @@ module.exports = {
   configurarPush,
   cargarCredenciales,
   registrarDispositivo,
+  actualizarReglasUsuario,
   leerDispositivos,
   detectarCategoria,
   enviarPush,

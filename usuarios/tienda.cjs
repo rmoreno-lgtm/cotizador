@@ -14,7 +14,11 @@ const SECCIONES_DISPONIBLES = [
   'hombre-clave',
   'autos',
   'tramites',
-  'usuarios'
+  'usuarios',
+  'app-emision',
+  'app-cotizar',
+  'app-hospitales',
+  'app-notificaciones'
 ];
 
 const PERMISOS_POR_DEFECTO = [
@@ -47,6 +51,17 @@ function normalizarWhatsapp(raw) {
     throw new UsuarioInvalido('WhatsApp inválido: ingresa 10 dígitos (ej. 8180202414) o con lada de país.');
   }
   return digitos;
+}
+
+function normalizarAppPushRules(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  return {
+    activada: r.activada !== false,
+    enProceso: r.enProceso !== false,
+    emitida: r.emitida !== false,
+    rechazada: r.rechazada !== false,
+    cotizaciones: r.cotizaciones !== false,
+  };
 }
 
 function normalizarPermisos(entrada, rol) {
@@ -82,6 +97,7 @@ function publico(u) {
     rol: u.rol === 'admin' ? 'admin' : 'equipo',
     activo: u.activo !== false,
     permisos: normalizarPermisos(u.permisos, u.rol),
+    appPushRules: normalizarAppPushRules(u.appPushRules),
     creadoEn: u.creadoEn,
     actualizadoEn: u.actualizadoEn
   };
@@ -281,6 +297,7 @@ class TiendaUsuarios {
       }
       const rol = entrada.rol === 'admin' ? 'admin' : 'equipo';
       const permisos = normalizarPermisos(entrada.permisos, rol);
+      const appPushRules = normalizarAppPushRules(entrada.appPushRules);
       const { salt, hash } = hashClave(password);
       const ahora = new Date().toISOString();
       const nuevo = {
@@ -293,6 +310,7 @@ class TiendaUsuarios {
         rol,
         activo: entrada.activo !== false,
         permisos,
+        appPushRules,
         passwordSalt: salt,
         passwordHash: hash,
         versionHash: crypto.randomBytes(12).toString('hex'),
@@ -323,6 +341,7 @@ class TiendaUsuarios {
       const rol = entrada.rol !== undefined ? (entrada.rol === 'admin' ? 'admin' : 'equipo') : actual.rol;
       const activo = entrada.activo !== undefined ? Boolean(entrada.activo) : (actual.activo !== false);
       const permisos = entrada.permisos !== undefined ? normalizarPermisos(entrada.permisos, rol) : normalizarPermisos(actual.permisos, rol);
+      const appPushRules = entrada.appPushRules !== undefined ? normalizarAppPushRules(entrada.appPushRules) : normalizarAppPushRules(actual.appPushRules);
 
       let passwordSalt = actual.passwordSalt;
       let passwordHash = actual.passwordHash;
@@ -349,11 +368,31 @@ class TiendaUsuarios {
         rol,
         activo,
         permisos,
+        appPushRules,
         passwordSalt,
         passwordHash,
         versionHash,
         actualizadoEn: new Date().toISOString()
       };
+      const copia = [...lista];
+      copia[idx] = actualizado;
+      await this._guardar(copia);
+      return publico(actualizado);
+    });
+  }
+
+  obtenerPorIdSync(id) {
+    if (!Array.isArray(this.cache)) return null;
+    const u = this.cache.find((x) => x.id === id);
+    return u ? { ...publico(u), versionHash: u.versionHash } : null;
+  }
+
+  async actualizarAppPushRules(id, reglas) {
+    return this._encolar(async () => {
+      const lista = await this._leer();
+      const idx = lista.findIndex((u) => u.id === id);
+      if (idx === -1) return null;
+      const actualizado = { ...lista[idx], appPushRules: normalizarAppPushRules(reglas), actualizadoEn: new Date().toISOString() };
       const copia = [...lista];
       copia[idx] = actualizado;
       await this._guardar(copia);

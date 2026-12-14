@@ -16,7 +16,11 @@
     'hombre-clave': 'Hombre Clave',
     autos: 'Autos',
     tramites: 'Trámites',
-    usuarios: 'Usuarios'
+    usuarios: 'Usuarios',
+    'app-emision': 'App Emisión',
+    'app-cotizar': 'App Cotizar',
+    'app-hospitales': 'App Hospitales',
+    'app-notificaciones': 'App Notif.'
   };
 
   let editandoId = null;
@@ -75,13 +79,29 @@
     }
   }
 
+  function marcarAppPushRules(reglas) {
+    const r = reglas && typeof reglas === 'object' ? reglas : {};
+    for (const cb of form.querySelectorAll('[name=appPushRules]')) {
+      cb.checked = r[cb.value] !== false;
+    }
+  }
+
+  function leerAppPushRules() {
+    const out = {};
+    for (const cb of form.querySelectorAll('[name=appPushRules]')) {
+      out[cb.value] = cb.checked;
+    }
+    return out;
+  }
+
   function limpiarFormulario() {
     editandoId = null;
     form.reset();
     form.usuario.disabled = false;
     form.activo.checked = true;
     form.rol.value = 'equipo';
-    marcarPermisos(['gastos-medicos', 'retiro', 'ppr', 'trasciende', 'total', 'hombre-clave', 'autos', 'tramites']);
+    marcarPermisos(['gastos-medicos', 'retiro', 'ppr', 'trasciende', 'total', 'hombre-clave', 'autos', 'tramites', 'app-emision', 'app-cotizar', 'app-hospitales', 'app-notificaciones']);
+    marcarAppPushRules({ activada: true, enProceso: true, emitida: true, rechazada: true, cotizaciones: true });
     actualizarEstadoRol();
     $('usr-form-titulo').textContent = 'Nuevo usuario / integrante';
     $('usr-guardar').textContent = 'Crear usuario';
@@ -102,6 +122,7 @@
     form.password.value = '';
     form.activo.checked = u.activo !== false;
     marcarPermisos(u.permisos || []);
+    marcarAppPushRules(u.appPushRules);
     actualizarEstadoRol();
     $('usr-form-titulo').textContent = 'Editar usuario: ' + u.nombre;
     $('usr-guardar').textContent = 'Guardar cambios';
@@ -289,7 +310,7 @@
   });
 
   $('usr-todos')?.addEventListener('click', () => {
-    marcarPermisos(['gastos-medicos', 'retiro', 'ppr', 'educacion', 'trasciende', 'total', 'hombre-clave', 'autos', 'tramites', 'usuarios']);
+    marcarPermisos(['gastos-medicos', 'retiro', 'ppr', 'educacion', 'trasciende', 'total', 'hombre-clave', 'autos', 'tramites', 'usuarios', 'app-emision', 'app-cotizar', 'app-hospitales', 'app-notificaciones']);
   });
   $('usr-solo-cotizadores')?.addEventListener('click', () => {
     marcarPermisos(['gastos-medicos', 'retiro', 'ppr', 'trasciende', 'total', 'hombre-clave', 'autos']);
@@ -313,6 +334,7 @@
       correo: form.correo.value,
       whatsapp: form.whatsapp.value,
       permisos,
+      appPushRules: leerAppPushRules(),
       activo: form.activo.checked
     };
     if (form.password.value.trim() !== '') body.password = form.password.value;
