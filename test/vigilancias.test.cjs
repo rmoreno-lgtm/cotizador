@@ -222,3 +222,60 @@ test('detecta cambio de En Registro a RECHAZADO/RECHAZADA aunque la regla solo v
   const rRech=reglas.validarRegla({...base,estatus:['Rechazada']});
   assert.equal(reglas.filtrar(rRech,[leidos.V1]).length,1);
 });
+
+test('Bitácora GMMI: parsea fechas/horas, ordena más reciente primero, soporta TARIFICADA e incluye observación en aviso de estatus',()=>{
+  const {leerBitacoraDinamica,fechaHoraBitacora,unirObservaciones}=require('../tramites/lector.cjs');
+  assert.equal(fechaHoraBitacora('11/12/2026','15:54:34 pm'),'2026-12-11 15:54:34');
+  assert.equal(fechaHoraBitacora('13/12/2026','12:09:12 pm'),'2026-12-13 12:09:12');
+  assert.equal(fechaHoraBitacora('13/12/2026','02:30:00 pm'),'2026-12-13 14:30:00');
+  assert.equal(fechaHoraBitacora('13/12/2026','12:05:00 am'),'2026-12-13 00:05:00');
+
+  const bit=leerBitacoraDinamica({
+    etapaProceso:'ACTIVADA',
+    encabezados:['Estatus','Fecha','Hora','Notas'],
+    filas:[
+      ['EN PROCESO','11/12/2026','15:54:34 pm','Se cambió a estatus EN PROCESO'],
+      ['ACTIVADA','13/12/2026','12:09:12 pm','Se solicita cuestionario médico de rodilla y carta firmada']
+    ]
+  });
+  assert.equal(bit.etapaProceso,'ACTIVADA');
+  assert.equal(bit.observaciones.length,2);
+  assert.equal(bit.observaciones[0].estatus,'ACTIVADA');
+  assert.equal(bit.observaciones[0].fecha,'2026-12-13 12:09:12');
+  assert.match(bit.observaciones[0].texto,/cuestionario médico de rodilla/);
+  assert.equal(reglas.ultimaObservacionGnp(bit).fecha,'2026-12-13 12:09:12');
+
+  assert.equal(reglas.esAbierto('gmm_dinamica','TARIFICADA'),true);
+  assert.equal(reglas.esAbierto('vida','TARIFICADA'),false);
+  assert.equal(reglas.esAbierto('gmm_dinamica','Tarificada'),true);
+  assert.equal(reglas.esAbierto('gmm','Tarificada'),false);
+
+  const rDyn=reglas.validarRegla({...base,seccion:'gmm_dinamica',estatus:['EN PROCESO','ACTIVADA','TARIFICADA']});
+  const antes={OT1:reglas.instantanea({ot:'OT1',estatus:'EN PROCESO',contratante:'Mario Martínez',tipo:'Solicitud Dinámica GMMI',fechaRegistro:'2026-12-11',observaciones:[]})};
+  const ahora={OT1:reglas.instantanea({ot:'OT1',estatus:'ACTIVADA',contratante:'Mario Martínez',tipo:'Solicitud Dinámica GMMI',fechaRegistro:'2026-12-11',observaciones:bit.observaciones})};
+  const cambios=reglas.comparar(rDyn,antes,ahora);
+  const aviso=reglas.armarAviso(rDyn,{cambios,vista:ahora,inicial:false,fecha:new Date('2026-12-13T18:15:00Z'),zona:'America/Monterrey'});
+  assert.match(aviso.texto,/EN PROCESO → ACTIVADA/);
+  assert.match(aviso.texto,/cuestionario médico de rodilla/);
+  assert.match(aviso.html,/cuestionario médico de rodilla/);
+  assert.match(aviso.whatsapp,/cuestionario médico de rodilla/);
+
+  const unidas=unirObservaciones(bit.observaciones,[{autor:'Empleado GNP',fecha:'2026-12-14 09:00',texto:'Aprobado tras revisar cuestionario'}]);
+  assert.equal(unidas.length,3);
+  assert.equal(unidas[0].fecha,'2026-12-14 09:00');
+});
+
+test('dispara enviar (push) aunque la regla no tenga correos ni WhatsApp',async()=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'vig-push-'));
+  let envios=0;
+  const v=crearVigilancias({
+    env:{GNP_USERNAME:'u',GNP_PASSWORD:'p'},
+    base:dir,
+    leer:async()=>({gmm:{ok:true,tramites:[{ot:'26N24G0002',estatus:'En Proceso',contratante:'Cliente Dos',tipo:'Movimiento',fechaRegistro:'2026-12-01'}]}}),
+    enviar:async()=>{envios++;return {correo:null,whatsapp:[],push:{ok:true,enviados:1}};}
+  });
+  const creada=await v.crear({nombre:'Solo push',seccion:'gmm',estatus:['En Proceso','Activada'],cadaMinutos:60,horario:{dias:[1,2,3,4,5],desde:'08:00',hasta:'20:00'}});
+  await v.ejecutar([creada]);
+  assert.equal(envios,1);
+  await fs.rm(dir,{recursive:true,force:true});
+});

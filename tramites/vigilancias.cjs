@@ -128,7 +128,7 @@ function crearVigilancias({env,base,leer,enviar=avisos.enviarAviso,reloj=()=>new
         regla.ultimoResultado={ok:true,cambios:cambios.length,enVista:Object.keys(vista).length,conteo:reglas.conteo(regla.seccion,vista),inicial,advertencias:(seccion.advertencias || []).slice(0,5)};
         if(inicial || cambios.length){
           const aviso=reglas.armarAviso(regla,{cambios,vista,inicial,fecha:ahora,zona});
-          const envio=(regla.correos.length || regla.whatsapp.length)?await enviar(env,regla,aviso):{correo:null,whatsapp:[]};
+          const envio=await enviar(env,regla,aviso);
           datos.avisos.unshift({id:randomUUID(),regla:regla.id,nombre:regla.nombre,fecha:ahora.toISOString(),
             asunto:aviso.asunto,lineas:inicial?[]:cambios.map(reglas.describirCambio),envio,forzado:forzar});
           datos.avisos.length=Math.min(datos.avisos.length,MAX_AVISOS);

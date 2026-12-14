@@ -411,7 +411,7 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
           conteo[est] = (conteo[est] || 0) + 1;
           const estNorm = est.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
           if (estatusFiltro === 'todos' || estatusFiltro === '' ||
-            (estatusFiltro === 'en_proceso' && (estNorm.includes('proceso') || estNorm.includes('registro') || estNorm.includes('reproceso'))) ||
+            (estatusFiltro === 'en_proceso' && (estNorm.includes('proceso') || estNorm.includes('activad') || estNorm.includes('reproces'))) ||
             estNorm.includes(estatusFiltro)) {
             const obs = Array.isArray(t.observaciones) && t.observaciones.length ? t.observaciones[t.observaciones.length - 1] : null;
             filtrados.push({

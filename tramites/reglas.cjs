@@ -8,7 +8,7 @@ const SECCIONES={
   },
   gmm_dinamica:{
     nombre:'Gastos Médicos · Solicitud Dinámica GMMI',
-    estatus:['FIRMADA','EN PROCESO','ACTIVADA','EMITIDA','RECHAZADA','CANCELADA','CANCELADAS','TERMINADA','EN REGISTRO']
+    estatus:['FIRMADA','EN PROCESO','ACTIVADA','TARIFICADA','EMITIDA','RECHAZADA','CANCELADA','CANCELADAS','TERMINADA','EN REGISTRO']
   },
   vida:{
     nombre:'Vida individual · Servicios asistidos',
@@ -17,7 +17,7 @@ const SECCIONES={
 };
 const ABIERTOS={
   gmm:['En Proceso','Activada','Reprocesada'],
-  gmm_dinamica:['FIRMADA','EN PROCESO','ACTIVADA'],
+  gmm_dinamica:['FIRMADA','EN PROCESO','ACTIVADA','TARIFICADA'],
   vida:['EN PROCESO','ACTIVADA']
 };
 const DIAS=[1,2,3,4,5,6,7]; // ISO: 1 = lunes … 7 = domingo
@@ -33,6 +33,8 @@ const canonEstatus=texto=>{
   if(s==='cancelado')return 'cancelada';
   if(s==='terminado')return 'terminada';
   if(s==='emitido')return 'emitida';
+  if(s==='activado')return 'activada';
+  if(s==='tarificado')return 'tarificada';
   return s;
 };
 const esAbierto=(seccion,estatus)=>ABIERTOS[seccion].some(e=>canonEstatus(e)===canonEstatus(estatus));
@@ -134,7 +136,16 @@ function filtrar(regla,tramites) {
     (!regla.claveAgente || !t.agente || t.agente===regla.claveAgente));
 }
 
-const ultimaObservacionGnp=t=>(t.observaciones || []).filter(o=>/empleado gnp|^observaciones portal$/i.test(o.autor)).sort((a,b)=>a.fecha<b.fecha?1:-1)[0] || null;
+const ultimaObservacionGnp=t=>{
+  const lista=(t?.observaciones || []).filter(o=>o && String(o.texto || '').trim() && /empleado gnp|^observaciones portal$|^bit[aá]cora gnp/i.test(String(o.autor || '')));
+  if(!lista.length)return null;
+  return [...lista].sort((a,b)=>{
+    const fa=String(a.fecha || '');
+    const fb=String(b.fecha || '');
+    if(fa===fb)return 0;
+    return fa<fb?1:-1;
+  })[0] || null;
+};
 
 // Resume solo lo que se compara, para guardar el estado entre corridas.
 function instantanea(t) {
@@ -193,11 +204,12 @@ function recortar(txt,max){txt=String(txt).replace(/\s+/g,' ').trim();return txt
 
 function describirCambio(c) {
   const t=c.tramite;
+  const obsTexto=t.observacionGnp?(' · Obs. GNP'+(t.observacionGnp.fecha?' ('+t.observacionGnp.fecha+')':'')+': '+recortar(t.observacionGnp.texto,400)):'';
   switch(c.tipo){
-    case 'nuevo':return 'Nuevo: '+etiqueta(t)+' · '+t.estatus;
-    case 'estatus':return 'Cambio de estatus: '+etiqueta(t)+' · '+c.antes+' → '+t.estatus;
+    case 'nuevo':return 'Nuevo: '+etiqueta(t)+' · '+t.estatus+obsTexto;
+    case 'estatus':return 'Cambio de estatus: '+etiqueta(t)+' · '+c.antes+' → '+t.estatus+obsTexto;
     case 'compromiso':return 'Fecha compromiso: '+etiqueta(t)+' · '+(c.antes && c.antes!=='-'?c.antes:'sin fecha')+' → '+t.fechaCompromiso;
-    case 'observacion':return 'Observación de GNP: '+etiqueta(t)+' ('+t.observacionGnp.fecha+'): '+recortar(t.observacionGnp.texto,400);
+    case 'observacion':return 'Observación de GNP: '+etiqueta(t)+(t.observacionGnp.fecha?' ('+t.observacionGnp.fecha+')':'')+': '+recortar(t.observacionGnp.texto,400);
     case 'salida':return 'Ya no está en la vista: '+etiqueta(t)+' (último estatus: '+t.estatus+'; pudo cambiar a un estatus que no vigilas o terminarse)';
     default:return etiqueta(t);
   }
@@ -212,10 +224,16 @@ function describirCambioWhatsapp(c,seccion) {
     '🆔 OT: '+t.ot+(poliza?' · Póliza: '+poliza:'')
   ];
   switch(c.tipo){
-    case 'nuevo': partes.push('🔄 Estatus: *'+t.estatus+'* (Nuevo)'); break;
-    case 'estatus': partes.push('🔄 Estatus: '+c.antes+' → *'+t.estatus+'*'); break;
+    case 'nuevo':
+      partes.push('🔄 Estatus: *'+t.estatus+'* (Nuevo)');
+      if(t.observacionGnp)partes.push('📝 Obs. GNP: '+recortar(t.observacionGnp.texto,220));
+      break;
+    case 'estatus':
+      partes.push('🔄 Estatus: '+c.antes+' → *'+t.estatus+'*');
+      if(t.observacionGnp)partes.push('📝 Obs. GNP: '+recortar(t.observacionGnp.texto,220));
+      break;
     case 'compromiso': partes.push('📅 Compromiso: '+(c.antes && c.antes!=='-'?c.antes:'—')+' → *'+t.fechaCompromiso+'*'); break;
-    case 'observacion': partes.push('📝 Detalle ('+t.observacionGnp.fecha+'): '+recortar(t.observacionGnp.texto,220)); break;
+    case 'observacion': partes.push('📝 Detalle'+(t.observacionGnp.fecha?' ('+t.observacionGnp.fecha+')':'')+': '+recortar(t.observacionGnp.texto,220)); break;
     case 'salida': partes.push('📤 Salió de vista (último estatus: '+t.estatus+')'); break;
     default: partes.push('🔄 Estatus: '+t.estatus);
   }
@@ -235,9 +253,14 @@ function tarjetaCambioHtml(c,seccion,esc) {
   let estadoHtml='<strong style="color:#0f766e;">'+esc(t.estatus)+'</strong>';
   if(c.tipo==='estatus')estadoHtml=esc(c.antes || '—')+' &rarr; <strong style="color:#0f766e;">'+esc(t.estatus)+'</strong>';
   else if(c.tipo==='compromiso')estadoHtml=esc(c.antes && c.antes!=='-'?c.antes:'—')+' &rarr; <strong style="color:#0f766e;">'+esc(t.fechaCompromiso)+'</strong>';
-  const detalle=c.tipo==='observacion' && t.observacionGnp
-    ? '('+t.observacionGnp.fecha+') '+t.observacionGnp.texto
-    : (c.tipo==='salida'?'Último estatus registrado: '+t.estatus:'');
+  const obsDetalle=t.observacionGnp
+    ? (t.observacionGnp.fecha?'('+t.observacionGnp.fecha+') ':'')+t.observacionGnp.texto
+    : '';
+  const detalle=c.tipo==='observacion' && obsDetalle
+    ? obsDetalle
+    : ((c.tipo==='estatus' || c.tipo==='nuevo') && obsDetalle
+      ? 'Observación GNP: '+obsDetalle
+      : (c.tipo==='salida'?'Último estatus registrado: '+t.estatus:''));
   return '<div style="border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin-bottom:10px;background:#ffffff;">'+
     '<div style="font-size:12px;font-weight:700;color:#0d233a;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:6px;">'+esc(tituloEvento)+'</div>'+
     '<p style="margin:0;font-size:14px;line-height:1.5;">'+

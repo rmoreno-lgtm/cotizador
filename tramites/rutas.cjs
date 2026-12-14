@@ -110,7 +110,7 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
     return syncSnapshot;
   }
 
-  async function ejecutarSync(seccionesSolicitadas=['gmm_dinamica','gmm','vida'],fechaDesde='',conObservaciones=true) {
+  async function ejecutarSync(seccionesSolicitadas=['gmm_dinamica','gmm','vida'],fechaDesde='',conObservaciones=true,soloPortal=false) {
     try {
       const leer=leerPortal || require('./lector.cjs').leerSecciones;
       const pedidos={};
@@ -118,14 +118,15 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
         if(sec==='gmm_dinamica' || sec==='vida' || sec==='gmm'){
           pedidos[sec]={
             fechaDesde:fechaDesde || '',
-            observaciones:Boolean(conObservaciones && (sec==='gmm' || sec==='vida'))
+            observaciones:Boolean(conObservaciones && (sec==='gmm_dinamica' || sec==='gmm' || sec==='vida')),
+            soloPortal:Boolean(soloPortal)
           };
         }
       }
       if(!Object.keys(pedidos).length){
-        pedidos.gmm_dinamica={fechaDesde:'',observaciones:false};
-        pedidos.gmm={fechaDesde:'',observaciones:Boolean(conObservaciones)};
-        pedidos.vida={fechaDesde:'',observaciones:false};
+        pedidos.gmm_dinamica={fechaDesde:'',observaciones:Boolean(conObservaciones),soloPortal:Boolean(soloPortal)};
+        pedidos.gmm={fechaDesde:'',observaciones:Boolean(conObservaciones),soloPortal:Boolean(soloPortal)};
+        pedidos.vida={fechaDesde:'',observaciones:Boolean(conObservaciones),soloPortal:Boolean(soloPortal)};
       }
       const resultado=await leer(env,pedidos,paso=>syncProgreso.push(paso),{captura:path.join(base,'tramites-sync-error.png')});
       const consultadoEn=new Date().toISOString();
@@ -220,7 +221,7 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
         syncEnCurso=true;
         syncError=null;
         syncProgreso=[];
-        await ejecutarSync(seccionesSync,fechaDesde,true);
+        await ejecutarSync(seccionesSync,fechaDesde,true,true);
         if(syncError){
           reintentoPendienteEn=Date.now()+15*60000;
           console.warn('Auto-sync Portal GNP reprogramado en 15 min por error:',syncError);

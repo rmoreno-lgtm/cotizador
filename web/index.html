@@ -128,13 +128,16 @@
         </label>
         <label>Estatus
           <select id="gen-estatus">
-            <option value="todos">Todos los estatus</option>
-            <option value="abiertos">En Proceso / Activada / Reprocesada</option>
-            <option value="registro">En Registro</option>
+            <option value="abiertos" selected>En Proceso / Activada / Reprocesada</option>
+            <option value="registro">En Registro (opcional)</option>
             <option value="rechazados">Rechazadas / Canceladas</option>
             <option value="terminados">Terminadas / Emitidas</option>
+            <option value="todos">Todos los estatus (incluye En Registro)</option>
           </select>
         </label>
+        <div style="display:flex;align-items:flex-end">
+          <button id="gen-toggle-registro" type="button" class="secondary">📝 Ver En Registro</button>
+        </div>
         <label>Desde
           <input id="gen-desde" type="date" value="2026-11-01">
         </label>

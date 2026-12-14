@@ -122,7 +122,7 @@
 
   const badgeEstatusColor=(est)=>{
     const s=norm(est);
-    if(s.includes('activad') || s.includes('reproces'))return 'vig-badge-bandera';
+    if(s.includes('activad') || s.includes('tarificad') || s.includes('reproces'))return 'vig-badge-bandera';
     if(s.includes('rechaz') || s.includes('cancel'))return 'vig-badge-cerrado';
     if(s.includes('terminad') || s.includes('emitid'))return 'vig-badge-ok';
     if(s.includes('proceso') || s.includes('firmad'))return 'vig-badge-proceso';
@@ -164,14 +164,16 @@
     if(!tbody)return;
     const todos=obtenerTodosTramitesSnapshot();
     const ramo=$('gen-ramo')?.value || 'todos';
-    const estFiltro=$('gen-estatus')?.value || 'todos';
+    const estFiltro=$('gen-estatus')?.value || 'abiertos';
+    const btnReg=$('gen-toggle-registro');
+    if(btnReg)btnReg.textContent=estFiltro==='registro'?'🔄 Volver a En Proceso':'📝 Ver En Registro';
     const desde=$('gen-desde')?.value || '';
     const q=norm($('gen-buscar')?.value || '');
 
     const filtrados=todos.filter(t=>{
       if(ramo!=='todos' && t._seccion!==ramo)return false;
       const es=norm(t.estatus);
-      if(estFiltro==='abiertos' && !(es.includes('proceso') || es.includes('activad') || es.includes('reproces') || es.includes('firmad')))return false;
+      if(estFiltro==='abiertos' && !(es.includes('proceso') || es.includes('activad') || es.includes('tarificad') || es.includes('reproces') || es.includes('firmad')))return false;
       if(estFiltro==='registro' && !es.includes('registro'))return false;
       if(estFiltro==='rechazados' && !(es.includes('rechaz') || es.includes('cancel')))return false;
       if(estFiltro==='terminados' && !(es.includes('terminad') || es.includes('emitid')))return false;
@@ -211,9 +213,12 @@
     tbody.replaceChildren(...(pagina.length?pagina.map(t=>{
       const tr=document.createElement('tr');
       const estNorm=norm(t.estatus);
-      if(estNorm.includes('activad') || estNorm.includes('reproces'))tr.className='vig-fila-bandera';
+      if(estNorm.includes('activad') || estNorm.includes('tarificad') || estNorm.includes('reproces'))tr.className='vig-fila-bandera';
       else if(estNorm.includes('rechaz') || estNorm.includes('cancel'))tr.className='vig-fila-rechazada';
-      const obs=(t.observaciones || []).slice(-1)[0];
+      const listaObs=(t.observaciones || []).filter(o=>o && String(o.texto || '').trim());
+      const deGnp=listaObs.filter(o=>/empleado gnp|^observaciones portal$|^bit[aá]cora gnp/i.test(String(o.autor || '')));
+      const fuenteObs=deGnp.length?deGnp:listaObs;
+      const obs=[...fuenteObs].sort((a,b)=>String(b.fecha || '').localeCompare(String(a.fecha || '')))[0] || null;
       tr.insertCell().append(el('span',{className:'vig-badge '+secBadgeCls(t._seccion),textContent:etiquetaSec(t._seccion)}));
       tr.insertCell().textContent=t.ot || '—';
       tr.insertCell().textContent=t.contratante || '—';
@@ -534,11 +539,13 @@
     const activas=estado.reglas.filter(r=>r.activa).length;
     const pausadas=estado.reglas.length-activas;
     const todosSnap=obtenerTodosTramitesSnapshot();
-    const enProcesoSnap=todosSnap.filter(t=>/proceso|activad|reproces/i.test(norm(t.estatus))).length;
-    const rechazadosSnap=todosSnap.filter(t=>/rechaz|cancel/i.test(norm(t.estatus))).length;
+    const sinRegistroSnap=todosSnap.filter(t=>!/registro/i.test(norm(t.estatus)));
+    const enRegistroSnap=todosSnap.length-sinRegistroSnap.length;
+    const enProcesoSnap=sinRegistroSnap.filter(t=>/proceso|activad|reproces/i.test(norm(t.estatus))).length;
+    const rechazadosSnap=sinRegistroSnap.filter(t=>/rechaz|cancel/i.test(norm(t.estatus))).length;
     if($('vig-kpis')){
       $('vig-kpis').replaceChildren(
-        el('div',{className:'vig-kpi vig-kpi-azul'},el('span',{className:'vig-kpi-label',textContent:'Total en Bandeja GNP'}),el('span',{className:'vig-kpi-val',textContent:String(todosSnap.length)}),el('span',{className:'vig-kpi-sub',textContent:'GMM + Vida sin filtros de regla'})),
+        el('div',{className:'vig-kpi vig-kpi-azul'},el('span',{className:'vig-kpi-label',textContent:'Post-emisión (sin Registro)'}),el('span',{className:'vig-kpi-val',textContent:String(sinRegistroSnap.length)}),el('span',{className:'vig-kpi-sub',textContent:enRegistroSnap?enRegistroSnap+' en registro ocultos':'GMM + Vida sin filtros de regla'})),
         el('div',{className:'vig-kpi vig-kpi-ambar'},el('span',{className:'vig-kpi-label',textContent:'En Proceso / Activada'}),el('span',{className:'vig-kpi-val',textContent:String(enProcesoSnap)}),el('span',{className:'vig-kpi-sub',textContent:'Requieren atención o seguimiento'})),
         el('div',{className:'vig-kpi vig-kpi-rojo'},el('span',{className:'vig-kpi-label',textContent:'Rechazadas / Canceladas'}),el('span',{className:'vig-kpi-val',textContent:String(rechazadosSnap)}),el('span',{className:'vig-kpi-sub',textContent:'Detectadas en el portal GNP'})),
         el('div',{className:'vig-kpi vig-kpi-verde'},el('span',{className:'vig-kpi-label',textContent:'Reglas activas'}),el('span',{className:'vig-kpi-val',textContent:activas+' / '+estado.reglas.length}),el('span',{className:'vig-kpi-sub',textContent:pausadas?pausadas+' en pausa':'Alertas al equipo '+((c.correo?'✉️':'')+' '+(c.whatsapp?'📱':'')).trim()}))
@@ -656,6 +663,13 @@
   });
   $('gen-ramo')?.addEventListener('change',()=>{genPagina=1;pintarBandejaGeneral();});
   $('gen-estatus')?.addEventListener('change',()=>{genPagina=1;pintarBandejaGeneral();});
+  $('gen-toggle-registro')?.addEventListener('click',()=>{
+    const sel=$('gen-estatus');
+    if(!sel)return;
+    sel.value=sel.value==='registro'?'abiertos':'registro';
+    genPagina=1;
+    pintarBandejaGeneral();
+  });
   $('gen-desde')?.addEventListener('change',()=>{genPagina=1;pintarBandejaGeneral();});
   $('gen-buscar')?.addEventListener('input',()=>{genPagina=1;pintarBandejaGeneral();});
 
@@ -673,7 +687,7 @@
       nombre:sec==='vida'?'Alerta equipo · Vida Asistidos (cambios)':'Alerta equipo · GMM Asistidos (cambios)',
       seccion:sec,
       fechaDesde:$('gen-desde')?.value || '2026-11-01',
-      estatus:estado.secciones[sec]?.estatus || [],
+      estatus:estado.secciones[sec]?.abiertos || estado.secciones[sec]?.estatus || [],
       cadaMinutos:120,
       horario:{dias:[1,2,3,4,5],desde:'08:00',hasta:'20:00'},
       avisar:{nuevos:true,estatus:true,observaciones:true,compromiso:true,salidas:true},
