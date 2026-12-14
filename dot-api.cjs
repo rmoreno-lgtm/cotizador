@@ -385,14 +385,51 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
       }
     });
     app.get('/api/dot/tramites', async (req, res) => {
+      const normTxt = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      const tokensNombre = (v) => normTxt(v).split(' ').filter((w) => w.length >= 2);
+      const mismoContratante = (a, b) => {
+        const na = normTxt(a);
+        const nb = normTxt(b);
+        if (!na || !nb) return false;
+        if (na === nb) return true;
+        const ta = tokensNombre(na);
+        const tb = tokensNombre(nb);
+        if (ta.length < 2 || tb.length < 2) return false;
+        const [corto, largo] = ta.length <= tb.length ? [ta, new Set(tb)] : [tb, new Set(ta)];
+        return corto.every((w) => largo.has(w));
+      };
+      const esEmitido = (est) => {
+        const s = normTxt(est);
+        return s.includes('emitid') || s.includes('terminad');
+      };
+      const esAbiertoGmm = (est) => {
+        const s = normTxt(est);
+        return s.includes('proceso') || s.includes('activad') || s.includes('tarificad') || s.includes('firmad') || s.includes('reproces');
+      };
+
       const seccionFiltro = String(req.query.seccion || 'todas').trim();
       const estatusFiltro = String(req.query.estatus || 'todos').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      const incluirRegistro = req.query.incluirRegistro === '1' || estatusFiltro === 'registro' || estatusFiltro.includes('registro');
       const archivoSnap = path.join(base, 'tramites-snapshot.json');
       let snap = null;
       try {
         snap = JSON.parse(await fs.readFile(archivoSnap, 'utf8'));
       } catch {
         return res.json({ consultadoEn: null, mensaje: 'Aún no hay snapshot guardado. Ejecuta POST /api/tramites/sincronizar.', secciones: {} });
+      }
+
+      const gmmEmitidos = [];
+      for (const secKey of ['gmm', 'gmm_dinamica']) {
+        const listaSec = Array.isArray(snap.secciones?.[secKey]?.tramites) ? snap.secciones[secKey].tramites : [];
+        for (const t of listaSec) {
+          if (esEmitido(t?.estatus)) {
+            gmmEmitidos.push({
+              contratante: t?.contratante || '',
+              solicitud: String(t?.numeroSolicitud || '').trim().toUpperCase(),
+              ot: String(t?.ot || '').trim().toUpperCase(),
+            });
+          }
+        }
       }
 
       const nombresSec = {
@@ -408,8 +445,20 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
         const filtrados = [];
         for (const t of lista) {
           const est = String(t.estatus || 'SIN ESTATUS').trim();
-          conteo[est] = (conteo[est] || 0) + 1;
           const estNorm = est.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          if (!incluirRegistro && estNorm.includes('registro')) continue;
+
+          // Si un trámite de GMM Digital (gmm_dinamica) quedó abierto pero ya existe una emisión/terminación para el mismo cliente o solicitud (p. ej. turnado a Asistidos GMM), se oculta el duplicado abierto.
+          if (key === 'gmm_dinamica' && esAbiertoGmm(est)) {
+            const sol = String(t.numeroSolicitud || '').trim().toUpperCase();
+            const dupEmitido = gmmEmitidos.some((e) =>
+              (sol && e.solicitud && sol === e.solicitud) ||
+              mismoContratante(t.contratante, e.contratante)
+            );
+            if (dupEmitido) continue;
+          }
+
+          conteo[est] = (conteo[est] || 0) + 1;
           if (estatusFiltro === 'todos' || estatusFiltro === '' ||
             (estatusFiltro === 'en_proceso' && (estNorm.includes('proceso') || estNorm.includes('activad') || estNorm.includes('reproces'))) ||
             estNorm.includes(estatusFiltro)) {
@@ -427,11 +476,12 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
             });
           }
         }
+        filtrados.sort((a, b) => String(b.registro || '').localeCompare(String(a.registro || '')));
         out[key] = {
           nombre: nombresSec[key] || key,
-          total: lista.length,
+          total: filtrados.length,
           conteoPorEstatus: conteo,
-          tramites: filtrados.slice(0, 40)
+          tramites: filtrados.slice(0, 60)
         };
       }
       res.json({ consultadoEn: snap.consultadoEn || null, secciones: out });

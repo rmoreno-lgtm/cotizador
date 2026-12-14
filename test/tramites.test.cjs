@@ -70,3 +70,39 @@ test('consolida actualizaciones simultáneas y conserva el último resultado tra
   assert.deepEqual(fallo.ultimaConsulta,resultado.ultimaConsulta);
   assert.deepEqual(fallo.exploracion,['Servicios asistidos']);
 });
+
+test('/api/dot/tramites excluye En Registro por defecto y deduplica GMM Digital abierto si ya se emitió en Asistidos',async t=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'quillum-dot-tramites-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  await fs.writeFile(path.join(dir,'tramites-snapshot.json'),JSON.stringify({
+    consultadoEn:'2026-12-14T15:00:00.000Z',
+    secciones:{
+      gmm_dinamica:{
+        ok:true,
+        tramites:[
+          {ot:'OT-DIG-1',numeroSolicitud:'SOL-100',contratante:'GUSTAVO MILLAN PEREZ',estatus:'EN PROCESO',fechaRegistro:'2026-12-01'},
+          {ot:'OT-DIG-2',numeroSolicitud:'SOL-200',contratante:'ANA LOPEZ',estatus:'EN REGISTRO',fechaRegistro:'2026-12-10'},
+          {ot:'OT-DIG-3',numeroSolicitud:'SOL-300',contratante:'CARLOS RUIZ',estatus:'ACTIVADA',fechaRegistro:'2026-12-11'}
+        ]
+      },
+      gmm:{
+        ok:true,
+        tramites:[
+          {ot:'OT-ASI-1',contratante:'MILLAN PEREZ GUSTAVO',estatus:'Terminada',fechaRegistro:'2026-12-05',poliza:'12345'},
+          {ot:'OT-ASI-2',contratante:'VERONICA ELIAS DELGADO',estatus:'En Registro',fechaRegistro:'2026-12-14'}
+        ]
+      }
+    }
+  }));
+  const clave='clave-local-de-pruebas-de-dot-tramites';
+  const {app}=await crearApp({env:{APP_SECRET:clave,DATA_DIR:dir}});
+  const server=await escuchar(app,t);
+  const headers={Authorization:'Bearer '+clave};
+
+  const resTodos=await (await fetch(server+'/api/dot/tramites?seccion=todas&estatus=todos',{headers})).json();
+  assert.deepEqual(resTodos.secciones.gmm_dinamica.tramites.map(x=>x.ot),['OT-DIG-3']);
+  assert.deepEqual(resTodos.secciones.gmm.tramites.map(x=>x.ot),['OT-ASI-1']);
+
+  const resReg=await (await fetch(server+'/api/dot/tramites?seccion=gmm&estatus=registro',{headers})).json();
+  assert.deepEqual(resReg.secciones.gmm.tramites.map(x=>x.ot),['OT-ASI-2']);
+});
