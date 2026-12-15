@@ -132,7 +132,9 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
       }
       const resultado=await leer(env,pedidos,paso=>syncProgreso.push(paso),{captura:path.join(base,'tramites-sync-error.png')});
       const consultadoEn=new Date().toISOString();
-      const nuevo={consultadoEn,secciones:resultado};
+      const previo=await cargarSnapshot().catch(()=>null);
+      const seccionesCombinadas={...(previo?.secciones || {}),...resultado};
+      const nuevo={consultadoEn,secciones:seccionesCombinadas};
       syncSnapshot=nuevo;
       const temporal=archivoSnapshot+'.'+randomUUID()+'.tmp';
       try {
@@ -147,7 +149,7 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
         const rWeb=await fetch(webhookUrl,{
           method:'POST',
           headers:{'Content-Type':'application/json',...(webhookSecret?{Authorization:'Bearer '+webhookSecret,'X-Cotizador-Secret':webhookSecret}:{})},
-          body:JSON.stringify({secret:webhookSecret,consultadoEn,secciones:resultado}),
+          body:JSON.stringify({secret:webhookSecret,consultadoEn,secciones:seccionesCombinadas}),
           signal:AbortSignal.timeout(45000)
         }).catch(e=>({ok:false,status:0,err:e?.message}));
         if(rWeb && !rWeb.ok)console.warn('Webhook Portal GNP falló:',rWeb.status || rWeb.err);

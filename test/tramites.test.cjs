@@ -139,3 +139,33 @@ test('sincronización usa 15 días por defecto cuando no recibe fechaDesde y exp
   assert.match(pedidosRecibidos.gmm_dinamica.fechaDesde,/^\d{4}-\d{2}-\d{2}$/);
   assert.equal(pedidosRecibidos.gmm_dinamica.soloPortal,true);
 });
+
+test('sincronizar solo gmm y vida conserva gmm_dinamica del snapshot anterior',async t=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'quillum-sync-merge-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  await fs.writeFile(path.join(dir,'tramites-snapshot.json'),JSON.stringify({
+    consultadoEn:'2026-12-15T14:00:00.000Z',
+    secciones:{gmm_dinamica:{ok:true,tramites:[{ot:'DYN-1',contratante:'Nora Test',estatusSolicitud:'Firmada'}]}}
+  }));
+  const app=express();
+  app.use(express.json());
+  app.post('/api/solicitudes.php',(req,res)=>res.json({status:'success'}));
+  const envTest={GNP_USERNAME:'u',GNP_PASSWORD:'p',PORTAL_WEBHOOK_URL:''};
+  registrar(app,{base:dir,env:envTest,programar:false,
+    leerPortal:async()=>({gmm:{ok:true,tramites:[{ot:'GMM-1'}]},vida:{ok:true,tramites:[]}})});
+  const base=await escuchar(app,t);
+  envTest.PORTAL_WEBHOOK_URL=base+'/api/solicitudes.php';
+  await fetch(base+'/api/tramites/sincronizar',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({secciones:['gmm','vida']})
+  });
+  let snap;
+  for(let i=0;i<50;i++){
+    snap=await (await fetch(base+'/api/tramites/snapshot')).json();
+    if(!snap.enCurso && snap.snapshot?.secciones?.gmm)break;
+    await new Promise(r=>setTimeout(r,10));
+  }
+  assert.equal(snap.snapshot.secciones.gmm_dinamica.tramites[0].ot,'DYN-1');
+  assert.equal(snap.snapshot.secciones.gmm.tramites[0].ot,'GMM-1');
+});
