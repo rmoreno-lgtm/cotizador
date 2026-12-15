@@ -6,6 +6,7 @@
 // Nunca se pulsan Agregar, Turnar ni Salir.
 const {chromium}=require('playwright');
 const {iniciarSesion,cerrarOnboardingGnp}=require('../cotizador-gnp.cjs');
+const {conTurnoGnp}=require('../gnp-lock.cjs');
 const {ConsultaIncompleta}=require('./portal.cjs');
 const {esAbierto,normalizar}=require('./reglas.cjs');
 
@@ -170,14 +171,27 @@ function leerDetalle(texto) {
   const fin=texto.search(/Expediente Digital/i);
   const bloque=inicio>=0?texto.slice(inicio+'Observaciones Portal'.length,fin>inicio?fin:undefined):'';
   const observaciones=[];
-  const patron=/\(INTRODUCIDO POR (.+?) - (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) hrs\)/g;
+  const patron=/\(INTRODUCIDO POR (.+?) - (\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}) (\d{2}:\d{2})(?::\d{2})?\s*(?:hrs\.?)?\)/gi;
   const marcas=[...bloque.matchAll(patron)];
   marcas.forEach((m,k)=>{
     const desde=m.index+m[0].length;
     const hasta=k+1<marcas.length?marcas[k+1].index:bloque.length;
     const cuerpo=bloque.slice(desde,hasta).split('\n').map(l=>l.trim()).filter(Boolean).join('\n');
-    observaciones.push({autor:m[1].trim(),fecha:m[2],texto:cuerpo});
+    const fec=/^\d{4}-/.test(m[2])?m[2]:fechaIso(m[2]);
+    observaciones.push({autor:m[1].trim(),fecha:(fec?fec+' ':'')+m[3],texto:cuerpo});
   });
+  if(!observaciones.length && bloque.trim()){
+    const suelto=bloque.split('\n')
+      .map(l=>l.trim())
+      .filter(l=>l && !/^(agregar observaciones|agregar|sin observaciones|observaciones|turnar|salir)$/i.test(l))
+      .join('\n');
+    if(suelto)observaciones.push({autor:'Observaciones Portal',fecha:'',texto:suelto});
+  }
+  if(!observaciones.length){
+    const mMot=/(?:motivo|causa|detalle)\s+de\s+activaci[oó]n\s*[:\n]\s*([^\n]+(?:\n[^\n]+){0,3})/i.exec(texto);
+    const mot=(mMot?.[1] || '').split('\n').map(l=>l.trim()).filter(l=>l && !/^(expediente digital|documentos adjuntos|turnar|salir)$/i.test(l)).join(' ').trim();
+    if(mot)observaciones.push({autor:'Observaciones Portal',fecha:'',texto:mot});
+  }
   const docsInicio=lineas.findIndex(l=>/^documentos adjuntos$/i.test(l));
   const documentos=[];
   if(docsInicio>=0){
@@ -325,6 +339,26 @@ async function siguientePagina(marco) {
   });
 }
 
+async function volverAPrimeraPagina(marco) {
+  const fuePrimera=await marco.evaluate(()=>{
+    const b=[...document.querySelectorAll('button')].find(x=>/first page|primera p[aá]gina/i.test(x.getAttribute('aria-label') || '') ||
+      /^(first_page|skip_previous)$/.test((x.innerText || '').trim()));
+    if(!b || b.disabled || b.getAttribute('aria-disabled')==='true' || b.classList.contains('mat-button-disabled'))return false;
+    b.click();return true;
+  }).catch(()=>false);
+  if(fuePrimera){await pausa(400);return;}
+  for(let i=0;i<15;i++){
+    const retro=await marco.evaluate(()=>{
+      const b=[...document.querySelectorAll('button')].find(x=>/previous page|p[aá]gina anterior|anterior/i.test(x.getAttribute('aria-label') || '') ||
+        /^(chevron_left|navigate_before|keyboard_arrow_left)$/.test((x.innerText || '').trim()));
+      if(!b || b.disabled || b.getAttribute('aria-disabled')==='true' || b.classList.contains('mat-button-disabled'))return false;
+      b.click();return true;
+    }).catch(()=>false);
+    if(!retro)break;
+    await pausa(300);
+  }
+}
+
 // Ejecuta la búsqueda y lee todas las páginas.
 async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas',tipoConsulta=null) {
   if(seccion==='gmm'){
@@ -375,18 +409,29 @@ async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas',tip
     return listo;
   },'La tabla de GNP no terminó de cargar.',30000);
   const vistos=new Map();
+  const leidosEnTabla=new Set();
+  const corteFecha=/^\d{4}-\d{2}-\d{2}$/.test(String(fechaDesde || '').trim())?String(fechaDesde).trim():'';
+  let ultimaFechaMax='';
+  let ordenDescendenteConfirmado=false;
+  let paginasViejas=0;
   let encabezados=[];
   for(let pagina=0;pagina<60;pagina++){
     const d=await filasVisibles(marco);
     encabezados=d.encabezados;
-    let nuevos=0;
+    let nuevosEnTabla=0;
+    const fechasPagina=[];
     for(const celdas of d.filas){
       const t=mapearFila(seccion,encabezados,celdas);
       if(!t.ot)continue;
       const otKey=String(t.ot).trim().toUpperCase().replace(/^0+(?=\d)/,'');
+      if(!leidosEnTabla.has(otKey)){
+        leidosEnTabla.add(otKey);
+        nuevosEnTabla++;
+      }
+      if(/^\d{4}-\d{2}-\d{2}$/.test(t.fechaRegistro || ''))fechasPagina.push(t.fechaRegistro);
+      if(corteFecha && t.fechaRegistro && t.fechaRegistro<corteFecha)continue;
       if(!vistos.has(otKey)){
         vistos.set(otKey,t);
-        nuevos++;
       } else {
         const prev=vistos.get(otKey);
         const puntaje=x=>{
@@ -397,7 +442,18 @@ async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas',tip
         if(puntaje(t)>puntaje(prev))vistos.set(otKey,t);
       }
     }
-    if(!nuevos && pagina>0)break;
+    if(corteFecha && fechasPagina.length>0){
+      const maxPag=fechasPagina.reduce((a,b)=>(a>b?a:b));
+      if(ultimaFechaMax && maxPag<=ultimaFechaMax)ordenDescendenteConfirmado=true;
+      ultimaFechaMax=maxPag;
+      if(maxPag<corteFecha){
+        paginasViejas++;
+        if((ordenDescendenteConfirmado && paginasViejas>=1) || paginasViejas>=2)break;
+      } else {
+        paginasViejas=0;
+      }
+    }
+    if(!nuevosEnTabla && pagina>0)break;
     const firma=JSON.stringify(d.filas[0] || []);
     if(!await siguientePagina(marco))break;
     await esperar(async()=>{const n=await filasVisibles(marco);return n && JSON.stringify(n.filas[0] || [])!==firma;},'La tabla no avanzó de página.',15000)
@@ -409,6 +465,7 @@ async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas',tip
 
 // Busca la celda de una OT avanzando páginas si no está en la primera página.
 async function encontrarCeldaOt(marco,ot,maxPaginas=15) {
+  await volverAPrimeraPagina(marco);
   const rx=new RegExp('^\\s*'+String(ot).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$','i');
   for(let p=0;p<maxPaginas;p++){
     const celda=marco.getByRole('gridcell',{name:ot,exact:true}).or(marco.locator('td').filter({hasText:rx})).first();
@@ -462,9 +519,11 @@ async function leerObservaciones(page,marco,ot,seccion='gmm') {
   },'No se abrió el detalle de la OT '+ot+'.',60000);
   if(!ventanasAntes.has(encontrado.p))await encontrado.p.close();
   const res=seccion==='gmm'?leerDetalle(encontrado.texto):leerDetalleVida(encontrado.texto);
-  if(seccion==='vida' && !res.observaciones.length && encontrado.textareas?.length){
+  if(!res.observaciones.length && encontrado.textareas?.length){
     const combinadas=encontrado.textareas.join('\n').trim();
-    const desdeTa=leerDetalleVida('Observaciones Portal\n'+combinadas+'\n¿Requiere Autorización Especial?').observaciones;
+    const desdeTa=seccion==='gmm'
+      ? leerDetalle('Observaciones Portal\n'+combinadas+'\nExpediente Digital').observaciones
+      : leerDetalleVida('Observaciones Portal\n'+combinadas+'\n¿Requiere Autorización Especial?').observaciones;
     if(desdeTa.length)res.observaciones=desdeTa;
   }
   return res;
@@ -621,185 +680,226 @@ const primeraLinea=error=>{
 // Lee las secciones pedidas. pedidos: {gmm:{fechaDesde,observaciones:boolean}, vida:{fechaDesde}}
 // opciones.captura: ruta donde guardar una captura de pantalla si algo falla.
 async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
-  const browser=await chromium.launch({headless:true,...(env.CHROMIUM_EXECUTABLE_PATH?{executablePath:env.CHROMIUM_EXECUTABLE_PATH}:{})});
-  const resultado={};
-  let paso='inicio';
-  const informar=texto=>{paso=texto;informarFuera(texto);};
-  let page;
-  const capturar=async()=>{
-    if(!opciones.captura || !page)return;
-    await page.screenshot({path:opciones.captura,fullPage:true,timeout:10000}).catch(()=>{});
-  };
-  try {
-    const contexto=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:false,locale:'es-MX',timezoneId:'America/Monterrey'});
-    page=await contexto.newPage();
-    page.setDefaultTimeout(20000);
-    try {await iniciarSesion(page,env);await cerrarOnboardingGnp(page);}
-    catch {await capturar();throw new ConsultaIncompleta('No se pudo iniciar sesión en GNP (credenciales, reCAPTCHA o cambio en la pantalla de acceso).');}
-    informar('Sesión iniciada');
-    for(const [seccion,pedido] of Object.entries(pedidos)){
-      try {
-        await cerrarOnboardingGnp(page);
-        let marco=await abrirConsulta(page,seccion,informar);
-        let tramites=await buscarYLeer(marco,seccion,pedido.fechaDesde,informar);
-        const avisosLectura=[];
-        const otsAutoVida=new Set();
-        if(seccion==='vida'){
-          try {
-            const autoVida=await buscarYLeer(marco,'vida',pedido.fechaDesde,informar,'Todas',/emisi[oó]n\s*autom[aá]tic/i);
-            const ya=new Set(tramites.map(t=>t.ot));
-            for(const t of autoVida){
-              if(!ya.has(t.ot)){
-                otsAutoVida.add(t.ot);
-                tramites.push(t);
-              }
-            }
-          } catch(error) {
-            avisosLectura.push('No se pudieron leer Emisiones Automáticas de Vida: '+primeraLinea(error));
-          }
-        }
-        if(seccion==='vida' && pedido.soloNuevoNegocio){
-          tramites=tramites.filter(t=>!/en registro/i.test(t.estatus || '') && /(nuevo[\s_]+negocio|emision)/.test(normalizar(t.tipo)));
-        } else if(seccion==='vida' && pedido.excluirNuevoNegocio){
-          tramites=tramites.filter(t=>!/(nuevo[\s_]+negocio|^emision$|emision nueva)/.test(normalizar(t.tipo)));
-        }
-        // En GMM, la búsqueda «Todas» de GNP no incluye los trámites «En Registro»: se buscan aparte.
-        const enTabla=new Set(tramites.map(t=>t.ot));
-        if(seccion==='gmm'){
-          try {
-            const registro=await buscarYLeer(marco,'gmm',pedido.fechaDesde,informar,'En Registro');
-            tramites=tramites.concat(registro.filter(t=>!enTabla.has(t.ot)));
-            await buscarYLeer(marco,'gmm',pedido.fechaDesde,()=>{});
-          } catch(error) {
-            avisosLectura.push('No se pudieron leer los trámites En Registro: '+primeraLinea(error));
-            marco=await abrirConsulta(page,'gmm',()=>{});
-            await buscarYLeer(marco,'gmm',pedido.fechaDesde,()=>{});
-          }
-          if(pedido.soloEmision){
-            tramites=tramites.filter(t=>normalizar(t.tipo).includes('emision') || normalizar(t.tipo).includes('nuevo negocio'));
-          }
-        }
-        if(pedido.observaciones && seccion==='gmm_dinamica'){
-          const prioridad=new Set(pedido.ots || []);
-          const elegibles=tramites
-            .filter(t=>normalizar(t.estatusSolicitud)==='firmada' && esAbierto('gmm_dinamica',t.estatus))
-            .filter(t=>prioridad.has(t.ot) || esUrgenteObservacion(t) || !pedido.fechaDesde || !t.fechaRegistro || t.fechaRegistro>=pedido.fechaDesde)
-            .sort((x,y)=>{
-              const px=prioridadObservacion('gmm_dinamica',x,prioridad,pedido.soloPortal);
-              const py=prioridadObservacion('gmm_dinamica',y,prioridad,pedido.soloPortal);
-              if(px!==py)return py-px;
-              return String(y.fechaRegistro || '').localeCompare(String(x.fechaRegistro || ''));
-            });
-          // Leer SIEMPRE todas las ACTIVADA / TARIFICADA / prioritarias, y limitar EN PROCESO para mantener el barrido rápido.
-          const urgentes=elegibles.filter(t=>esUrgenteObservacion(t) || prioridad.has(t.ot));
-          const resto=elegibles.filter(t=>!esUrgenteObservacion(t) && !prioridad.has(t.ot)).slice(0,Math.max(0,Math.min(10,MAX_DETALLES-urgentes.length)));
-          const candidatos=[...urgentes,...resto].slice(0,MAX_DETALLES);
-          if(candidatos.length){
-            const pendientes=new Map(candidatos.map(t=>[String(t.ot).trim().toUpperCase(),t]));
-            // Volver a la primera página de Solicitud Dinámica GMMI para recorrer fila por fila sin recargar por cada OT.
-            marco=await abrirConsulta(page,'gmm_dinamica',()=>{});
-            await esperar(async()=>Boolean((await filasVisibles(marco))?.filas?.length),'La tabla de GMMI no cargó para Bitácora.',20000).catch(()=>{});
-            let fallasConsecutivas=0;
-            for(let pag=0;pag<60 && pendientes.size>0;pag++){
-              const d=await filasVisibles(marco).catch(()=>null);
-              if(!d || !d.filas.length)break;
-              const filasLoc=marco.locator('tbody tr, table tr, [role="row"]').filter({has:marco.locator('td, [role="gridcell"], [role="cell"]')});
-              const totalFilas=await filasLoc.count().catch(()=>0);
-              for(let idx=0;idx<totalFilas && pendientes.size>0;idx++){
-                const filaLoc=filasLoc.nth(idx);
-                const txtFila=await filaLoc.innerText().catch(()=>'');
-                const matchEntry=[...pendientes.entries()].find(([otKey,tr])=>
-                  txtFila.toUpperCase().includes(otKey) || (tr.numeroSolicitud && txtFila.toUpperCase().includes(String(tr.numeroSolicitud).toUpperCase()))
-                );
-                if(!matchEntry)continue;
-                const [otKey,t]=matchEntry;
-                if(fallasConsecutivas>=3 && !esUrgenteObservacion(t))continue;
-                try {
-                  informar('Bitácora GMMI de '+t.ot);
-                  const bit=await leerBitacoraFila(page,marco,filaLoc,t);
-                  if(bit.observaciones.length)t.observaciones=bit.observaciones;
-                  if(bit.etapaProceso)t.etapaProceso=bit.etapaProceso;
-                  fallasConsecutivas=0;
-                } catch(error) {
-                  fallasConsecutivas++;
-                  if(fallasConsecutivas===1)await capturar();
-                  avisosLectura.push('No se leyó la Bitácora de '+t.ot+': '+primeraLinea(error));
-                }
-                pendientes.delete(otKey);
-              }
-              if(!pendientes.size)break;
-              const firma=JSON.stringify(d.filas[0] || []);
-              if(!await siguientePagina(marco).catch(()=>false))break;
-              await esperar(async()=>{const n=await filasVisibles(marco);return n && JSON.stringify(n.filas[0] || [])!==firma;},'La tabla de GMMI no avanzó de página.',15000).catch(()=>null);
-            }
-            informar('Bitácoras GMMI leídas');
-          }
-        }
-        if(pedido.observaciones && (seccion==='gmm' || seccion==='vida')){
-          // Solo trámites ya enviados a GNP (no «En Registro»), priorizando ACTIVADA y TARIFICADA antes que EN PROCESO.
-          const prioridad=new Set(pedido.ots || []);
-          const candidatos=tramites
-            .filter(t=>esAbierto(seccion,t.estatus) && !/registro/i.test(t.estatus))
-            .filter(t=>prioridad.has(t.ot) || esUrgenteObservacion(t) || !pedido.fechaDesde || !t.fechaRegistro || t.fechaRegistro>=pedido.fechaDesde)
-            .sort((x,y)=>{
-              const px=prioridadObservacion(seccion,x,prioridad,pedido.soloPortal);
-              const py=prioridadObservacion(seccion,y,prioridad,pedido.soloPortal);
-              if(px!==py)return py-px;
-              return String(y.fechaRegistro || '').localeCompare(String(x.fechaRegistro || ''));
-            })
-            .slice(0,MAX_DETALLES);
-          let fallasConsecutivas=0;
-          for(const t of candidatos){
-            if(fallasConsecutivas>=3 && !esUrgenteObservacion(t)){
-              avisosLectura.push('Se omitieron observaciones restantes tras 3 fallas consecutivas.');
-              break;
-            }
-            try {
-              informar('Observaciones de '+t.ot);
-              // Se reabre la consulta y se filtra por el estatus (o Emisión Automática en Vida) para localizar la OT.
-              marco=await abrirConsulta(page,seccion,()=>{});
-              if(seccion==='vida' && otsAutoVida.has(t.ot)){
-                await buscarYLeer(marco,'vida',pedido.fechaDesde,()=>{},'Todas',/emisi[oó]n\s*autom[aá]tic/i);
-              } else {
-                await buscarYLeer(marco,seccion,pedido.fechaDesde,()=>{},t.estatus);
-              }
-              Object.assign(t,await leerObservaciones(page,marco,t.ot,seccion));
-              fallasConsecutivas=0;
-            } catch(error) {
-              fallasConsecutivas++;
-              if(fallasConsecutivas===1)await capturar();
-              avisosLectura.push('No se leyeron las observaciones de '+t.ot+': '+primeraLinea(error));
-            }
-          }
-          informar('Observaciones leídas');
-        }
-        resultado[seccion]={ok:true,tramites,advertencias:avisosLectura};
-      } catch(error) {
+  return await conTurnoGnp(async()=>{
+    const browser=await chromium.launch({headless:true,...(env.CHROMIUM_EXECUTABLE_PATH?{executablePath:env.CHROMIUM_EXECUTABLE_PATH}:{})});
+    const resultado={};
+    let paso='inicio';
+    const informar=texto=>{paso=texto;informarFuera(texto);};
+    let page;
+    const capturar=async()=>{
+      if(!opciones.captura || !page)return;
+      await page.screenshot({path:opciones.captura,fullPage:true,timeout:10000}).catch(()=>{});
+    };
+    try {
+      const contexto=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:false,locale:'es-MX',timezoneId:'America/Monterrey'});
+      page=await contexto.newPage();
+      page.setDefaultTimeout(30000);
+      try {await iniciarSesion(page,env);await cerrarOnboardingGnp(page);}
+      catch (error) {
         await capturar();
-        const base=error instanceof ConsultaIncompleta?error.message:'No se pudo leer '+seccion.toUpperCase()+' en GNP.';
-        resultado[seccion]={ok:false,error:base+' Último paso: '+paso+'.'+(error instanceof ConsultaIncompleta?'':' Detalle: '+primeraLinea(error))};
+        const detalle=String(error?.message || '').trim();
+        console.warn('Login GNP falló en lector:',detalle || 'sin detalle');
+        throw new ConsultaIncompleta(detalle || 'No se pudo iniciar sesión en GNP (credenciales, reCAPTCHA o cambio en la pantalla de acceso).');
       }
-    }
-    // Cruzar observaciones entre Solicitud Dinámica GMMI y Servicios Asistidos GMM cuando comparten la misma OT.
-    if(resultado.gmm_dinamica?.ok && resultado.gmm?.ok){
-      const porOtGmm=new Map();
-      for(const g of resultado.gmm.tramites || []){
-        const k=String(g.ot || '').trim().toUpperCase().replace(/^0+(?=\d)/,'');
-        if(k)porOtGmm.set(k,g);
-      }
-      for(const d of resultado.gmm_dinamica.tramites || []){
-        const k=String(d.ot || '').trim().toUpperCase().replace(/^0+(?=\d)/,'');
-        const g=k?porOtGmm.get(k):null;
-        if(!g)continue;
-        const combinadas=unirObservaciones(d.observaciones,g.observaciones);
-        if(combinadas.length){
-          d.observaciones=combinadas;
-          g.observaciones=combinadas;
+      informar('Sesión iniciada');
+      for(const [seccion,pedido] of Object.entries(pedidos)){
+        try {
+          await cerrarOnboardingGnp(page);
+          let marco=await abrirConsulta(page,seccion,informar);
+          let tramites=await buscarYLeer(marco,seccion,pedido.fechaDesde,informar);
+          let filtroActual=seccion==='vida'?'TODAS':'TODAS';
+          const avisosLectura=[];
+          const otsAutoVida=new Set();
+          if(seccion==='vida'){
+            try {
+              const autoVida=await buscarYLeer(marco,'vida',pedido.fechaDesde,informar,'Todas',/emisi[oó]n\s*autom[aá]tic/i);
+              filtroActual='AUTO_VIDA';
+              const ya=new Set(tramites.map(t=>t.ot));
+              for(const t of autoVida){
+                if(!ya.has(t.ot)){
+                  otsAutoVida.add(t.ot);
+                  tramites.push(t);
+                }
+              }
+            } catch(error) {
+              avisosLectura.push('No se pudieron leer Emisiones Automáticas de Vida: '+primeraLinea(error));
+            }
+          }
+          if(seccion==='vida' && pedido.soloNuevoNegocio){
+            tramites=tramites.filter(t=>!/en registro/i.test(t.estatus || '') && /(nuevo[\s_]+negocio|emision)/.test(normalizar(t.tipo)));
+          } else if(seccion==='vida' && pedido.excluirNuevoNegocio){
+            tramites=tramites.filter(t=>!/(nuevo[\s_]+negocio|^emision$|emision nueva)/.test(normalizar(t.tipo)));
+          }
+          // En GMM, la búsqueda «Todas» de GNP no incluye los trámites «En Registro»; el portal Quillum los ignora, así que solo se consultan para vigilancias que no sean soloPortal.
+          const enTabla=new Set(tramites.map(t=>t.ot));
+          if(seccion==='gmm'){
+            if(!pedido.soloPortal){
+              try {
+                const registro=await buscarYLeer(marco,'gmm',pedido.fechaDesde,informar,'En Registro');
+                tramites=tramites.concat(registro.filter(t=>!enTabla.has(t.ot)));
+                filtroActual='EN_REGISTRO';
+              } catch(error) {
+                avisosLectura.push('No se pudieron leer los trámites En Registro: '+primeraLinea(error));
+                marco=await abrirConsulta(page,'gmm',()=>{});
+                filtroActual=null;
+              }
+            }
+            if(pedido.soloEmision){
+              tramites=tramites.filter(t=>normalizar(t.tipo).includes('emision') || normalizar(t.tipo).includes('nuevo negocio'));
+            }
+          }
+          const limitDetalles=pedido.soloPortal?15:MAX_DETALLES;
+          if(pedido.observaciones && seccion==='gmm_dinamica'){
+            const prioridad=new Set(pedido.ots || []);
+            const elegibles=tramites
+              .filter(t=>normalizar(t.estatusSolicitud)==='firmada' && esAbierto('gmm_dinamica',t.estatus))
+              .filter(t=>prioridad.has(t.ot) || !pedido.fechaDesde || !t.fechaRegistro || t.fechaRegistro>=pedido.fechaDesde)
+              .sort((x,y)=>{
+                const px=prioridadObservacion('gmm_dinamica',x,prioridad,pedido.soloPortal);
+                const py=prioridadObservacion('gmm_dinamica',y,prioridad,pedido.soloPortal);
+                if(px!==py)return py-px;
+                return String(y.fechaRegistro || '').localeCompare(String(x.fechaRegistro || ''));
+              });
+            // Leer SIEMPRE todas las ACTIVADA / TARIFICADA / prioritarias recientes, y limitar EN PROCESO para mantener el barrido rápido.
+            const urgentes=elegibles.filter(t=>esUrgenteObservacion(t) || prioridad.has(t.ot));
+            const resto=elegibles.filter(t=>!esUrgenteObservacion(t) && !prioridad.has(t.ot)).slice(0,Math.max(0,Math.min(10,limitDetalles-urgentes.length)));
+            const candidatos=[...urgentes,...resto].slice(0,limitDetalles);
+            if(candidatos.length){
+              const pendientes=new Map(candidatos.map(t=>[String(t.ot).trim().toUpperCase(),t]));
+              // Volver a la primera página de Solicitud Dinámica GMMI para recorrer fila por fila sin recargar por cada OT.
+              marco=await abrirConsulta(page,'gmm_dinamica',()=>{});
+              await esperar(async()=>Boolean((await filasVisibles(marco))?.filas?.length),'La tabla de GMMI no cargó para Bitácora.',20000).catch(()=>{});
+              let fallasConsecutivas=0;
+              const corteBitacora=prioridad.size===0 && /^\d{4}-\d{2}-\d{2}$/.test(String(pedido.fechaDesde || '').trim())?String(pedido.fechaDesde).trim():'';
+              let bitUltimaMax='';
+              let bitDesc=false;
+              let bitPagViejas=0;
+              for(let pag=0;pag<60 && pendientes.size>0;pag++){
+                const d=await filasVisibles(marco).catch(()=>null);
+                if(!d || !d.filas.length)break;
+                const filasLoc=marco.locator('tbody tr, table tr, [role="row"]').filter({has:marco.locator('td, [role="gridcell"], [role="cell"]')});
+                const totalFilas=await filasLoc.count().catch(()=>0);
+                for(let idx=0;idx<totalFilas && pendientes.size>0;idx++){
+                  const filaLoc=filasLoc.nth(idx);
+                  const txtFila=await filaLoc.innerText().catch(()=>'');
+                  const matchEntry=[...pendientes.entries()].find(([otKey,tr])=>
+                    txtFila.toUpperCase().includes(otKey) || (tr.numeroSolicitud && txtFila.toUpperCase().includes(String(tr.numeroSolicitud).toUpperCase()))
+                  );
+                  if(!matchEntry)continue;
+                  const [otKey,t]=matchEntry;
+                  if(fallasConsecutivas>=3 && !esUrgenteObservacion(t))continue;
+                  try {
+                    informar('Bitácora GMMI de '+t.ot);
+                    const bit=await leerBitacoraFila(page,marco,filaLoc,t);
+                    if(bit.observaciones.length)t.observaciones=bit.observaciones;
+                    if(bit.etapaProceso)t.etapaProceso=bit.etapaProceso;
+                    fallasConsecutivas=0;
+                  } catch(error) {
+                    fallasConsecutivas++;
+                    if(fallasConsecutivas===1)await capturar();
+                    avisosLectura.push('No se leyó la Bitácora de '+t.ot+': '+primeraLinea(error));
+                  }
+                  pendientes.delete(otKey);
+                }
+                if(!pendientes.size)break;
+                if(corteBitacora){
+                  const fechasBit=d.filas.map(c=>mapearFila('gmm_dinamica',d.encabezados,c).fechaRegistro).filter(f=>/^\d{4}-\d{2}-\d{2}$/.test(f));
+                  if(fechasBit.length){
+                    const maxB=fechasBit.reduce((a,b)=>(a>b?a:b));
+                    if(bitUltimaMax && maxB<=bitUltimaMax)bitDesc=true;
+                    bitUltimaMax=maxB;
+                    if(maxB<corteBitacora){
+                      bitPagViejas++;
+                      if((bitDesc && bitPagViejas>=1) || bitPagViejas>=2)break;
+                    } else {
+                      bitPagViejas=0;
+                    }
+                  }
+                }
+                const firma=JSON.stringify(d.filas[0] || []);
+                if(!await siguientePagina(marco).catch(()=>false))break;
+                await esperar(async()=>{const n=await filasVisibles(marco);return n && JSON.stringify(n.filas[0] || [])!==firma;},'La tabla de GMMI no avanzó de página.',15000).catch(()=>null);
+              }
+              informar('Bitácoras GMMI leídas');
+            }
+          }
+          if(pedido.observaciones && (seccion==='gmm' || seccion==='vida')){
+            // Solo trámites ya enviados a GNP (no «En Registro»), priorizando ACTIVADA y TARIFICADA dentro de la ventana de fechas.
+            const prioridad=new Set(pedido.ots || []);
+            const candidatos=tramites
+              .filter(t=>esAbierto(seccion,t.estatus) && !/registro/i.test(t.estatus))
+              .filter(t=>prioridad.has(t.ot) || !pedido.fechaDesde || !t.fechaRegistro || t.fechaRegistro>=pedido.fechaDesde)
+              .sort((x,y)=>{
+                const px=prioridadObservacion(seccion,x,prioridad,pedido.soloPortal);
+                const py=prioridadObservacion(seccion,y,prioridad,pedido.soloPortal);
+                if(px!==py)return py-px;
+                return String(y.fechaRegistro || '').localeCompare(String(x.fechaRegistro || ''));
+              })
+              .slice(0,limitDetalles);
+            // Agrupar los ya elegidos por filtro para reutilizar la tabla sin reabrir /home/servicios en cada OT.
+            const claveFiltro=t=>(seccion==='vida' && otsAutoVida.has(t.ot))?'AUTO_VIDA':('EST:'+String(t.estatus || '').trim().toUpperCase());
+            candidatos.sort((a,b)=>claveFiltro(a).localeCompare(claveFiltro(b)));
+            let fallasConsecutivas=0;
+            for(const t of candidatos){
+              if(fallasConsecutivas>=3 && !esUrgenteObservacion(t)){
+                avisosLectura.push('Se omitieron observaciones restantes tras 3 fallas consecutivas.');
+                break;
+              }
+              try {
+                informar('Observaciones de '+t.ot);
+                const filtroDeseado=claveFiltro(t);
+                const marcoOk=marco && await marco.locator('table, [role="table"], [role="grid"]').count().catch(()=>0)>0;
+                if(!marcoOk){
+                  marco=await abrirConsulta(page,seccion,()=>{});
+                  filtroActual=null;
+                }
+                if(filtroActual!==filtroDeseado){
+                  if(filtroDeseado==='AUTO_VIDA'){
+                    await buscarYLeer(marco,'vida',pedido.fechaDesde,()=>{},'Todas',/emisi[oó]n\s*autom[aá]tic/i);
+                  } else {
+                    await buscarYLeer(marco,seccion,pedido.fechaDesde,()=>{},t.estatus);
+                  }
+                  filtroActual=filtroDeseado;
+                }
+                Object.assign(t,await leerObservaciones(page,marco,t.ot,seccion));
+                fallasConsecutivas=0;
+              } catch(error) {
+                fallasConsecutivas++;
+                if(fallasConsecutivas===1)await capturar();
+                filtroActual=null;
+                avisosLectura.push('No se leyeron las observaciones de '+t.ot+': '+primeraLinea(error));
+              }
+            }
+            informar('Observaciones leídas');
+          }
+          resultado[seccion]={ok:true,tramites,advertencias:avisosLectura};
+        } catch(error) {
+          await capturar();
+          const base=error instanceof ConsultaIncompleta?error.message:'No se pudo leer '+seccion.toUpperCase()+' en GNP.';
+          resultado[seccion]={ok:false,error:base+' Último paso: '+paso+'.'+(error instanceof ConsultaIncompleta?'':' Detalle: '+primeraLinea(error))};
         }
       }
-    }
-    return resultado;
-  } finally {await browser.close();}
+      // Cruzar observaciones entre Solicitud Dinámica GMMI y Servicios Asistidos GMM cuando comparten la misma OT.
+      if(resultado.gmm_dinamica?.ok && resultado.gmm?.ok){
+        const porOtGmm=new Map();
+        for(const g of resultado.gmm.tramites || []){
+          const k=String(g.ot || '').trim().toUpperCase().replace(/^0+(?=\d)/,'');
+          if(k)porOtGmm.set(k,g);
+        }
+        for(const d of resultado.gmm_dinamica.tramites || []){
+          const k=String(d.ot || '').trim().toUpperCase().replace(/^0+(?=\d)/,'');
+          const g=k?porOtGmm.get(k):null;
+          if(!g)continue;
+          const combinadas=unirObservaciones(d.observaciones,g.observaciones);
+          if(combinadas.length){
+            d.observaciones=combinadas;
+            g.observaciones=combinadas;
+          }
+        }
+      }
+      return resultado;
+    } finally {await browser.close();}
+  });
 }
 
 module.exports={leerSecciones,leerDetalle,leerDetalleVida,leerBitacoraDinamica,fechaHoraBitacora,unirObservaciones,mapearFila,fechaIso};

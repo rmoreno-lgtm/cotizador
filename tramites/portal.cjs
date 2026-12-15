@@ -1,5 +1,6 @@
 const {chromium}=require('playwright');
 const {iniciarSesion}=require('../cotizador-gnp.cjs');
+const {conTurnoGnp}=require('../gnp-lock.cjs');
 
 const servicios=/^servicios asistid[oa]s?$/i;
 const medicos=/^(?:gastos? m[eé]dicos?(?: mayores)?)$/i;
@@ -317,17 +318,19 @@ async function recorrer(page, informar=()=>{}, modo='reporte') {
 }
 
 async function consultar(env, informar, modo) {
-  const browser=await chromium.launch({headless:true,...(env.CHROMIUM_EXECUTABLE_PATH?{executablePath:env.CHROMIUM_EXECUTABLE_PATH}:{})});
-  let iniciada=false;
-  try {
-    const page=await browser.newPage({viewport:{width:1440,height:1000},acceptDownloads:false});
-    page.setDefaultTimeout(15000);
-    await iniciarSesion(page,env);
-    iniciada=true;
-    return await recorrer(page,informar,modo);
-  } catch(error) {
-    if(error instanceof ConsultaIncompleta)throw error;
-    throw new ConsultaIncompleta(iniciada?'No se pudo completar la navegación de trámites en GNP.':'No se pudo iniciar sesión en GNP para consultar los trámites.');
-  } finally {await browser.close();}
+  return await conTurnoGnp(async()=>{
+    const browser=await chromium.launch({headless:true,...(env.CHROMIUM_EXECUTABLE_PATH?{executablePath:env.CHROMIUM_EXECUTABLE_PATH}:{})});
+    let iniciada=false;
+    try {
+      const page=await browser.newPage({viewport:{width:1440,height:1000},acceptDownloads:false});
+      page.setDefaultTimeout(15000);
+      await iniciarSesion(page,env);
+      iniciada=true;
+      return await recorrer(page,informar,modo);
+    } catch(error) {
+      if(error instanceof ConsultaIncompleta)throw error;
+      throw new ConsultaIncompleta(iniciada?'No se pudo completar la navegación de trámites en GNP.':'No se pudo iniciar sesión en GNP para consultar los trámites.');
+    } finally {await browser.close();}
+  });
 }
 module.exports={consultar,recorrer,ConsultaIncompleta};

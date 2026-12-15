@@ -1,9 +1,52 @@
 const { chromium } = require('playwright');
+const { adquirirTurnoGnp } = require('./gnp-lock.cjs');
+
+async function diagnosticarFalloLogin(page, error) {
+  const urlActual = typeof page?.url === 'function' ? String(page.url() || '') : '';
+  let retoRecaptcha = false;
+  if (typeof page?.locator === 'function') {
+    retoRecaptcha = await page.locator('iframe[src*="recaptcha/api2/bframe"]').first().isVisible().catch(() => false);
+  }
+  let avisoPantalla = '';
+  if (!retoRecaptcha && typeof page?.evaluate === 'function') {
+    avisoPantalla = await page.evaluate(() => {
+      const sels = '.mat-mdc-snack-bar-container, .mat-snack-bar-container, mat-error, [role="alert"], .alert-danger, .error-message';
+      for (const el of document.querySelectorAll(sels)) {
+        const t = String(el.innerText || '').replace(/\s+/g, ' ').trim();
+        if (t && t.length >= 4) return t.slice(0, 140);
+      }
+      const txt = String(document.body?.innerText || '');
+      const linea = txt.split('\n').map(s => s.trim()).find(s =>
+        /incorrect|inv[aá]lid|bloquead|expir|caduc|demasiados intentos|sesi[oó]n activa|no autorizado|error al iniciar/i.test(s)
+      );
+      return linea ? linea.slice(0, 140) : '';
+    }).catch(() => '');
+  }
+  const msg = String(error?.message || '');
+  const esTimeout = error?.name === 'TimeoutError' || /timeout/i.test(msg);
+  let motivo;
+  if (retoRecaptcha) {
+    motivo = 'GNP/Google mostró un reto visual de reCAPTCHA.';
+  } else if (avisoPantalla) {
+    motivo = `GNP respondió en pantalla: "${avisoPantalla}".`;
+  } else if (msg === 'Los campos no son únicos.') {
+    motivo = 'Cambió la pantalla de acceso de GNP (campos de usuario/contraseña/botón no únicos).';
+  } else if (esTimeout && /\/sesion/i.test(urlActual)) {
+    motivo = 'Tiempo de espera agotado (40s) en /sesion tras pulsar Iniciar sesión (posible bloqueo de reCAPTCHA invisible o lentitud del SSO de GNP).';
+  } else if (esTimeout) {
+    motivo = 'Tiempo de espera agotado (40s) esperando respuesta del portal de GNP.';
+  } else {
+    motivo = msg ? msg.replace(/https?:\/\/\S+/g, '[url]').slice(0, 140) : 'Error de conexión o pantalla de acceso.';
+  }
+  console.warn('[GNP Login]', motivo, urlActual ? `[url=${urlActual}]` : '');
+  return motivo;
+}
+
 async function iniciarSesion(page, env) {
   try {
     await page.goto('https://portalintermediarios.gnp.com.mx/', {waitUntil:'domcontentloaded'});
     const clave = page.locator(env.GNP_PASSWORD_SELECTOR || 'input[type="password"]:visible');
-    await clave.waitFor({state:'visible'});
+    await clave.waitFor({state:'visible', timeout: 30000});
     const usuario = page.locator(env.GNP_USERNAME_SELECTOR || 'input[autocomplete="username"]:visible, input[type="email"]:visible, input[type="text"]:visible');
     const boton = env.GNP_SUBMIT_SELECTOR ? page.locator(env.GNP_SUBMIT_SELECTOR) : page.getByRole('button', {name:/^(Ingresar|Entrar|Acceder|Iniciar sesión)$/i});
     if (await usuario.count()!==1 || await clave.count()!==1 || await boton.count()!==1) {
@@ -12,10 +55,11 @@ async function iniciarSesion(page, env) {
     await usuario.fill(env.GNP_USERNAME);
     await clave.fill(env.GNP_PASSWORD);
     await boton.click();
-    await page.getByRole('button').filter({hasText:'menu'}).waitFor({state:'visible'});
-  } catch {
+    await page.getByRole('button').filter({hasText:'menu'}).waitFor({state:'visible', timeout: 40000});
+  } catch (error) {
     // No devolver registros de fill() que pudieran contener las credenciales.
-    throw new Error('No se pudo iniciar sesión en GNP. Verifica las credenciales, la conexión y los selectores GNP_USERNAME_SELECTOR, GNP_PASSWORD_SELECTOR y GNP_SUBMIT_SELECTOR en Railway.');
+    const motivo = await diagnosticarFalloLogin(page, error);
+    throw new Error(`No se pudo iniciar sesión en GNP: ${motivo}`);
   }
 }
 async function cerrarOnboardingGnp(page) {
@@ -162,9 +206,11 @@ async function cotizarEnPagina(page, solicitud, destino) {
 }
 async function crearSesion(env=process.env, dependencias={}) {
   if (!env.GNP_USERNAME || !env.GNP_PASSWORD) throw new Error('Faltan GNP_USERNAME o GNP_PASSWORD en Railway.');
+  const liberarTurno = await adquirirTurnoGnp();
   const navegador=dependencias.chromium || chromium;
-  const browser=await navegador.launch({headless:true,...(env.CHROMIUM_EXECUTABLE_PATH?{executablePath:env.CHROMIUM_EXECUTABLE_PATH}:{})});
+  let browser;
   try {
+    browser=await navegador.launch({headless:true,...(env.CHROMIUM_EXECUTABLE_PATH?{executablePath:env.CHROMIUM_EXECUTABLE_PATH}:{})});
     const context=await browser.newContext({acceptDownloads:true,viewport:{width:1440,height:1000}});
     const page=await context.newPage();page.setDefaultTimeout(45000);
     await (dependencias.iniciarSesion || iniciarSesion)(page,env);
@@ -180,9 +226,9 @@ async function crearSesion(env=process.env, dependencias={}) {
         realizadas++;
         return (dependencias.cotizarEnPagina || cotizarEnPagina)(page,solicitud,destino);
       },
-      async cerrar(){if(!cerrada){cerrada=true;await browser.close();}}
+      async cerrar(){if(!cerrada){cerrada=true;try{await browser.close();}finally{liberarTurno();}}}
     };
-  }catch(e){await browser.close();throw e;}
+  }catch(e){try{if(browser)await browser.close();}finally{liberarTurno();}throw e;}
 }
 async function cotizar(solicitud,destino,env=process.env) {
   const sesion=await crearSesion(env);

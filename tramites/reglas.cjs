@@ -123,13 +123,17 @@ function enHorario(regla,fecha,zona) {
 }
 
 // Aplica los filtros de la regla a los trámites leídos de su sección.
-// En el cotizador se excluye «Nuevo Negocio» (se atiende en el Portal) y se parte de una semana atrás (2026-11-29) si no hay fecha explícita.
-const FECHA_CORTE_COTIZADOR='2026-11-29';
+// En el cotizador se excluye «Nuevo Negocio» (se atiende en el Portal) y por defecto se consultan los últimos 15 días.
+const DIAS_CORTE_DEFECTO=15;
+function fechaHaceDias(dias=DIAS_CORTE_DEFECTO,zona='America/Monterrey',referencia=new Date()) {
+  const ms=referencia.getTime()-Math.max(0,Number(dias)||0)*86400000;
+  return partesLocales(new Date(ms),zona).fecha;
+}
 const esNuevoNegocio=t=>/(nuevo[\s_]+negocio|^emision$|emision nueva)/.test(normalizar(t.tipo));
 function filtrar(regla,tramites) {
   const estatus=new Set(regla.estatus.map(canonEstatus));
   const ots=new Set(regla.ots || []);
-  const desde=regla.fechaDesde || (!ots.size?FECHA_CORTE_COTIZADOR:'');
+  const desde=regla.fechaDesde || (!ots.size?fechaHaceDias(DIAS_CORTE_DEFECTO):'');
   return tramites.filter(t=>(!ots.size || ots.has(String(t.ot).toUpperCase())) && estatus.has(canonEstatus(t.estatus)) &&
     (regla.seccion==='gmm_dinamica' || ots.size>0 || !esNuevoNegocio(t)) &&
     (!desde || !t.fechaRegistro || t.fechaRegistro>=desde) &&
@@ -312,4 +316,4 @@ function armarAviso(regla,{cambios,vista,inicial,fecha,zona}) {
 
 const esTerminado=estatus=>['terminada','cancelada','rechazada','cancelada sin envio','cancelada por activacion'].includes(canonEstatus(estatus));
 
-module.exports={conteo,textoConteo,SECCIONES,ABIERTOS,MINIMO_MINUTOS,ReglaInvalida,validarRegla,enHorario,partesLocales,filtrar,instantanea,comparar,armarAviso,describirCambio,esAbierto,esTerminado,normalizar,ultimaObservacionGnp};
+module.exports={conteo,textoConteo,SECCIONES,ABIERTOS,MINIMO_MINUTOS,DIAS_CORTE_DEFECTO,fechaHaceDias,ReglaInvalida,validarRegla,enHorario,partesLocales,filtrar,instantanea,comparar,armarAviso,describirCambio,esAbierto,esTerminado,normalizar,ultimaObservacionGnp};

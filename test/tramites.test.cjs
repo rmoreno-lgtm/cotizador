@@ -106,3 +106,36 @@ test('/api/dot/tramites excluye En Registro por defecto y deduplica GMM Digital 
   const resReg=await (await fetch(server+'/api/dot/tramites?seccion=gmm&estatus=registro',{headers})).json();
   assert.deepEqual(resReg.secciones.gmm.tramites.map(x=>x.ot),['OT-ASI-2']);
 });
+
+test('sincronización usa 15 días por defecto cuando no recibe fechaDesde y expone captura de error',async t=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'quillum-sync-15d-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  const app=express();
+  app.use(express.json());
+  app.post('/api/solicitudes.php',(req,res)=>res.json({status:'success'}));
+  let pedidosRecibidos=null;
+  const envTest={GNP_USERNAME:'u',GNP_PASSWORD:'p',PORTAL_WEBHOOK_URL:''};
+  registrar(app,{base:dir,env:envTest,programar:false,
+    leerPortal:async(env,pedidos)=>{
+      pedidosRecibidos=pedidos;
+      return {gmm_dinamica:{ok:true,tramites:[]}};
+    }});
+  const base=await escuchar(app,t);
+  envTest.PORTAL_WEBHOOK_URL=base+'/api/solicitudes.php';
+  assert.equal((await fetch(base+'/api/tramites/sincronizar/captura-error')).status,404);
+  const resSync=await fetch(base+'/api/tramites/sincronizar',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({secciones:['gmm_dinamica'],soloPortal:true})
+  });
+  assert.equal(resSync.status,202);
+  let snap;
+  for(let i=0;i<50;i++){
+    snap=await (await fetch(base+'/api/tramites/snapshot')).json();
+    if(!snap.enCurso && snap.snapshot)break;
+    await new Promise(r=>setTimeout(r,10));
+  }
+  assert.equal(snap.enCurso,false);
+  assert.match(pedidosRecibidos.gmm_dinamica.fechaDesde,/^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(pedidosRecibidos.gmm_dinamica.soloPortal,true);
+});

@@ -112,6 +112,12 @@
   const formato=new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeStyle:'short'});
   const dias=['','Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
   const frecuencia=m=>m<60?m+' min':m%60===0?(m===1440?'1 vez al día':'cada '+m/60+' h'):'cada '+m+' min';
+  const fechaHaceDias=(d=15)=>{
+    const dt=new Date(Date.now()-Math.max(0,Number(d)||0)*86400000);
+    return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+  };
+  const genDesdeEl=$('gen-desde');
+  if(genDesdeEl && !genDesdeEl.value)genDesdeEl.value=fechaHaceDias(15);
   let estado=null;
   let snapshotEstado=null;
   let editando=null;
@@ -137,7 +143,7 @@
     return String(est || '—').trim().toUpperCase();
   }
 
-  function obtenerTodosTramitesSnapshot(){
+  function obtenerTodosTramitesSnapshot(desde=''){
     const secs=snapshotEstado?.snapshot?.secciones || {};
     const lista=[];
     const vistos=new Set();
@@ -148,6 +154,7 @@
         // Cotizador #tramites muestra únicamente trámites asistidos/post-emisión (no Nuevo Negocio)
         const tp=norm(t.tipo);
         if(/(nuevo[\s_]+negocio|^emision$|emision nueva)/.test(tp))continue;
+        if(desde && t.fechaRegistro && t.fechaRegistro<desde)continue;
         const k=secKey+':'+(t.ot || '');
         if(!t.ot || vistos.has(k))continue;
         vistos.add(k);
@@ -162,12 +169,12 @@
     const pag=$('gen-paginacion');
     const estEl=$('gen-estado');
     if(!tbody)return;
-    const todos=obtenerTodosTramitesSnapshot();
+    const desde=$('gen-desde')?.value || '';
+    const todos=obtenerTodosTramitesSnapshot(desde);
     const ramo=$('gen-ramo')?.value || 'todos';
     const estFiltro=$('gen-estatus')?.value || 'abiertos';
     const btnReg=$('gen-toggle-registro');
     if(btnReg)btnReg.textContent=estFiltro==='registro'?'🔄 Volver a En Proceso':'📝 Ver En Registro';
-    const desde=$('gen-desde')?.value || '';
     const q=norm($('gen-buscar')?.value || '');
 
     const filtrados=todos.filter(t=>{
@@ -177,7 +184,6 @@
       if(estFiltro==='registro' && !es.includes('registro'))return false;
       if(estFiltro==='rechazados' && !(es.includes('rechaz') || es.includes('cancel')))return false;
       if(estFiltro==='terminados' && !(es.includes('terminad') || es.includes('emitid')))return false;
-      if(desde && t.fechaRegistro && t.fechaRegistro<desde)return false;
       if(q){
         const txt=norm([t.ot,t.contratante,t.poliza,t.tipo,t.estatus].join(' '));
         if(!txt.includes(q))return false;
@@ -191,14 +197,16 @@
       const secErrs=Object.entries(snapshotEstado?.snapshot?.secciones||{})
         .filter(([,s])=>s&&s.ok===false&&s.error)
         .map(([k,s])=>k+': '+s.error);
+      const secAdvs=Object.entries(snapshotEstado?.snapshot?.secciones||{})
+        .flatMap(([k,s])=>(Array.isArray(s?.advertencias)?s.advertencias:[]).slice(0,2).map(a=>k+': '+a));
       const errTexto=snapshotEstado?.error||(secErrs.length?secErrs.join(' | '):'');
-      const errMsg=errTexto?' · ⚠️ '+errTexto:'';
+      const errMsg=errTexto?' · ⚠️ '+errTexto:(secAdvs.length?' · ⚠️ '+secAdvs.join(' | '):'');
       let extraInfo='';
       if(!todos.length&&!errTexto&&snapshotEstado?.snapshot?.consultadoEn){
         const totalBruto=Object.values(snapshotEstado.snapshot.secciones||{}).reduce((acc,s)=>acc+((s&&Array.isArray(s.tramites))?s.tramites.length:0),0);
-        if(totalBruto>0)extraInfo=' ('+totalBruto+' de Nuevo Negocio en portal.quillum.com)';
+        if(totalBruto>0)extraInfo=' ('+totalBruto+' de Nuevo Negocio o anteriores a '+desde+')';
       }
-      estEl.textContent='Última lectura de GNP: '+act+' · Mostrando '+filtrados.length+' de '+todos.length+' trámites'+extraInfo+msgCurso+errMsg;
+      estEl.textContent='Última lectura de GNP: '+act+' · Mostrando '+filtrados.length+' de '+todos.length+' trámites'+(desde?' (desde '+desde+')':'')+extraInfo+msgCurso+errMsg;
     }
 
     const total=filtrados.length;
@@ -227,7 +235,7 @@
       tr.insertCell().append(el('span',{className:'vig-badge '+badgeEstatusColor(t.estatus),textContent:formatoEstatusMayus(t.estatus)}));
       tr.insertCell().textContent=t.fechaRegistro || '—';
       tr.insertCell().textContent=t.fechaCompromiso || '—';
-      tr.insertCell().textContent=obs?(obs.fecha+': '+obs.texto):'—';
+      tr.insertCell().textContent=obs?((obs.fecha?obs.fecha+': ':'')+obs.texto):'—';
       tr.insertCell().append(el('button',{
         type:'button',
         className:'secondary',
@@ -478,7 +486,7 @@
       fila.insertCell().append(el('span',{className:b.cls,textContent:b.txt}));
       fila.insertCell().textContent=t.fechaRegistro || '—';
       fila.insertCell().textContent=t.fechaCompromiso || '—';
-      fila.insertCell().textContent=t.observacionGnp?t.observacionGnp.fecha+': '+t.observacionGnp.texto:(t.observacionesLeidas?'Sin observaciones de GNP':'—');
+      fila.insertCell().textContent=t.observacionGnp?((t.observacionGnp.fecha?t.observacionGnp.fecha+': ':'')+t.observacionGnp.texto):(t.observacionesLeidas?'Sin observaciones de GNP':'—');
       const botones=el('div',{style:'display:flex;gap:4px;justify-content:center'},
         el('button',{type:'button',className:'secondary',textContent:'⭐',title:'Seguir esta OT de cerca',ariaLabel:'Seguir esta OT',
           onclick:()=>abrirFormulario({puntual:true,nombre:'Seguimiento '+t.ot+' · '+(t.contratante || '').slice(0,40),seccion:r.seccion,
@@ -538,7 +546,7 @@
     const c=estado.canales;
     const activas=estado.reglas.filter(r=>r.activa).length;
     const pausadas=estado.reglas.length-activas;
-    const todosSnap=obtenerTodosTramitesSnapshot();
+    const todosSnap=obtenerTodosTramitesSnapshot($('gen-desde')?.value || '');
     const sinRegistroSnap=todosSnap.filter(t=>!/registro/i.test(norm(t.estatus)));
     const enRegistroSnap=todosSnap.length-sinRegistroSnap.length;
     const enProcesoSnap=sinRegistroSnap.filter(t=>/proceso|activad|reproces/i.test(norm(t.estatus))).length;
@@ -593,6 +601,13 @@
         chipsEnvio.push(el('span',{
           className:'vig-chip-destino '+(w.ok?'vig-chip-wa':'vig-chip-err'),
           textContent:w.ok?('📱 WhatsApp '+nom+' enviado'):('📱 '+nom+': '+w.error)
+        }));
+      }
+      if(a.envio?.push){
+        const p=a.envio.push;
+        chipsEnvio.push(el('span',{
+          className:'vig-chip-destino '+(p.ok?'vig-chip-mail':'vig-chip-err'),
+          textContent:p.ok?('🔔 Push app enviado'+(p.enviados!==undefined?' ('+p.enviados+')':'')):('🔔 Push app: '+(p.error || 'error'))
         }));
       }
       return el('li',{className:'vig-aviso-card'},
@@ -655,7 +670,7 @@
         method:'POST',
         body:JSON.stringify({
           secciones:['gmm','vida'],
-          fechaDesde:$('gen-desde')?.value || '2026-11-01',
+          fechaDesde:$('gen-desde')?.value || fechaHaceDias(15),
           observaciones:true
         })
       });
@@ -686,7 +701,7 @@
     abrirFormulario({
       nombre:sec==='vida'?'Alerta equipo · Vida Asistidos (cambios)':'Alerta equipo · GMM Asistidos (cambios)',
       seccion:sec,
-      fechaDesde:$('gen-desde')?.value || '2026-11-01',
+      fechaDesde:$('gen-desde')?.value || fechaHaceDias(15),
       estatus:estado.secciones[sec]?.abiertos || estado.secciones[sec]?.estatus || [],
       cadaMinutos:120,
       horario:{dias:[1,2,3,4,5],desde:'08:00',hasta:'20:00'},

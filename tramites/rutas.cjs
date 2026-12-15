@@ -3,7 +3,7 @@ const path=require('node:path');
 const {randomUUID}=require('node:crypto');
 const {consultar,ConsultaIncompleta}=require('./portal.cjs');
 const {crearVigilancias}=require('./vigilancias.cjs');
-const {ReglaInvalida}=require('./reglas.cjs');
+const {ReglaInvalida,fechaHaceDias}=require('./reglas.cjs');
 
 function registrarVigilancias(app,{env,base,leer,enviar,programar}) {
   const vigilancias=crearVigilancias({env,base,leer:leer || require('./lector.cjs').leerSecciones,...(enviar?{enviar}:{})});
@@ -113,20 +113,21 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
   async function ejecutarSync(seccionesSolicitadas=['gmm_dinamica','gmm','vida'],fechaDesde='',conObservaciones=true,soloPortal=false) {
     try {
       const leer=leerPortal || require('./lector.cjs').leerSecciones;
+      const desdeEfectivo=String(fechaDesde || '').trim() || fechaHaceDias(15,env.AVISOS_ZONA_HORARIA || 'America/Monterrey');
       const pedidos={};
       for(const sec of seccionesSolicitadas){
         if(sec==='gmm_dinamica' || sec==='vida' || sec==='gmm'){
           pedidos[sec]={
-            fechaDesde:fechaDesde || '',
+            fechaDesde:desdeEfectivo,
             observaciones:Boolean(conObservaciones && (sec==='gmm_dinamica' || sec==='gmm' || sec==='vida')),
             soloPortal:Boolean(soloPortal)
           };
         }
       }
       if(!Object.keys(pedidos).length){
-        pedidos.gmm_dinamica={fechaDesde:'',observaciones:Boolean(conObservaciones),soloPortal:Boolean(soloPortal)};
-        pedidos.gmm={fechaDesde:'',observaciones:Boolean(conObservaciones),soloPortal:Boolean(soloPortal)};
-        pedidos.vida={fechaDesde:'',observaciones:Boolean(conObservaciones),soloPortal:Boolean(soloPortal)};
+        pedidos.gmm_dinamica={fechaDesde:desdeEfectivo,observaciones:Boolean(conObservaciones),soloPortal:Boolean(soloPortal)};
+        pedidos.gmm={fechaDesde:desdeEfectivo,observaciones:Boolean(conObservaciones),soloPortal:Boolean(soloPortal)};
+        pedidos.vida={fechaDesde:desdeEfectivo,observaciones:Boolean(conObservaciones),soloPortal:Boolean(soloPortal)};
       }
       const resultado=await leer(env,pedidos,paso=>syncProgreso.push(paso),{captura:path.join(base,'tramites-sync-error.png')});
       const consultadoEn=new Date().toISOString();
@@ -161,6 +162,11 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
     res.json({configurado,enCurso:syncEnCurso,error:syncError,progreso:syncProgreso,snapshot:snap});
   });
 
+  app.get('/api/tramites/sincronizar/captura-error',(req,res)=>{
+    res.set('Cache-Control','no-store');
+    res.sendFile(path.join(base,'tramites-sync-error.png'),error=>{if(error && !res.headersSent)res.status(404).json({error:'No hay captura de error de sincronización.'});});
+  });
+
   app.post('/api/tramites/sincronizar',(req,res)=>{
     if(!configurado)return res.status(503).json({error:'La consulta requiere las credenciales de GNP en Railway.'});
     if(syncEnCurso)return res.status(409).json({error:'Ya hay una sincronización en curso.'});
@@ -183,6 +189,7 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
     const portalBase=(env.PORTAL_BASE_URL || 'https://portal.quillum.com').replace(/\/$/,'');
     let ultimoAutoSync=0;
     let reintentoPendienteEn=0;
+    let fallosConsecutivos=0;
     const revisarPendientesPortal=async()=>{
       if(syncEnCurso)return;
       const {dia,hora}=partesLocales(new Date(),zona);
@@ -204,7 +211,7 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
         const intervalMin=Math.max(30,Number(data?.interval_minutes || sched.freq_min || 240));
         const ramos=String(sched.ramos || 'ambos');
         const seccionesSync=ramos==='gmm'?['gmm_dinamica','gmm']:(ramos==='vida'?['vida']:['gmm_dinamica','gmm','vida']);
-        const fechaDesde=String(sched.fecha_desde || '').trim();
+        const fechaDesde=String(sched.fecha_desde || '').trim() || fechaHaceDias(15,zona);
         const lvDesde=sched.lv_desde || '08:00';
         const lvHasta=sched.lv_hasta || '20:00';
         const sabActivo=sched.sabado!==false;
@@ -217,21 +224,26 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
         const tocaPorReintento=reintentoPendienteEn>0 && ahora>=reintentoPendienteEn;
         const tocaPorFrecuencia=(ahora-ultimoAutoSync)>=intervalMin*60000;
         if(!tocaPorReintento && !tocaPorFrecuencia)return;
-        console.log('Auto-sync Portal GNP ejecutando ('+ramos+', '+(tocaPorReintento?'reintento 15 min':'cada '+intervalMin+' min')+')');
+        console.log('Auto-sync Portal GNP ejecutando ('+ramos+', '+(tocaPorReintento?'reintento':'cada '+intervalMin+' min')+', desde '+fechaDesde+')');
         syncEnCurso=true;
         syncError=null;
         syncProgreso=[];
         await ejecutarSync(seccionesSync,fechaDesde,true,true);
         if(syncError){
-          reintentoPendienteEn=Date.now()+15*60000;
-          console.warn('Auto-sync Portal GNP reprogramado en 15 min por error:',syncError);
+          fallosConsecutivos++;
+          const backoffMin=Math.min(120,30*(2**(fallosConsecutivos-1)));
+          reintentoPendienteEn=Date.now()+backoffMin*60000;
+          console.warn(`Auto-sync Portal GNP reprogramado en ${backoffMin} min por error:`,syncError);
         }else{
+          fallosConsecutivos=0;
           ultimoAutoSync=Date.now();
           reintentoPendienteEn=0;
         }
       } catch(e) {
-        reintentoPendienteEn=Date.now()+15*60000;
-        console.warn('Auto-sync Portal GNP error (reintento en 15 min):',e?.message || e);
+        fallosConsecutivos++;
+        const backoffMin=Math.min(120,30*(2**(fallosConsecutivos-1)));
+        reintentoPendienteEn=Date.now()+backoffMin*60000;
+        console.warn(`Auto-sync Portal GNP error (reintento en ${backoffMin} min):`,e?.message || e);
       }
     };
     setTimeout(()=>{void revisarPendientesPortal();},60*1000).unref?.();

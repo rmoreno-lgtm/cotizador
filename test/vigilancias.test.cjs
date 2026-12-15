@@ -279,3 +279,41 @@ test('dispara enviar (push) aunque la regla no tenga correos ni WhatsApp',async(
   assert.equal(envios,1);
   await fs.rm(dir,{recursive:true,force:true});
 });
+
+test('candado GNP serializa sesiones concurrentes y fechaHaceDias calcula corte móvil de 15 días',async()=>{
+  const {conTurnoGnp}=require('../gnp-lock.cjs');
+  const eventos=[];
+  let activas=0;
+  let maxActivas=0;
+  const correr=(id,ms)=>conTurnoGnp(async()=>{
+    activas++;
+    maxActivas=Math.max(maxActivas,activas);
+    eventos.push('ini:'+id);
+    await new Promise(r=>setTimeout(r,ms));
+    eventos.push('fin:'+id);
+    activas--;
+  });
+  await Promise.all([correr(1,25),correr(2,10),correr(3,10)]);
+  assert.equal(maxActivas,1);
+  assert.deepEqual(eventos,['ini:1','fin:1','ini:2','fin:2','ini:3','fin:3']);
+
+  assert.equal(reglas.fechaHaceDias(15,'America/Monterrey',new Date('2026-12-15T18:00:00Z')),'2026-11-30');
+  const reglaSinFecha=reglas.validarRegla({...base,fechaDesde:''});
+  const corte=reglas.fechaHaceDias(15);
+  const ant=new Date(Date.now()-25*86400000).toISOString().slice(0,10);
+  const rec=new Date(Date.now()-2*86400000).toISOString().slice(0,10);
+  const filtrados=reglas.filtrar(reglaSinFecha,[
+    {ot:'VIEJA1',estatus:'Activada',fechaRegistro:ant},
+    {ot:'NUEVA1',estatus:'Activada',fechaRegistro:rec}
+  ]);
+  assert.ok(corte > ant);
+  assert.deepEqual(filtrados.map(x=>x.ot),['NUEVA1']);
+
+  const {leerDetalle}=require('../tramites/lector.cjs');
+  const detSuelto=leerDetalle('Observaciones Portal\nAgregar\nFalta firma del asegurado en formato\nExpediente Digital');
+  assert.equal(detSuelto.observaciones.length,1);
+  assert.equal(detSuelto.observaciones[0].texto,'Falta firma del asegurado en formato');
+  const detDmy=leerDetalle('Observaciones Portal\n(INTRODUCIDO POR Empleado GNP - 10/12/2026 14:22 hrs.)\nActivado por falta de cuestionario\nExpediente Digital');
+  assert.equal(detDmy.observaciones[0].fecha,'2026-12-10 14:22');
+  assert.equal(detDmy.observaciones[0].texto,'Activado por falta de cuestionario');
+});
