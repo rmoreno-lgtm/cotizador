@@ -113,7 +113,8 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
   async function ejecutarSync(seccionesSolicitadas=['gmm_dinamica','gmm','vida'],fechaDesde='',conObservaciones=true,soloPortal=false) {
     try {
       const leer=leerPortal || require('./lector.cjs').leerSecciones;
-      const desdeEfectivo=String(fechaDesde || '').trim() || fechaHaceDias(15,env.AVISOS_ZONA_HORARIA || 'America/Monterrey');
+      const diasDefecto=soloPortal?30:15;
+      const desdeEfectivo=String(fechaDesde || '').trim() || fechaHaceDias(diasDefecto,env.AVISOS_ZONA_HORARIA || 'America/Monterrey');
       const pedidos={};
       for(const sec of seccionesSolicitadas){
         if(sec==='gmm_dinamica' || sec==='vida' || sec==='gmm'){
@@ -211,7 +212,7 @@ function registrar(app,{env,base,consultarPortal=consultar,leerPortal,enviarAvis
         const intervalMin=Math.max(30,Number(data?.interval_minutes || sched.freq_min || 240));
         const ramos=String(sched.ramos || 'ambos');
         const seccionesSync=ramos==='gmm'?['gmm_dinamica','gmm']:(ramos==='vida'?['vida']:['gmm_dinamica','gmm','vida']);
-        const fechaDesde=String(sched.fecha_desde || '').trim() || fechaHaceDias(15,zona);
+        const fechaDesde=String(sched.fecha_desde || '').trim() || fechaHaceDias(30,zona);
         const lvDesde=sched.lv_desde || '08:00';
         const lvHasta=sched.lv_hasta || '20:00';
         const sabActivo=sched.sabado!==false;

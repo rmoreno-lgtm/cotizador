@@ -413,6 +413,7 @@ async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas',tip
   const corteFecha=/^\d{4}-\d{2}-\d{2}$/.test(String(fechaDesde || '').trim())?String(fechaDesde).trim():'';
   let ultimaFechaMax='';
   let ordenDescendenteConfirmado=false;
+  let vioEnRango=false;
   let paginasViejas=0;
   let encabezados=[];
   for(let pagina=0;pagina<60;pagina++){
@@ -428,8 +429,11 @@ async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas',tip
         leidosEnTabla.add(otKey);
         nuevosEnTabla++;
       }
-      if(/^\d{4}-\d{2}-\d{2}$/.test(t.fechaRegistro || ''))fechasPagina.push(t.fechaRegistro);
-      if(corteFecha && t.fechaRegistro && t.fechaRegistro<corteFecha)continue;
+      if(/^\d{4}-\d{2}-\d{2}$/.test(t.fechaRegistro || '')){
+        fechasPagina.push(t.fechaRegistro);
+        if(corteFecha && t.fechaRegistro>=corteFecha)vioEnRango=true;
+      }
+      if(corteFecha && t.fechaRegistro && t.fechaRegistro<corteFecha && !esAbierto(seccion,t.estatus))continue;
       if(!vistos.has(otKey)){
         vistos.set(otKey,t);
       } else {
@@ -446,9 +450,9 @@ async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas',tip
       const maxPag=fechasPagina.reduce((a,b)=>(a>b?a:b));
       if(ultimaFechaMax && maxPag<=ultimaFechaMax)ordenDescendenteConfirmado=true;
       ultimaFechaMax=maxPag;
-      if(maxPag<corteFecha){
+      if(vioEnRango && maxPag<corteFecha){
         paginasViejas++;
-        if((ordenDescendenteConfirmado && paginasViejas>=1) || paginasViejas>=2)break;
+        if(ordenDescendenteConfirmado && paginasViejas>=2)break;
       } else {
         paginasViejas=0;
       }
@@ -714,11 +718,15 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
             try {
               const autoVida=await buscarYLeer(marco,'vida',pedido.fechaDesde,informar,'Todas',/emisi[oó]n\s*autom[aá]tic/i);
               filtroActual='AUTO_VIDA';
-              const ya=new Set(tramites.map(t=>t.ot));
+              const porOt=new Map(tramites.map(t=>[t.ot,t]));
               for(const t of autoVida){
-                if(!ya.has(t.ot)){
+                t.esEmisionAutomatica=true;
+                if(!porOt.has(t.ot)){
                   otsAutoVida.add(t.ot);
                   tramites.push(t);
+                  porOt.set(t.ot,t);
+                } else {
+                  porOt.get(t.ot).esEmisionAutomatica=true;
                 }
               }
             } catch(error) {
@@ -726,9 +734,9 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
             }
           }
           if(seccion==='vida' && pedido.soloNuevoNegocio){
-            tramites=tramites.filter(t=>!/en registro/i.test(t.estatus || '') && /(nuevo[\s_]+negocio|emision)/.test(normalizar(t.tipo)));
+            tramites=tramites.filter(t=>!/en registro/i.test(t.estatus || '') && (t.esEmisionAutomatica || /(nuevo[\s_]+negocio|emision)/.test(normalizar(t.tipo))));
           } else if(seccion==='vida' && pedido.excluirNuevoNegocio){
-            tramites=tramites.filter(t=>!/(nuevo[\s_]+negocio|^emision$|emision nueva)/.test(normalizar(t.tipo)));
+            tramites=tramites.filter(t=>!t.esEmisionAutomatica && !/(nuevo[\s_]+negocio|^emision$|emision nueva)/.test(normalizar(t.tipo)));
           }
           // En GMM, la búsqueda «Todas» de GNP no incluye los trámites «En Registro»; el portal Quillum los ignora, así que solo se consultan para vigilancias que no sean soloPortal.
           const enTabla=new Set(tramites.map(t=>t.ot));
@@ -748,12 +756,12 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
               tramites=tramites.filter(t=>normalizar(t.tipo).includes('emision') || normalizar(t.tipo).includes('nuevo negocio'));
             }
           }
-          const limitDetalles=pedido.soloPortal?15:MAX_DETALLES;
+          const limitDetalles=pedido.soloPortal?20:MAX_DETALLES;
           if(pedido.observaciones && seccion==='gmm_dinamica'){
             const prioridad=new Set(pedido.ots || []);
             const elegibles=tramites
               .filter(t=>normalizar(t.estatusSolicitud)==='firmada' && esAbierto('gmm_dinamica',t.estatus))
-              .filter(t=>prioridad.has(t.ot) || !pedido.fechaDesde || !t.fechaRegistro || t.fechaRegistro>=pedido.fechaDesde)
+              .filter(t=>prioridad.has(t.ot) || esUrgenteObservacion(t) || !pedido.fechaDesde || !t.fechaRegistro || t.fechaRegistro>=pedido.fechaDesde)
               .sort((x,y)=>{
                 const px=prioridadObservacion('gmm_dinamica',x,prioridad,pedido.soloPortal);
                 const py=prioridadObservacion('gmm_dinamica',y,prioridad,pedido.soloPortal);
@@ -762,7 +770,7 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
               });
             // Leer SIEMPRE todas las ACTIVADA / TARIFICADA / prioritarias recientes, y limitar EN PROCESO para mantener el barrido rápido.
             const urgentes=elegibles.filter(t=>esUrgenteObservacion(t) || prioridad.has(t.ot));
-            const resto=elegibles.filter(t=>!esUrgenteObservacion(t) && !prioridad.has(t.ot)).slice(0,Math.max(0,Math.min(10,limitDetalles-urgentes.length)));
+            const resto=elegibles.filter(t=>!esUrgenteObservacion(t) && !prioridad.has(t.ot)).slice(0,Math.max(0,Math.min(12,limitDetalles-urgentes.length)));
             const candidatos=[...urgentes,...resto].slice(0,limitDetalles);
             if(candidatos.length){
               const pendientes=new Map(candidatos.map(t=>[String(t.ot).trim().toUpperCase(),t]));
@@ -770,9 +778,10 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
               marco=await abrirConsulta(page,'gmm_dinamica',()=>{});
               await esperar(async()=>Boolean((await filasVisibles(marco))?.filas?.length),'La tabla de GMMI no cargó para Bitácora.',20000).catch(()=>{});
               let fallasConsecutivas=0;
-              const corteBitacora=prioridad.size===0 && /^\d{4}-\d{2}-\d{2}$/.test(String(pedido.fechaDesde || '').trim())?String(pedido.fechaDesde).trim():'';
+              const corteBitacora=prioridad.size===0 && !urgentes.some(u=>u.fechaRegistro && u.fechaRegistro<pedido.fechaDesde) && /^\d{4}-\d{2}-\d{2}$/.test(String(pedido.fechaDesde || '').trim())?String(pedido.fechaDesde).trim():'';
               let bitUltimaMax='';
               let bitDesc=false;
+              let bitVioEnRango=false;
               let bitPagViejas=0;
               for(let pag=0;pag<60 && pendientes.size>0;pag++){
                 const d=await filasVisibles(marco).catch(()=>null);
@@ -805,12 +814,13 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
                 if(corteBitacora){
                   const fechasBit=d.filas.map(c=>mapearFila('gmm_dinamica',d.encabezados,c).fechaRegistro).filter(f=>/^\d{4}-\d{2}-\d{2}$/.test(f));
                   if(fechasBit.length){
+                    if(fechasBit.some(f=>f>=corteBitacora))bitVioEnRango=true;
                     const maxB=fechasBit.reduce((a,b)=>(a>b?a:b));
                     if(bitUltimaMax && maxB<=bitUltimaMax)bitDesc=true;
                     bitUltimaMax=maxB;
-                    if(maxB<corteBitacora){
+                    if(bitVioEnRango && maxB<corteBitacora){
                       bitPagViejas++;
-                      if((bitDesc && bitPagViejas>=1) || bitPagViejas>=2)break;
+                      if(bitDesc && bitPagViejas>=2)break;
                     } else {
                       bitPagViejas=0;
                     }
@@ -824,11 +834,11 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
             }
           }
           if(pedido.observaciones && (seccion==='gmm' || seccion==='vida')){
-            // Solo trámites ya enviados a GNP (no «En Registro»), priorizando ACTIVADA y TARIFICADA dentro de la ventana de fechas.
+            // Solo trámites ya enviados a GNP (no «En Registro»), priorizando ACTIVADA y TARIFICADA.
             const prioridad=new Set(pedido.ots || []);
             const candidatos=tramites
               .filter(t=>esAbierto(seccion,t.estatus) && !/registro/i.test(t.estatus))
-              .filter(t=>prioridad.has(t.ot) || !pedido.fechaDesde || !t.fechaRegistro || t.fechaRegistro>=pedido.fechaDesde)
+              .filter(t=>prioridad.has(t.ot) || esUrgenteObservacion(t) || !pedido.fechaDesde || !t.fechaRegistro || t.fechaRegistro>=pedido.fechaDesde)
               .sort((x,y)=>{
                 const px=prioridadObservacion(seccion,x,prioridad,pedido.soloPortal);
                 const py=prioridadObservacion(seccion,y,prioridad,pedido.soloPortal);
