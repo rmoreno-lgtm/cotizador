@@ -283,6 +283,7 @@ async function abrirConsulta(page,seccion,informar) {
 
 // Elige una opción de un mat-select de Angular Material dentro del iframe.
 async function elegir(marco,etiqueta,opcion) {
+  await marco.locator('mat-select').first().waitFor({timeout:4000}).catch(()=>{});
   // El selector correcto es el que está en el mismo bloque que la etiqueta (p. ej. «Estatus»),
   // descartando bloques que también tengan otras etiquetas (Vida tiene «Tipo de consulta» al lado).
   const indice=await marco.evaluate(nombre=>{
@@ -303,19 +304,29 @@ async function elegir(marco,etiqueta,opcion) {
   const valorActual=await selector.innerText().catch(()=>'');
   if(patron.test(valorActual.trim()))return;
   await cerrarOnboardingGnp(marco.page()).catch(()=>{});
-  if(await marco.locator('.cdk-overlay-backdrop').count()){
-    await marco.locator('.cdk-overlay-backdrop').first().click({timeout:1000}).catch(()=>{});
+  const backdrop=marco.locator('.cdk-overlay-backdrop').first();
+  if(await backdrop.count().catch(()=>0)){
+    await backdrop.click({force:true,timeout:1000}).catch(()=>{});
+    await backdrop.waitFor({state:'detached',timeout:2000}).catch(()=>{});
   }
   await selector.scrollIntoViewIfNeeded().catch(()=>{});
   await selector.click({timeout:8000}).catch(async()=>{
-    await marco.locator('.cdk-overlay-backdrop').first().click({force:true,timeout:1000}).catch(()=>{});
+    await backdrop.click({force:true,timeout:1000}).catch(()=>{});
     await selector.click({force:true,timeout:8000});
   });
-  const op=marco.locator('mat-option').filter({hasText:patron}).or(marco.getByRole('option',{name:patron}));
-  await op.first().click({timeout:8000}).catch(async()=>{
-    await op.first().click({force:true,timeout:8000});
+  const page=marco.page();
+  const hayOpciones=async()=>await marco.locator('mat-option, [role="option"]').count().catch(()=>0)>0
+    || await page.locator('mat-option, [role="option"]').count().catch(()=>0)>0;
+  if(!await esperar(hayOpciones,'',2500).then(()=>true).catch(()=>false)){
+    await selector.click({force:true,timeout:4000}).catch(()=>{});
+  }
+  const opMarco=marco.locator('mat-option').filter({hasText:patron}).or(marco.getByRole('option',{name:patron}));
+  const opPage=page.locator('mat-option').filter({hasText:patron}).or(page.getByRole('option',{name:patron}));
+  const targetOp=(await opMarco.count().catch(()=>0))>0?opMarco:opPage;
+  await targetOp.first().click({timeout:8000}).catch(async()=>{
+    await targetOp.first().click({force:true,timeout:8000});
   });
-  await marco.locator('.cdk-overlay-backdrop').click({timeout:1000}).catch(()=>{});
+  await marco.locator('.cdk-overlay-backdrop').first().click({timeout:1000}).catch(()=>{});
 }
 
 async function filasVisibles(marco) {
@@ -548,11 +559,12 @@ async function encontrarBotonBitacora(page,marco,fila) {
   ).first();
   if(await directo.isVisible().catch(()=>false))return directo;
 
-  const botones=fila.locator('button, [role="button"]');
+  const botones=fila.locator('button, a, [role="button"]');
   const total=await botones.count().catch(()=>0);
   // Revisar de derecha a izquierda (en Solicitud Dinámica GMMI, Bitácora es el botón derecho).
   for(let i=total-1;i>=0;i--){
     const btn=botones.nth(i);
+    await btn.scrollIntoViewIfNeeded().catch(()=>{});
     if(!await btn.isVisible().catch(()=>false))continue;
     const pista=await btn.evaluate(el=>{
       const attrs=[el.getAttribute('aria-label'),el.getAttribute('title'),el.getAttribute('mattooltip'),
@@ -563,7 +575,7 @@ async function encontrarBotonBitacora(page,marco,fila) {
       ).join(' ');
       return (attrs+' '+iconos).trim();
     }).catch(()=>'');
-    if(/bit[aá]cora|assignment|clipboard|event_note|history/i.test(pista))return btn;
+    if(/bit[aá]cora|assignment|clipboard|event_note|history|list_alt|description|fact_check|receipt_long|article|speaker_notes|feed/i.test(pista))return btn;
     await btn.hover({timeout:3000}).catch(()=>{});
     await pausa(250);
     const tieneTooltip=await marco.evaluate(()=>{
@@ -858,16 +870,24 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
               try {
                 informar('Observaciones de '+t.ot);
                 const filtroDeseado=claveFiltro(t);
-                const marcoOk=marco && await marco.locator('table, [role="table"], [role="grid"]').count().catch(()=>0)>0;
+                const marcoOk=marco && await marco.locator('mat-select').count().catch(()=>0)>0
+                  && await marco.locator('table, [role="table"], [role="grid"]').count().catch(()=>0)>0;
                 if(!marcoOk){
                   marco=await abrirConsulta(page,seccion,()=>{});
                   filtroActual=null;
                 }
                 if(filtroActual!==filtroDeseado){
-                  if(filtroDeseado==='AUTO_VIDA'){
-                    await buscarYLeer(marco,'vida',pedido.fechaDesde,()=>{},'Todas',/emisi[oó]n\s*autom[aá]tic/i);
-                  } else {
-                    await buscarYLeer(marco,seccion,pedido.fechaDesde,()=>{},t.estatus);
+                  const aplicarFiltro=async()=>{
+                    if(filtroDeseado==='AUTO_VIDA'){
+                      await buscarYLeer(marco,'vida',pedido.fechaDesde,()=>{},'Todas',/emisi[oó]n\s*autom[aá]tic/i);
+                    } else {
+                      await buscarYLeer(marco,seccion,pedido.fechaDesde,()=>{},t.estatus);
+                    }
+                  };
+                  try { await aplicarFiltro(); }
+                  catch {
+                    marco=await abrirConsulta(page,seccion,()=>{});
+                    await aplicarFiltro();
                   }
                   filtroActual=filtroDeseado;
                 }

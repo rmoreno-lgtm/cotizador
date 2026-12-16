@@ -394,7 +394,12 @@
   }
 
   async function pedir(url,opciones={}) {
-    const r=await fetch(url,{...opciones,headers:{'Content-Type':'application/json'}});
+    let r;
+    try {
+      r=await fetch(url,{...opciones,headers:{'Content-Type':'application/json'}});
+    } catch {
+      throw new Error('Sin conexión temporal con el servidor. Reintentando…');
+    }
     if(!r.ok){
       const d=await r.json().catch(()=>({}));
       throw new Error(d.error || 'No se pudo completar la acción.');
@@ -648,6 +653,7 @@
       ]);
       estado=vig;
       if(snap)snapshotEstado=snap;
+      if($('vig-mensaje').textContent.includes('Sin conexión'))$('vig-mensaje').textContent='';
       pintar();
       const ocupado=(estado.ocupado || snapshotEstado?.enCurso);
       temporizador=setTimeout(cargar,ocupado?3500:30000);
