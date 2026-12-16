@@ -566,62 +566,81 @@ async function leerObservaciones(page,marco,ot,seccion='gmm') {
 // Localiza el botón «Bitácora» de una fila hovered en Solicitud Dinámica GMMI sin arriesgarse a pulsar otro botón (ej. Copiar).
 async function encontrarBotonBitacora(page,marco,fila) {
   await fila.scrollIntoViewIfNeeded().catch(()=>{});
+  await fila.evaluate(tr=>{
+    let el=tr.parentElement;
+    while(el){
+      if(el.scrollWidth>el.clientWidth+4)el.scrollLeft=el.scrollWidth;
+      el=el.parentElement;
+    }
+  }).catch(()=>{});
   const ultimaCelda=fila.locator('td, [role="gridcell"], [role="cell"]').last();
   await ultimaCelda.scrollIntoViewIfNeeded().catch(()=>{});
   await fila.hover({timeout:5000}).catch(()=>{});
   await ultimaCelda.hover({timeout:3000}).catch(()=>{});
-  await pausa(350);
+  await pausa(400);
 
   const directo=fila.locator(
     '[aria-label*="Bitácora" i], [aria-label*="Bitacora" i], '+
     '[title*="Bitácora" i], [title*="Bitacora" i], '+
     '[mattooltip*="Bitácora" i], [mattooltip*="Bitacora" i], '+
     '[ng-reflect-message*="Bitácora" i], [ng-reflect-message*="Bitacora" i]'
-  ).first();
-  if(await directo.isVisible().catch(()=>false))return directo;
+  ).or(fila.locator('button, a, [role="button"]').filter({hasText:/bit[aá]cora/i})).first();
+  if(await directo.isVisible().catch(()=>false))return {btn:directo};
 
-  const botones=fila.locator('button, a, [role="button"], mat-icon, [mattooltip], [ng-reflect-message]');
-  const total=await botones.count().catch(()=>0);
-  // Revisar de derecha a izquierda (en Solicitud Dinámica GMMI, Bitácora está hasta el final de la fila).
-  for(let i=total-1;i>=0;i--){
-    const btn=botones.nth(i);
-    await btn.scrollIntoViewIfNeeded().catch(()=>{});
-    if(!await btn.isVisible().catch(()=>false))continue;
-    const pista=await btn.evaluate(el=>{
-      const attrs=[el.getAttribute('aria-label'),el.getAttribute('title'),el.getAttribute('mattooltip'),
-        el.getAttribute('ng-reflect-message'),el.getAttribute('data-original-title'),el.getAttribute('data-bs-original-title'),
-        el.className,el.innerText].filter(Boolean).join(' ');
-      const iconos=[...el.querySelectorAll('mat-icon, i, svg, img')].map(x=>
-        [x.getAttribute('aria-label'),x.getAttribute('alt'),x.getAttribute('src'),x.className?.baseVal || x.className,x.textContent].filter(Boolean).join(' ')
-      ).join(' ');
-      return (attrs+' '+iconos).trim();
-    }).catch(()=>'');
-    if(/copiar|copy|editar|edit|eliminar|delete|descargar|download/i.test(pista))continue;
-    if(/bit[aá]cora|assignment|clipboard|event_note|history|list_alt|description|fact_check|receipt_long|article|speaker_notes|feed|timeline|toc|subject/i.test(pista))return btn;
-    await btn.hover({timeout:3000}).catch(()=>{});
-    await pausa(250);
-    const tieneTooltip=await marco.evaluate(()=>{
-      const tips=[...document.querySelectorAll('.mat-mdc-tooltip, .mat-tooltip, [role="tooltip"], .tooltip, .cdk-overlay-container *')];
-      return tips.some(el=>{
-        const txt=(el.textContent || '').trim();
-        return /bit[aá]cora/i.test(txt) && el.getClientRects().length>0;
-      });
-    }).catch(()=>false) || await page.evaluate(()=>{
-      const tips=[...document.querySelectorAll('.mat-mdc-tooltip, .mat-tooltip, [role="tooltip"], .tooltip, .cdk-overlay-container *')];
-      return tips.some(el=>{
-        const txt=(el.textContent || '').trim();
-        return /bit[aá]cora/i.test(txt) && el.getClientRects().length>0;
-      });
-    }).catch(()=>false);
-    if(tieneTooltip)return btn;
-  }
-  return null;
+  const revisarLista=async(loc,omitirCopia=true)=>{
+    const total=await loc.count().catch(()=>0);
+    for(let i=total-1;i>=0;i--){
+      const btn=loc.nth(i);
+      await btn.scrollIntoViewIfNeeded().catch(()=>{});
+      if(!await btn.isVisible().catch(()=>false))continue;
+      const pista=await btn.evaluate(el=>{
+        const attrs=[el.getAttribute('aria-label'),el.getAttribute('title'),el.getAttribute('mattooltip'),
+          el.getAttribute('ng-reflect-message'),el.getAttribute('data-original-title'),el.getAttribute('data-bs-original-title'),
+          el.className?.baseVal || el.className,el.innerText].filter(Boolean).join(' ');
+        const iconos=[...el.querySelectorAll('mat-icon, i, svg, img')].map(x=>
+          [x.getAttribute('aria-label'),x.getAttribute('alt'),x.getAttribute('src'),x.className?.baseVal || x.className,x.textContent].filter(Boolean).join(' ')
+        ).join(' ');
+        return (attrs+' '+iconos).trim();
+      }).catch(()=>'');
+      if(omitirCopia && /copiar|copy|editar|edit|eliminar|delete|descargar|download/i.test(pista))continue;
+      if(/bit[aá]cora|assignment|clipboard|event_note|history|list_alt|description|fact_check|receipt_long|article|speaker_notes|feed|timeline|toc|subject/i.test(pista))return btn;
+      await btn.hover({timeout:3000}).catch(()=>{});
+      await pausa(250);
+      const tieneTooltip=await marco.evaluate(()=>{
+        const tips=[...document.querySelectorAll('.mat-mdc-tooltip, .mat-tooltip, [role="tooltip"], .tooltip, .cdk-overlay-container *')];
+        return tips.some(el=>{
+          const txt=(el.textContent || '').trim();
+          return /bit[aá]cora/i.test(txt) && el.getClientRects().length>0;
+        });
+      }).catch(()=>false) || await page.evaluate(()=>{
+        const tips=[...document.querySelectorAll('.mat-mdc-tooltip, .mat-tooltip, [role="tooltip"], .tooltip, .cdk-overlay-container *')];
+        return tips.some(el=>{
+          const txt=(el.textContent || '').trim();
+          return /bit[aá]cora/i.test(txt) && el.getClientRects().length>0;
+        });
+      }).catch(()=>false);
+      if(tieneTooltip)return btn;
+    }
+    return null;
+  };
+
+  const enFila=await revisarLista(fila.locator('button, a, [role="button"], mat-icon, [mattooltip], [ng-reflect-message]'));
+  if(enFila)return {btn:enFila};
+
+  const enUltima=await revisarLista(ultimaCelda.locator('button, a, [role="button"], mat-icon, i, svg, img, span'));
+  if(enUltima)return {btn:enUltima};
+
+  const diag=await ultimaCelda.evaluate(td=>{
+    const html=(td.innerHTML || '').replace(/\s+/g,' ').trim();
+    return html.slice(0,220);
+  }).catch(()=>'');
+  return {btn:null,diag};
 }
 
 // Abre el modal «Bitácora» de una fila de Solicitud Dinámica GMMI, extrae su tabla completa (sin truncado visual) y lo cierra.
 async function leerBitacoraFila(page,marco,fila,tramite) {
-  const btn=await encontrarBotonBitacora(page,marco,fila);
-  if(!btn)throw new ConsultaIncompleta('No se encontró el botón Bitácora para '+tramite.ot+'.');
+  const {btn,diag}=await encontrarBotonBitacora(page,marco,fila);
+  if(!btn)throw new ConsultaIncompleta('No se encontró el botón Bitácora para '+tramite.ot+(diag?' ['+diag+']':'')+'.');
   await btn.click({timeout:8000});
 
   const extraerModal=async ambito=>await ambito.evaluate(otBuscada=>{
