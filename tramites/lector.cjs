@@ -566,21 +566,23 @@ async function leerObservaciones(page,marco,ot,seccion='gmm') {
 // Localiza el botón «Bitácora» de una fila hovered en Solicitud Dinámica GMMI sin arriesgarse a pulsar otro botón (ej. Copiar).
 async function encontrarBotonBitacora(page,marco,fila) {
   await fila.scrollIntoViewIfNeeded().catch(()=>{});
+  const ultimaCelda=fila.locator('td, [role="gridcell"], [role="cell"]').last();
+  await ultimaCelda.scrollIntoViewIfNeeded().catch(()=>{});
   await fila.hover({timeout:5000}).catch(()=>{});
+  await ultimaCelda.hover({timeout:3000}).catch(()=>{});
   await pausa(350);
 
   const directo=fila.locator(
-    'button[aria-label*="Bitácora" i], button[aria-label*="Bitacora" i], '+
-    'button[title*="Bitácora" i], button[title*="Bitacora" i], '+
-    'button[mattooltip*="Bitácora" i], button[mattooltip*="Bitacora" i], '+
-    'button[ng-reflect-message*="Bitácora" i], button[ng-reflect-message*="Bitacora" i], '+
-    '[role="button"][aria-label*="Bitácora" i], [role="button"][title*="Bitácora" i]'
+    '[aria-label*="Bitácora" i], [aria-label*="Bitacora" i], '+
+    '[title*="Bitácora" i], [title*="Bitacora" i], '+
+    '[mattooltip*="Bitácora" i], [mattooltip*="Bitacora" i], '+
+    '[ng-reflect-message*="Bitácora" i], [ng-reflect-message*="Bitacora" i]'
   ).first();
   if(await directo.isVisible().catch(()=>false))return directo;
 
-  const botones=fila.locator('button, a, [role="button"]');
+  const botones=fila.locator('button, a, [role="button"], mat-icon, [mattooltip], [ng-reflect-message]');
   const total=await botones.count().catch(()=>0);
-  // Revisar de derecha a izquierda (en Solicitud Dinámica GMMI, Bitácora es el botón derecho).
+  // Revisar de derecha a izquierda (en Solicitud Dinámica GMMI, Bitácora está hasta el final de la fila).
   for(let i=total-1;i>=0;i--){
     const btn=botones.nth(i);
     await btn.scrollIntoViewIfNeeded().catch(()=>{});
@@ -594,20 +596,21 @@ async function encontrarBotonBitacora(page,marco,fila) {
       ).join(' ');
       return (attrs+' '+iconos).trim();
     }).catch(()=>'');
-    if(/bit[aá]cora|assignment|clipboard|event_note|history|list_alt|description|fact_check|receipt_long|article|speaker_notes|feed/i.test(pista))return btn;
+    if(/copiar|copy|editar|edit|eliminar|delete|descargar|download/i.test(pista))continue;
+    if(/bit[aá]cora|assignment|clipboard|event_note|history|list_alt|description|fact_check|receipt_long|article|speaker_notes|feed|timeline|toc|subject/i.test(pista))return btn;
     await btn.hover({timeout:3000}).catch(()=>{});
     await pausa(250);
     const tieneTooltip=await marco.evaluate(()=>{
       const tips=[...document.querySelectorAll('.mat-mdc-tooltip, .mat-tooltip, [role="tooltip"], .tooltip, .cdk-overlay-container *')];
       return tips.some(el=>{
         const txt=(el.textContent || '').trim();
-        return /^bit[aá]cora$/i.test(txt) && el.getClientRects().length>0;
+        return /bit[aá]cora/i.test(txt) && el.getClientRects().length>0;
       });
     }).catch(()=>false) || await page.evaluate(()=>{
       const tips=[...document.querySelectorAll('.mat-mdc-tooltip, .mat-tooltip, [role="tooltip"], .tooltip, .cdk-overlay-container *')];
       return tips.some(el=>{
         const txt=(el.textContent || '').trim();
-        return /^bit[aá]cora$/i.test(txt) && el.getClientRects().length>0;
+        return /bit[aá]cora/i.test(txt) && el.getClientRects().length>0;
       });
     }).catch(()=>false);
     if(tieneTooltip)return btn;
@@ -618,13 +621,7 @@ async function encontrarBotonBitacora(page,marco,fila) {
 // Abre el modal «Bitácora» de una fila de Solicitud Dinámica GMMI, extrae su tabla completa (sin truncado visual) y lo cierra.
 async function leerBitacoraFila(page,marco,fila,tramite) {
   const btn=await encontrarBotonBitacora(page,marco,fila);
-  if(!btn){
-    // Solicitudes aún sin OT/Transacción asignada (ej. CIGNNE...) pueden no tener botón Bitácora en GNP.
-    if(tramite?.numeroSolicitud && tramite?.ot===tramite.numeroSolicitud){
-      return {etapaProceso:'',observaciones:[]};
-    }
-    throw new ConsultaIncompleta('No se encontró el botón Bitácora para '+tramite.ot+'.');
-  }
+  if(!btn)throw new ConsultaIncompleta('No se encontró el botón Bitácora para '+tramite.ot+'.');
   await btn.click({timeout:8000});
 
   const extraerModal=async ambito=>await ambito.evaluate(otBuscada=>{
