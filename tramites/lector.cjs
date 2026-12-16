@@ -351,14 +351,25 @@ async function siguientePagina(marco) {
 }
 
 async function volverAPrimeraPagina(marco) {
+  const antes=await filasVisibles(marco).catch(()=>null);
+  const firmaAntes=JSON.stringify(antes?.filas?.[0] || []);
   const fuePrimera=await marco.evaluate(()=>{
     const b=[...document.querySelectorAll('button')].find(x=>/first page|primera p[aá]gina/i.test(x.getAttribute('aria-label') || '') ||
       /^(first_page|skip_previous)$/.test((x.innerText || '').trim()));
     if(!b || b.disabled || b.getAttribute('aria-disabled')==='true' || b.classList.contains('mat-button-disabled'))return false;
     b.click();return true;
   }).catch(()=>false);
-  if(fuePrimera){await pausa(400);return;}
+  if(fuePrimera){
+    await esperar(async()=>{
+      const n=await filasVisibles(marco);
+      return n && n.filas.length>0 && JSON.stringify(n.filas[0] || [])!==firmaAntes;
+    },'La tabla no volvió a la primera página.',6000).catch(()=>null);
+    await pausa(250);
+    return;
+  }
   for(let i=0;i<15;i++){
+    const antesPag=await filasVisibles(marco).catch(()=>null);
+    const firmaPag=JSON.stringify(antesPag?.filas?.[0] || []);
     const retro=await marco.evaluate(()=>{
       const b=[...document.querySelectorAll('button')].find(x=>/previous page|p[aá]gina anterior|anterior/i.test(x.getAttribute('aria-label') || '') ||
         /^(chevron_left|navigate_before|keyboard_arrow_left)$/.test((x.innerText || '').trim()));
@@ -366,7 +377,10 @@ async function volverAPrimeraPagina(marco) {
       b.click();return true;
     }).catch(()=>false);
     if(!retro)break;
-    await pausa(300);
+    await esperar(async()=>{
+      const n=await filasVisibles(marco);
+      return n && n.filas.length>0 && JSON.stringify(n.filas[0] || [])!==firmaPag;
+    },'La tabla no retrocedió de página.',4000).catch(()=>null);
   }
 }
 
@@ -481,9 +495,14 @@ async function buscarYLeer(marco,seccion,fechaDesde,informar,estatus='Todas',tip
 // Busca la celda de una OT avanzando páginas si no está en la primera página.
 async function encontrarCeldaOt(marco,ot,maxPaginas=15) {
   await volverAPrimeraPagina(marco);
+  await esperar(async()=>{
+    const d=await filasVisibles(marco);
+    return d && d.filas.length>0;
+  },'La tabla no tiene filas visibles.',5000).catch(()=>null);
   const rx=new RegExp('^\\s*'+String(ot).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$','i');
   for(let p=0;p<maxPaginas;p++){
-    const celda=marco.getByRole('gridcell',{name:ot,exact:true}).or(marco.locator('td').filter({hasText:rx})).first();
+    const celda=marco.getByRole('gridcell',{name:ot,exact:true})
+      .or(marco.locator('td, [role="gridcell"], [role="cell"]').filter({hasText:rx})).first();
     if(await celda.isVisible().catch(()=>false))return celda;
     const d=await filasVisibles(marco).catch(()=>null);
     const firma=JSON.stringify(d?.filas?.[0] || []);
@@ -599,7 +618,13 @@ async function encontrarBotonBitacora(page,marco,fila) {
 // Abre el modal «Bitácora» de una fila de Solicitud Dinámica GMMI, extrae su tabla completa (sin truncado visual) y lo cierra.
 async function leerBitacoraFila(page,marco,fila,tramite) {
   const btn=await encontrarBotonBitacora(page,marco,fila);
-  if(!btn)throw new ConsultaIncompleta('No se encontró el botón Bitácora para '+tramite.ot+'.');
+  if(!btn){
+    // Solicitudes aún sin OT/Transacción asignada (ej. CIGNNE...) pueden no tener botón Bitácora en GNP.
+    if(tramite?.numeroSolicitud && tramite?.ot===tramite.numeroSolicitud){
+      return {etapaProceso:'',observaciones:[]};
+    }
+    throw new ConsultaIncompleta('No se encontró el botón Bitácora para '+tramite.ot+'.');
+  }
   await btn.click({timeout:8000});
 
   const extraerModal=async ambito=>await ambito.evaluate(otBuscada=>{
@@ -876,22 +901,35 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
                   marco=await abrirConsulta(page,seccion,()=>{});
                   filtroActual=null;
                 }
+                const aplicarFiltro=async()=>{
+                  if(filtroDeseado==='AUTO_VIDA'){
+                    await buscarYLeer(marco,'vida',pedido.fechaDesde,()=>{},'Todas',/emisi[oó]n\s*autom[aá]tic/i);
+                  } else {
+                    await buscarYLeer(marco,seccion,pedido.fechaDesde,()=>{},t.estatus);
+                  }
+                };
+                let filtroRecienAplicado=false;
                 if(filtroActual!==filtroDeseado){
-                  const aplicarFiltro=async()=>{
-                    if(filtroDeseado==='AUTO_VIDA'){
-                      await buscarYLeer(marco,'vida',pedido.fechaDesde,()=>{},'Todas',/emisi[oó]n\s*autom[aá]tic/i);
-                    } else {
-                      await buscarYLeer(marco,seccion,pedido.fechaDesde,()=>{},t.estatus);
-                    }
-                  };
                   try { await aplicarFiltro(); }
                   catch {
                     marco=await abrirConsulta(page,seccion,()=>{});
                     await aplicarFiltro();
                   }
                   filtroActual=filtroDeseado;
+                  filtroRecienAplicado=true;
                 }
-                Object.assign(t,await leerObservaciones(page,marco,t.ot,seccion));
+                try {
+                  Object.assign(t,await leerObservaciones(page,marco,t.ot,seccion));
+                } catch(errObs) {
+                  if(!filtroRecienAplicado && errObs instanceof ConsultaIncompleta){
+                    marco=await abrirConsulta(page,seccion,()=>{});
+                    await aplicarFiltro();
+                    filtroActual=filtroDeseado;
+                    Object.assign(t,await leerObservaciones(page,marco,t.ot,seccion));
+                  } else {
+                    throw errObs;
+                  }
+                }
                 fallasConsecutivas=0;
               } catch(error) {
                 fallasConsecutivas++;
