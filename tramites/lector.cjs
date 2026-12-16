@@ -630,10 +630,20 @@ async function encontrarBotonBitacora(page,marco,fila) {
   const enUltima=await revisarLista(ultimaCelda.locator('button, a, [role="button"], mat-icon, i, svg, img, span'));
   if(enUltima)return {btn:enUltima};
 
-  const diag=await ultimaCelda.evaluate(td=>{
-    const html=(td.innerHTML || '').replace(/\s+/g,' ').trim();
-    return html.slice(0,220);
-  }).catch(()=>'');
+  const totalCeldas=await fila.locator('td, [role="gridcell"], [role="cell"]').count().catch(()=>0);
+  for(let c=totalCeldas-2;c>=Math.max(0,totalCeldas-3);c--){
+    const celda=fila.locator('td, [role="gridcell"], [role="cell"]').nth(c);
+    const hallado=await revisarLista(celda.locator('button, a, [role="button"], mat-icon, i, svg, img, span'));
+    if(hallado)return {btn:hallado};
+  }
+
+  const diag=await fila.evaluate(tr=>{
+    const tds=[...tr.querySelectorAll('td, [role="gridcell"], [role="cell"]')];
+    const btns=tr.querySelectorAll('button, a, [role="button"], mat-icon').length;
+    const noVacios=tds.map((td,idx)=>({idx,html:(td.innerHTML || '').replace(/\s+/g,' ').trim()})).filter(x=>x.html);
+    const ult=noVacios.slice(-2).map(x=>x.idx+':'+x.html.slice(0,90)).join(' | ');
+    return 'c='+tds.length+',b='+btns+(ult?', '+ult:'');
+  }).catch(e=>'err:'+String(e?.message || e).slice(0,60));
   return {btn:null,diag};
 }
 
