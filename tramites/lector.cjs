@@ -188,7 +188,7 @@ function leerDetalle(texto) {
     if(suelto)observaciones.push({autor:'Observaciones Portal',fecha:'',texto:suelto});
   }
   if(!observaciones.length){
-    const mMot=/(?:motivo|causa|detalle)\s+de\s+activaci[oó]n\s*[:\n]\s*([^\n]+(?:\n[^\n]+){0,3})/i.exec(texto);
+    const mMot=/(?:motivo|causa|detalle)\s+de\s+(?:activaci[oó]n|rechazo|cancelaci[oó]n)\s*[:\n]\s*([^\n]+(?:\n[^\n]+){0,3})/i.exec(texto);
     const mot=(mMot?.[1] || '').split('\n').map(l=>l.trim()).filter(l=>l && !/^(expediente digital|documentos adjuntos|turnar|salir)$/i.test(l)).join(' ').trim();
     if(mot)observaciones.push({autor:'Observaciones Portal',fecha:'',texto:mot});
   }
@@ -201,7 +201,7 @@ function leerDetalle(texto) {
       if(m)documentos.push({nombre:m[1].trim(),fecha:m[2]});
     }
   }
-  return {tipoMovimiento,observaciones,documentos};
+  return {tipoMovimiento,observaciones:unirObservaciones(observaciones,[]),documentos};
 }
 
 // Detalle de Vida (wf-dasvida /detalle-*): los valores van en campos; las observaciones, entre
@@ -211,12 +211,20 @@ function leerDetalleVida(texto) {
   const i=lineas.findIndex(l=>/^tipo de movimiento$/i.test(l));
   const siguiente=i>=0?lineas.slice(i+1).find(Boolean) || '':'';
   const tipoMovimiento=/^(producto|fecha|estatus|moneda)/i.test(siguiente)?'':siguiente;
-  const inicio=texto.search(/Observaciones Portal/i);
-  const fin=texto.search(/¿?\s*Requiere Autorizaci[oó]n Especial/i);
-  const bloque=inicio>=0?texto.slice(inicio+'Observaciones Portal'.length,fin>inicio?fin:undefined).trim():'';
+  const inicioMatch=/Observaciones(?:\s+Portal)?/i.exec(texto);
+  const inicio=inicioMatch?inicioMatch.index:-1;
+  const inicioLen=inicioMatch?inicioMatch[0].length:0;
+  const finRel=inicio>=0?texto.slice(inicio+inicioLen).search(/¿?\s*Requiere Autorizaci[oó]n Especial|\b(?:Expediente Digital|Documentos Adjuntos|Turnar|Salir)\b/i):-1;
+  const fin=finRel>=0?inicio+inicioLen+finRel:-1;
+  const bloque=inicio>=0?texto.slice(inicio+inicioLen,fin>inicio?fin:undefined).trim():'';
   const estructurado=leerDetalle('Observaciones Portal\n'+bloque+'\nExpediente Digital').observaciones;
-  const observaciones=estructurado.length?estructurado:(bloque?[{autor:'Observaciones Portal',fecha:'',texto:bloque}]:[]);
-  return {tipoMovimiento,observaciones,documentos:[]};
+  let observaciones=estructurado.length?estructurado:(bloque?[{autor:'Observaciones Portal',fecha:'',texto:bloque}]:[]);
+  if(!observaciones.length){
+    const mMot=/(?:motivo|causa|detalle)\s+de\s+(?:activaci[oó]n|rechazo|cancelaci[oó]n)\s*[:\n]\s*([^\n]+(?:\n[^\n]+){0,3})/i.exec(texto);
+    const mot=(mMot?.[1] || '').split('\n').map(l=>l.trim()).filter(Boolean).join(' ').trim();
+    if(mot)observaciones=[{autor:'Observaciones Portal',fecha:'',texto:mot}];
+  }
+  return {tipoMovimiento,observaciones:unirObservaciones(observaciones,[]),documentos:[]};
 }
 
 function marcoDe(page,seccion) {
@@ -532,7 +540,7 @@ async function leerObservaciones(page,marco,ot,seccion='gmm') {
       for(const f of p.frames()){
         let ok=false;
         if(seccion==='gmm')ok=DETALLE.test(f.url()) && f.url().includes('orden_id='+ot);
-        else ok=DETALLE_VIDA.test(f.url()) && await f.evaluate(o=>[...document.querySelectorAll('input')].some(i=>i.value===o),ot).catch(()=>false);
+        else ok=DETALLE_VIDA.test(f.url()) && await f.evaluate(o=>[...document.querySelectorAll('input')].some(i=>i.value===o) || (document.body.innerText||'').includes(o),ot).catch(()=>false);
         if(!ok)continue;
         const lectura=await f.evaluate(()=>{
           const texto=document.body.innerText || '';
@@ -542,8 +550,10 @@ async function leerObservaciones(page,marco,ot,seccion='gmm') {
           return {texto,textareas};
         }).catch(()=>({texto:'',textareas:[]}));
         const texto=lectura.texto;
-        const base=/Observaciones Portal/i.test(texto) && (seccion==='gmm'?texto.includes(ot) && /Expediente Digital/i.test(texto):/Requiere Autorizaci/i.test(texto));
-        const listo=base && (/INTRODUCIDO POR/.test(texto) || Date.now()-inicio>(seccion==='gmm'?20000:8000));
+        const base=seccion==='gmm'
+          ? (/Observaciones Portal/i.test(texto) && texto.includes(ot) && /Expediente Digital/i.test(texto))
+          : ((/Observaciones/i.test(texto) || lectura.textareas.length>0) && (/Requiere Autorizaci/i.test(texto) || lectura.textareas.length>0 || (Date.now()-inicio>5000 && /Estatus|Movimiento|P[oó]liza|Rechaz/i.test(texto))));
+        const listo=base && (/INTRODUCIDO POR/.test(texto) || lectura.textareas.some(t=>/INTRODUCIDO POR/.test(t)) || Date.now()-inicio>(seccion==='gmm'?20000:8000));
         if(listo && texto===previo)return {f,p,texto,textareas:lectura.textareas};
         previo=listo?texto:'';
         await pausa(1500);
@@ -553,12 +563,12 @@ async function leerObservaciones(page,marco,ot,seccion='gmm') {
   },'No se abrió el detalle de la OT '+ot+'.',60000);
   if(!ventanasAntes.has(encontrado.p))await encontrado.p.close();
   const res=seccion==='gmm'?leerDetalle(encontrado.texto):leerDetalleVida(encontrado.texto);
-  if(!res.observaciones.length && encontrado.textareas?.length){
+  if(encontrado.textareas?.length){
     const combinadas=encontrado.textareas.join('\n').trim();
     const desdeTa=seccion==='gmm'
       ? leerDetalle('Observaciones Portal\n'+combinadas+'\nExpediente Digital').observaciones
       : leerDetalleVida('Observaciones Portal\n'+combinadas+'\n¿Requiere Autorización Especial?').observaciones;
-    if(desdeTa.length)res.observaciones=desdeTa;
+    if(desdeTa.length)res.observaciones=unirObservaciones(desdeTa,res.observaciones);
   }
   return res;
 }
@@ -720,6 +730,7 @@ function prioridadObservacion(seccion,t,prioridadSet,soloPortal=false) {
   const est=normalizar(t?.estatus);
   let score=0;
   if(est.includes('activad'))score+=100;
+  else if(est.includes('rechaz'))score+=95;
   else if(est.includes('tarificad'))score+=85;
   else if(prioridadSet.has(t?.ot))score+=60;
   else score+=20;
@@ -732,7 +743,14 @@ function prioridadObservacion(seccion,t,prioridadSet,soloPortal=false) {
 
 function esUrgenteObservacion(t) {
   const est=normalizar(t?.estatus);
-  return est.includes('activad') || est.includes('tarificad');
+  return est.includes('activad') || est.includes('tarificad') || est.includes('rechaz');
+}
+function esRechazada(estatus) {
+  return normalizar(estatus).includes('rechaz');
+}
+function esActivadaORechazada(estatus) {
+  const est=normalizar(estatus);
+  return est.includes('activad') || est.includes('rechaz');
 }
 
 // Lee las secciones pedidas. pedidos: {gmm:{fechaDesde,observaciones:boolean}, vida:{fechaDesde}}
@@ -801,20 +819,7 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
           } else if(seccion==='vida' && pedido.excluirNuevoNegocio){
             tramites=tramites.filter(t=>!t.esEmisionAutomatica && !/(nuevo[\s_]+negocio|^emision$|emision nueva)/.test(normalizar(t.tipo)));
           }
-          // En GMM, la búsqueda «Todas» de GNP no incluye los trámites «En Registro»; el portal Quillum los ignora, así que solo se consultan para vigilancias que no sean soloPortal.
-          const enTabla=new Set(tramites.map(t=>t.ot));
           if(seccion==='gmm'){
-            if(!pedido.soloPortal){
-              try {
-                const registro=await buscarYLeer(marco,'gmm',pedido.fechaDesde,informar,'En Registro');
-                tramites=tramites.concat(registro.filter(t=>!enTabla.has(t.ot)));
-                filtroActual='EN_REGISTRO';
-              } catch(error) {
-                avisosLectura.push('No se pudieron leer los trámites En Registro: '+primeraLinea(error));
-                marco=await abrirConsulta(page,'gmm',()=>{});
-                filtroActual=null;
-              }
-            }
             if(pedido.soloEmision){
               tramites=tramites.filter(t=>normalizar(t.tipo).includes('emision') || normalizar(t.tipo).includes('nuevo negocio'));
             }
@@ -897,10 +902,10 @@ async function leerSecciones(env,pedidos,informarFuera=()=>{},opciones={}) {
             }
           }
           if(pedido.observaciones && (seccion==='gmm' || seccion==='vida')){
-            // Solo trámites ya enviados a GNP (no «En Registro»), priorizando ACTIVADA y TARIFICADA.
+            // Solo trámites en ACTIVADA o RECHAZADA (sin saturar leyendo EN PROCESO).
             const prioridad=new Set(pedido.ots || []);
             const candidatos=tramites
-              .filter(t=>esAbierto(seccion,t.estatus) && !/registro/i.test(t.estatus))
+              .filter(t=>esActivadaORechazada(t.estatus) && !/registro/i.test(t.estatus))
               .filter(t=>prioridad.has(t.ot) || esUrgenteObservacion(t) || !pedido.fechaDesde || !t.fechaRegistro || t.fechaRegistro>=pedido.fechaDesde)
               .sort((x,y)=>{
                 const px=prioridadObservacion(seccion,x,prioridad,pedido.soloPortal);

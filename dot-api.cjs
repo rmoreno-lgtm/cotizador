@@ -433,12 +433,13 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
       }
 
       const nombresSec = {
-        gmm_dinamica: 'Solicitud Digital GMM',
         gmm: 'Asistidos Gastos Médicos',
         vida: 'Asistidos Vida'
       };
+      const esNuevoNeg = (tipo) => /(nuevo[\s_]+negocio|^emision$|emision nueva)/.test(normTxt(tipo));
       const out = {};
       for (const [key, sec] of Object.entries(snap.secciones || {})) {
+        if (key === 'gmm_dinamica') continue;
         if (seccionFiltro !== 'todas' && seccionFiltro !== key) continue;
         const lista = Array.isArray(sec?.tramites) ? sec.tramites : [];
         const conteo = {};
@@ -447,22 +448,20 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
           const est = String(t.estatus || 'SIN ESTATUS').trim();
           const estNorm = est.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
           if (!incluirRegistro && estNorm.includes('registro')) continue;
-
-          // Si un trámite de GMM Digital (gmm_dinamica) quedó abierto pero ya existe una emisión/terminación para el mismo cliente o solicitud (p. ej. turnado a Asistidos GMM), se oculta el duplicado abierto.
-          if (key === 'gmm_dinamica' && esAbiertoGmm(est)) {
-            const sol = String(t.numeroSolicitud || '').trim().toUpperCase();
-            const dupEmitido = gmmEmitidos.some((e) =>
-              (sol && e.solicitud && sol === e.solicitud) ||
-              mismoContratante(t.contratante, e.contratante)
-            );
-            if (dupEmitido) continue;
-          }
+          if (esNuevoNeg(t.tipo)) continue;
 
           conteo[est] = (conteo[est] || 0) + 1;
           if (estatusFiltro === 'todos' || estatusFiltro === '' ||
             (estatusFiltro === 'en_proceso' && (estNorm.includes('proceso') || estNorm.includes('activad') || estNorm.includes('reproces'))) ||
             estNorm.includes(estatusFiltro)) {
-            const obs = Array.isArray(t.observaciones) && t.observaciones.length ? t.observaciones[t.observaciones.length - 1] : null;
+            const obsList = (Array.isArray(t.observaciones) ? t.observaciones : [])
+              .filter((o) => o && String(o.texto || '').trim())
+              .sort((a, b) => {
+                const fa = String(a.fecha || '');
+                const fb = String(b.fecha || '');
+                return fa === fb ? 0 : (fa < fb ? 1 : -1);
+              });
+            const obs = obsList[0] || null;
             filtrados.push({
               ot: t.ot || '',
               solicitud: t.numeroSolicitud || '',
@@ -472,7 +471,8 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
               estatus: est,
               registro: t.fechaRegistro || '',
               compromiso: t.fechaCompromiso || '',
-              ultimaObservacion: obs ? `${obs.fecha || ''} ${obs.autor || ''}: ${obs.texto || ''}`.trim() : ''
+              ultimaObservacion: obs ? `${obs.fecha || ''} ${obs.autor || ''}: ${obs.texto || ''}`.trim() : '',
+              observaciones: obsList
             });
           }
         }
@@ -481,10 +481,94 @@ function registrarDot(app, { base, env, cola, logoPath, secretValido, secreto, r
           nombre: nombresSec[key] || key,
           total: filtrados.length,
           conteoPorEstatus: conteo,
-          tramites: filtrados.slice(0, 60)
+          tramites: filtrados.slice(0, 80)
         };
       }
       res.json({ consultadoEn: snap.consultadoEn || null, secciones: out });
+    });
+
+    const portalBase = String(env.PORTAL_URL || 'https://portal.quillum.com').replace(/\/$/, '');
+    const portalHeaders = () => {
+      const secret = String(env.APP_SECRET || '').trim();
+      return secret ? { 'X-Cotizador-Secret': secret, Authorization: 'Bearer ' + secret } : {};
+    };
+
+    app.get('/api/dot/portal/tramites', async (req, res) => {
+      try {
+        const r = await fetch(`${portalBase}/api/tramites.php?action=dashboard`, { headers: portalHeaders() });
+        const json = await r.json().catch(() => ({}));
+        if (!r.ok || json.status !== 'success') {
+          return res.status(r.status >= 400 ? r.status : 502).json({ error: json.message || 'No se pudo consultar el Portal Quillum.' });
+        }
+        res.json(json.data || {});
+      } catch (e) {
+        res.status(502).json({ error: 'Error conectando con Portal Quillum: ' + (e?.message || e) });
+      }
+    });
+
+    app.post('/api/dot/portal/tramites/sync', async (req, res) => {
+      try {
+        const r = await fetch(`${portalBase}/api/tramites.php?action=sync_now`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...portalHeaders() },
+          body: JSON.stringify(req.body || {})
+        });
+        const json = await r.json().catch(() => ({}));
+        if (!r.ok || json.status !== 'success') {
+          return res.status(r.status >= 400 ? r.status : 502).json({ error: json.message || 'No se pudo iniciar la sincronización en Portal.' });
+        }
+        res.json(json.data || { ok: true });
+      } catch (e) {
+        res.status(502).json({ error: 'Error conectando con Portal Quillum: ' + (e?.message || e) });
+      }
+    });
+
+    app.get('/api/dot/portal/expedientes', async (req, res) => {
+      try {
+        const r = await fetch(`${portalBase}/api/tramites.php?action=expedientes_app`, { headers: portalHeaders() });
+        const json = await r.json().catch(() => ({}));
+        if (!r.ok || json.status !== 'success') {
+          return res.status(r.status >= 400 ? r.status : 502).json({ error: json.message || 'No se pudieron consultar los expedientes.' });
+        }
+        res.json(json.data || { expedientes: [], dias: 25 });
+      } catch (e) {
+        res.status(502).json({ error: 'Error conectando con Portal Quillum: ' + (e?.message || e) });
+      }
+    });
+
+    app.get('/api/dot/portal/expedientes/:id', async (req, res) => {
+      try {
+        const id = encodeURIComponent(String(req.params.id || ''));
+        const r = await fetch(`${portalBase}/api/tramites.php?action=expediente_detalle_app&id=${id}`, { headers: portalHeaders() });
+        const json = await r.json().catch(() => ({}));
+        if (!r.ok || json.status !== 'success') {
+          return res.status(r.status >= 400 ? r.status : 502).json({ error: json.message || 'No se pudo leer el expediente.' });
+        }
+        res.json(json.data || {});
+      } catch (e) {
+        res.status(502).json({ error: 'Error conectando con Portal Quillum: ' + (e?.message || e) });
+      }
+    });
+
+    app.get('/api/dot/portal/archivo', async (req, res) => {
+      try {
+        const id = encodeURIComponent(String(req.query.id || ''));
+        const fileId = encodeURIComponent(String(req.query.file_id || ''));
+        if (!id || !fileId) return res.status(400).json({ error: 'Faltan parámetros id y file_id.' });
+        const r = await fetch(`${portalBase}/api/tramites.php?action=archivo_app&id=${id}&file_id=${fileId}`, { headers: portalHeaders() });
+        if (!r.ok) {
+          const json = await r.json().catch(() => ({}));
+          return res.status(r.status).json({ error: json.message || 'Archivo no disponible.' });
+        }
+        const ct = r.headers.get('content-type') || 'application/octet-stream';
+        const cd = r.headers.get('content-disposition');
+        res.setHeader('Content-Type', ct);
+        if (cd) res.setHeader('Content-Disposition', cd);
+        const buf = Buffer.from(await r.arrayBuffer());
+        res.send(buf);
+      } catch (e) {
+        res.status(502).json({ error: 'Error descargando archivo del Portal: ' + (e?.message || e) });
+      }
     });
   }
 

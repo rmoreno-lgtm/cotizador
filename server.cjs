@@ -433,7 +433,7 @@ async function crearApp({env=process.env,ejecutor}={}) {
     if(!ok)return res.status(404).json({error:'Usuario no encontrado.'});
     res.status(204).end();
   });
-  require('./tramites/rutas.cjs').registrar(app,{env,base});
+  require('./tramites/rutas.cjs').registrar(app,{env,base,tiendaUsuarios});
   firebasePush.registrarRutasPush(app, auth);
   app.post('/api/logo',uploadLogo.single('logo'),async(req,res)=>{
     if(!png(req.file?.buffer))return res.status(400).json({error:'Adjunta tu logo como PNG real, de hasta 2 MB.'});

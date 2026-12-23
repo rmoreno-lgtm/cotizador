@@ -2,6 +2,10 @@
 // Todo es puro (sin red ni disco) para poder probarlo sin GNP.
 
 const SECCIONES={
+  ambas:{
+    nombre:'Ambas (GMM + Vida Asistidos)',
+    estatus:['En Proceso','Activada','Reprocesada','Terminada','Rechazada','Cancelada','En Registro']
+  },
   gmm:{
     nombre:'Gastos Médicos · Servicios asistidos',
     estatus:['En Registro','En Proceso','Activada','Reprocesada','Rechazada','Cancelada','Terminada']
@@ -16,6 +20,7 @@ const SECCIONES={
   }
 };
 const ABIERTOS={
+  ambas:['En Proceso','Activada','Reprocesada'],
   gmm:['En Proceso','Activada','Reprocesada'],
   gmm_dinamica:['FIRMADA','EN PROCESO','ACTIVADA','TARIFICADA'],
   vida:['EN PROCESO','ACTIVADA']
@@ -72,12 +77,14 @@ function validarRegla(entrada={}) {
     if(!/^\d{4}-\d{2}-\d{2}$/.test(fechaDesde) || Number.isNaN(fecha.getTime()) || fecha.toISOString().slice(0,10)!==fechaDesde)
       throw new ReglaInvalida('La fecha “desde” no es válida.');
   }
-  const cadaMinutos=Number(entrada.cadaMinutos);
+  const cadaMinutos=Number(entrada.cadaMinutos || 120);
   if(!Number.isInteger(cadaMinutos) || cadaMinutos<MINIMO_MINUTOS || cadaMinutos>MAXIMO_MINUTOS)
     throw new ReglaInvalida('La frecuencia debe ser entre '+MINIMO_MINUTOS+' minutos y 24 horas.');
   const h=entrada.horario || {};
-  const dias=[...new Set(lista(h.dias).map(Number))].sort();
-  if(!dias.length || dias.some(d=>!DIAS.includes(d)))throw new ReglaInvalida('Selecciona los días en que se revisa.');
+  const diasRaw=lista(h.dias);
+  const dias=(diasRaw.length?diasRaw:[1,2,3,4,5,6]).map(Number);
+  const diasUnicos=[...new Set(dias)].sort();
+  if(!diasUnicos.length || diasUnicos.some(d=>!DIAS.includes(d)))throw new ReglaInvalida('Selecciona los días en que se revisa.');
   const desde=hora(h.desde ?? '08:00','de inicio');
   const hasta=hora(h.hasta ?? '20:00','de término');
   if(desde>=hasta)throw new ReglaInvalida('La hora de inicio debe ser anterior a la de término.');
@@ -100,10 +107,13 @@ function validarRegla(entrada={}) {
     compromiso:a.compromiso!==false,
     salidas:a.salidas!==false
   };
+  const usuarios=[...new Set(lista(entrada.usuarios).map(u=>String(u).trim()).filter(Boolean))];
+  if(usuarios.length>20)throw new ReglaInvalida('Máximo 20 usuarios por regla.');
+  const responsable=entrada.responsable!==false;
   return {
     nombre,seccion,estatus,fechaDesde,cadaMinutos,
-    horario:{dias,desde,hasta},
-    correos,whatsapp,claveAgente,ots,avisar,
+    horario:{dias:diasUnicos,desde,hasta},
+    correos,whatsapp,usuarios,responsable,claveAgente,ots,avisar,
     leerObservaciones:entrada.leerObservaciones!==false,
     autoPausarTerminados:Boolean(entrada.autoPausarTerminados),
     activa:entrada.activa!==false

@@ -17,7 +17,8 @@
     autos: 'Autos',
     tramites: 'Trámites',
     usuarios: 'Usuarios',
-    'app-emision': 'App Emisión',
+    'app-emision': 'App Trámites GNP',
+    'app-expedientes': 'App Expedientes',
     'app-cotizar': 'App Cotizar',
     'app-hospitales': 'App Hospitales',
     'app-notificaciones': 'App Notif.'
@@ -100,7 +101,7 @@
     form.usuario.disabled = false;
     form.activo.checked = true;
     form.rol.value = 'equipo';
-    marcarPermisos(['gastos-medicos', 'retiro', 'ppr', 'trasciende', 'total', 'hombre-clave', 'autos', 'tramites', 'app-emision', 'app-cotizar', 'app-hospitales', 'app-notificaciones']);
+    marcarPermisos(['gastos-medicos', 'retiro', 'ppr', 'trasciende', 'total', 'hombre-clave', 'autos', 'tramites', 'app-emision', 'app-expedientes', 'app-cotizar', 'app-hospitales', 'app-notificaciones']);
     marcarAppPushRules({ activada: true, enProceso: true, emitida: true, rechazada: true, cotizaciones: true });
     actualizarEstadoRol();
     $('usr-form-titulo').textContent = 'Nuevo usuario / integrante';
@@ -310,7 +311,7 @@
   });
 
   $('usr-todos')?.addEventListener('click', () => {
-    marcarPermisos(['gastos-medicos', 'retiro', 'ppr', 'educacion', 'trasciende', 'total', 'hombre-clave', 'autos', 'tramites', 'usuarios', 'app-emision', 'app-cotizar', 'app-hospitales', 'app-notificaciones']);
+    marcarPermisos(['gastos-medicos', 'retiro', 'ppr', 'educacion', 'trasciende', 'total', 'hombre-clave', 'autos', 'tramites', 'usuarios', 'app-emision', 'app-expedientes', 'app-cotizar', 'app-hospitales', 'app-notificaciones']);
   });
   $('usr-solo-cotizadores')?.addEventListener('click', () => {
     marcarPermisos(['gastos-medicos', 'retiro', 'ppr', 'trasciende', 'total', 'hombre-clave', 'autos']);

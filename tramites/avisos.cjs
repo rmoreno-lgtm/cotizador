@@ -44,7 +44,7 @@ async function enviarWhatsapp(env, numero, mensaje, hacerFetch = fetch) {
 
 async function enviarPorPortalRelay(env, { emails = [], whatsapps = [], asunto, html, waTexto }, hacerFetch = fetch) {
   const portalBase = (env.PORTAL_BASE_URL || 'https://portal.quillum.com').replace(/\/$/, '');
-  const res = await hacerFetch(portalBase + '/api/solicitudes.php?action=gnp_relay_alert', {
+  const res = await hacerFetch(portalBase + '/api/tramites.php?action=relay_alert', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

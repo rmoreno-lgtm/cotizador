@@ -1,105 +1,4 @@
-(()=>{
-  const elemento=id=>document.getElementById('tramites-'+id);
-  const boton=elemento('actualizar');
-  const reporte=elemento('reporte');
-  const mensaje=elemento('mensaje');
-  const formato=new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeStyle:'short'});
-  let temporizador;
-  let pendiente=false;
-
-  function mostrar({configurado,enCurso,error,ultimaConsulta,exploracion,vistaPrevia}) {
-    boton.disabled=!configurado || enCurso;
-    reporte.disabled=!configurado || enCurso || !vistaPrevia;
-    mostrarVista(vistaPrevia);
-    mensaje.textContent=error || (enCurso?'Consultando GNP…':configurado
-      ? (vistaPrevia || ultimaConsulta?'':'Abre la tabla de GNP antes de generar el reporte.')
-      : 'La consulta requiere las credenciales de GNP en Railway.');
-    const ruta=elemento('exploracion');
-    ruta.hidden=!exploracion.length;
-    if(error && exploracion.length)ruta.open=true;
-    elemento('pasos').replaceChildren(...exploracion.map(texto=>{
-      const li=document.createElement('li');
-      li.textContent=texto;
-      return li;
-    }));
-    if(!ultimaConsulta)return;
-    const {consultadoEn,tramites,paginas}=ultimaConsulta;
-    elemento('consulta').textContent='Última consulta exitosa: '+formato.format(new Date(consultadoEn))+
-      ' · '+paginas+' '+(paginas===1?'página revisada':'páginas revisadas');
-    elemento('resultados').hidden=false;
-    const enProceso=tramites.filter(t=>t.estado==='En proceso').length;
-    elemento('totales').textContent=enProceso+' en proceso · '+(tramites.length-enProceso)+' activados';
-    elemento('filas').replaceChildren(...tramites.map(({folio,estado})=>{
-      const fila=document.createElement('tr');
-      fila.insertCell().textContent=folio;
-      fila.insertCell().textContent=estado;
-      return fila;
-    }));
-  }
-
-  function mostrarVista(vista) {
-    elemento('vista').hidden=!vista;
-    if(!vista){
-      elemento('vista-columnas').replaceChildren();
-      elemento('vista-filas').replaceChildren();
-      return;
-    }
-    const {columnas,filas,consultadoEn}=vista;
-    elemento('vista-detalle').textContent=filas.length
-      ? 'Primera página · '+filas.length+' filas · '+formato.format(new Date(consultadoEn))
-      : 'GNP indicó que no hay trámites en esta consulta.';
-    elemento('vista-columnas').replaceChildren(...columnas.map(nombre=>{
-      const th=document.createElement('th');
-      th.scope='col';
-      th.textContent=nombre;
-      return th;
-    }));
-    elemento('vista-filas').replaceChildren(...filas.map(celdas=>{
-      const fila=document.createElement('tr');
-      for(const valor of celdas)fila.insertCell().textContent=valor;
-      return fila;
-    }));
-  }
-
-  async function cargar() {
-    if(pendiente || location.hash!=='#tramites')return;
-    clearTimeout(temporizador);
-    pendiente=true;
-    try {
-      const respuesta=await fetch('/api/tramites');
-      if(!respuesta.ok)throw new Error();
-      const datos=await respuesta.json();
-      mostrar(datos);
-      if(datos.enCurso)temporizador=setTimeout(cargar,2000);
-    } catch {
-      mensaje.textContent='No se pudo cargar el estado de la consulta.';
-      temporizador=setTimeout(cargar,5000);
-    } finally {pendiente=false;}
-  }
-
-  async function iniciar(ruta) {
-    boton.disabled=true;
-    reporte.disabled=true;
-    mensaje.textContent='Iniciando consulta…';
-    try {
-      const respuesta=await fetch('/api/tramites/'+ruta,{method:'POST'});
-      if(!respuesta.ok){
-        const datos=await respuesta.json().catch(()=>({}));
-        throw new Error(datos.error || 'No se pudo iniciar la consulta.');
-      }
-      await cargar();
-    } catch(error) {
-      await cargar();
-      mensaje.textContent=error.message;
-    }
-  }
-  boton.addEventListener('click',()=>iniciar('vista'));
-  reporte.addEventListener('click',()=>iniciar('actualizar'));
-  window.addEventListener('hashchange',cargar);
-  void cargar();
-})();
-
-// Vigilancias automáticas: reglas, frecuencia, horario y avisos.
+// Trámites GNP Asistidos (Post-emisión) · Cotizador QUILLUM.
 (()=>{
   const $=id=>document.getElementById(id);
   if(!$('vig-lista'))return;
@@ -112,12 +11,12 @@
   const formato=new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeStyle:'short'});
   const dias=['','Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
   const frecuencia=m=>m<60?m+' min':m%60===0?(m===1440?'1 vez al día':'cada '+m/60+' h'):'cada '+m+' min';
-  const fechaHaceDias=(d=15)=>{
+  const fechaHaceDias=(d=25)=>{
     const dt=new Date(Date.now()-Math.max(0,Number(d)||0)*86400000);
     return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
   };
   const genDesdeEl=$('gen-desde');
-  if(genDesdeEl && !genDesdeEl.value)genDesdeEl.value=fechaHaceDias(15);
+  if(genDesdeEl && !genDesdeEl.value)genDesdeEl.value=fechaHaceDias(25);
   let estado=null;
   let snapshotEstado=null;
   let editando=null;
@@ -151,9 +50,10 @@
       const sec=secs[secKey];
       if(!sec?.ok || !Array.isArray(sec.tramites))continue;
       for(const t of sec.tramites){
-        // Cotizador #tramites muestra únicamente trámites asistidos/post-emisión (no Nuevo Negocio)
+        // Cotizador #tramites muestra únicamente trámites asistidos/post-emisión (no Nuevo Negocio ni Emisión Automática)
         const tp=norm(t.tipo);
-        if(/(nuevo[\s_]+negocio|^emision$|emision nueva)/.test(tp))continue;
+        if(t.esEmisionAutomatica || /(nuevo[\s_]+negocio|^emision$|emision nueva)/.test(tp))continue;
+        if(norm(t.estatus).includes('registro'))continue;
         if(desde && t.fechaRegistro && t.fechaRegistro<desde)continue;
         const k=secKey+':'+(t.ot || '');
         if(!t.ot || vistos.has(k))continue;
@@ -164,24 +64,117 @@
     return lista;
   }
 
+  function abrirModalObservaciones(t){
+    const modal=$('gen-obs-modal');
+    if(!modal)return;
+    $('gen-obs-sub').textContent=(t._seccion==='vida'?'Vida · Asistidos':'GMM · Asistidos')+' · OT '+(t.ot || '—');
+    $('gen-obs-title').textContent='Bitácora — '+(t.contratante || 'Trámite GNP');
+    const obs=[...(t.observaciones || [])]
+      .filter(o=>o && String(o.texto || '').trim())
+      .sort((a,b)=>{
+        const fa=String(a.fecha || '');
+        const fb=String(b.fecha || '');
+        if(fa!==fb)return fa<fb?1:-1;
+        return 0;
+      });
+    const body=$('gen-obs-body');
+    if(!obs.length){
+      body.replaceChildren(el('div',{style:'padding:20px;text-align:center;color:#64748b;font-size:0.84rem',textContent:'No hay notas registradas todavía para este trámite.'}));
+    } else {
+      const tbl=el('table',{style:'width:100%;table-layout:fixed;border-collapse:collapse;font-size:0.8rem;background:#fff;border-radius:8px;overflow:hidden;border:1px solid #e2e8f0'});
+      tbl.append(el('thead',{},el('tr',{style:'background:#f1f5f9;text-align:left;color:#006ea8'},
+        el('th',{style:'padding:8px 10px;width:118px',textContent:'Fecha'}),
+        el('th',{style:'padding:8px 10px;width:140px',textContent:'Autor / Estatus'}),
+        el('th',{style:'padding:8px 10px',textContent:'Nota / Observación'})
+      )));
+      tbl.append(el('tbody',{},...obs.map(o=>el('tr',{style:'border-top:1px solid #e2e8f0;vertical-align:top'},
+        el('td',{style:'padding:8px 10px;color:#64748b;font-family:monospace;font-size:0.73rem;word-break:break-word',textContent:o.fecha || '—'}),
+        el('td',{style:'padding:8px 10px;word-break:break-word'},
+          el('div',{style:'font-weight:700;color:#006ea8;font-size:0.76rem;line-height:1.3',textContent:o.autor || 'GNP'}),
+          o.estatus?el('div',{style:'font-size:0.7rem;color:#92400e;margin-top:2px',textContent:o.estatus}):null
+        ),
+        el('td',{style:'padding:8px 10px;color:#1e293b;white-space:pre-wrap;word-break:break-word;line-height:1.4',textContent:o.texto})
+      ))));
+      body.replaceChildren(tbl);
+    }
+    modal.hidden=false;
+  }
+  const obsModal=$('gen-obs-modal');
+  if(obsModal){
+    const cerrarModal=()=>{obsModal.hidden=true;};
+    $('gen-obs-close')?.addEventListener('click',cerrarModal);
+    obsModal.addEventListener('click',e=>{if(e.target===obsModal)cerrarModal();});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape' && !obsModal.hidden)cerrarModal();});
+  }
+
   function pintarBandejaGeneral(){
     const tbody=$('gen-filas');
     const pag=$('gen-paginacion');
     const estEl=$('gen-estado');
     if(!tbody)return;
+    const autoEl=$('gen-auto-status');
+    if(autoEl && snapshotEstado?.autoSync){
+      const as=snapshotEstado.autoSync;
+      const lastIso=snapshotEstado?.snapshot?.consultadoEn;
+      const lastTxt=lastIso?fecha(lastIso):'Sin lectura aún';
+      let nextTxt='Detenida (sin En Proceso)';
+      if(as.shouldSync){
+        const sched=snapshotEstado?.config?.schedule || {};
+        const tz='America/Monterrey';
+        const baseMs=lastIso?Date.parse(lastIso):Date.now();
+        const rawNext=new Date(baseMs+(as.intervalMinutes||120)*60000);
+        const cand=rawNext.getTime()>Date.now()?rawNext:new Date();
+        const partsOf=dt=>{
+          const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:tz,weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(dt).map(x=>[x.type,x.value]));
+          const wMap={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};
+          return {dow:wMap[p.weekday]??1,ymd:`${p.year}-${p.month}-${p.day}`,hm:`${p.hour==='24'?'00':p.hour}:${p.minute}`};
+        };
+        const winFor=dow=>{
+          if(dow>=1 && dow<=5)return {ok:true,desde:sched.lv_desde||'08:00',hasta:sched.lv_hasta||'20:00'};
+          if(dow===6 && sched.sabado!==false)return {ok:true,desde:sched.sab_desde||'08:00',hasta:sched.sab_hasta||'14:00'};
+          return {ok:false,desde:'',hasta:''};
+        };
+        const cp=partsOf(cand); const wc=winFor(cp.dow);
+        if(wc.ok && cp.hm>=wc.desde && cp.hm<wc.hasta){
+          nextTxt=rawNext.getTime()<=Date.now()?'En breve (ciclo activo)':cand.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',timeZone:tz});
+        } else if(wc.ok && cp.hm<wc.desde && cp.ymd===partsOf(new Date()).ymd){
+          nextTxt='Hoy '+wc.desde;
+        } else {
+          const diasNom=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+          for(let off=1;off<=7;off++){
+            const dn=new Date(cand.getTime()+off*86400000);
+            const pn=partsOf(dn); const wn=winFor(pn.dow);
+            if(wn.ok){nextTxt=(off===1?'Mañana ':diasNom[pn.dow]+' ')+wn.desde;break;}
+          }
+        }
+      }
+      autoEl.textContent=`Última actualización: ${lastTxt} · Próxima revisión: ${nextTxt} (${as.modeLabel})`;
+    }
+    const hiddenSet=new Set((snapshotEstado?.config?.hiddenOts || []).map(x=>String(x).toUpperCase().trim()));
     const desde=$('gen-desde')?.value || '';
-    const todos=obtenerTodosTramitesSnapshot(desde);
+    const todos=obtenerTodosTramitesSnapshot(desde).filter(t=>!hiddenSet.has(String(t.ot || '').toUpperCase().trim()));
+    const clientCounts={};
+    for(const item of todos){
+      const ck=norm(item.contratante);
+      if(ck)clientCounts[ck]=(clientCounts[ck]||0)+1;
+    }
     const ramo=$('gen-ramo')?.value || 'todos';
-    const estFiltro=$('gen-estatus')?.value || 'abiertos';
-    const btnReg=$('gen-toggle-registro');
-    if(btnReg)btnReg.textContent=estFiltro==='registro'?'🔄 Volver a En Proceso':'📝 Ver En Registro';
+    const estFiltro=$('gen-estatus')?.value || 'todos';
     const q=norm($('gen-buscar')?.value || '');
+
+    const pesoEstatus=t=>{
+      const e=norm(t.estatus);
+      if(e.includes('activad'))return 0;
+      if(e.includes('proceso') || e.includes('investig') || e.includes('reproces'))return 1;
+      if(e.includes('terminad') || e.includes('emitid'))return 3;
+      if(e.includes('rechaz') || e.includes('cancel'))return 4;
+      return 2;
+    };
 
     const filtrados=todos.filter(t=>{
       if(ramo!=='todos' && t._seccion!==ramo)return false;
       const es=norm(t.estatus);
-      if(estFiltro==='abiertos' && !(es.includes('proceso') || es.includes('activad') || es.includes('tarificad') || es.includes('reproces') || es.includes('firmad')))return false;
-      if(estFiltro==='registro' && !es.includes('registro'))return false;
+      if(estFiltro==='abiertos' && (es.includes('terminad') || es.includes('emitid') || es.includes('rechaz') || es.includes('cancel')))return false;
       if(estFiltro==='rechazados' && !(es.includes('rechaz') || es.includes('cancel')))return false;
       if(estFiltro==='terminados' && !(es.includes('terminad') || es.includes('emitid')))return false;
       if(q){
@@ -189,24 +182,24 @@
         if(!txt.includes(q))return false;
       }
       return true;
-    }).sort((a,b)=>String(b.fechaRegistro || '').localeCompare(String(a.fechaRegistro || '')));
+    }).sort((a,b)=>{
+      const pa=pesoEstatus(a), pb=pesoEstatus(b);
+      if(pa!==pb)return pa-pb;
+      return String(b.fechaRegistro || '').localeCompare(String(a.fechaRegistro || ''));
+    });
 
     if(estEl){
-      const act=snapshotEstado?.snapshot?.consultadoEn?fecha(snapshotEstado.snapshot.consultadoEn):'Sin sincronizar aún';
       const msgCurso=snapshotEstado?.enCurso?' · 🔄 Actualizando desde GNP: '+(snapshotEstado.progreso?.at(-1) || 'iniciando...'):'';
-      const secErrs=Object.entries(snapshotEstado?.snapshot?.secciones||{})
+      const secErrs=['gmm','vida']
+        .map(k=>[k,snapshotEstado?.snapshot?.secciones?.[k]])
         .filter(([,s])=>s&&s.ok===false&&s.error)
-        .map(([k,s])=>k+': '+s.error);
-      const secAdvs=Object.entries(snapshotEstado?.snapshot?.secciones||{})
-        .flatMap(([k,s])=>(Array.isArray(s?.advertencias)?s.advertencias:[]).slice(0,2).map(a=>k+': '+a));
+        .map(([k,s])=>k.toUpperCase()+': '+s.error);
+      const secAdvs=['gmm','vida']
+        .map(k=>[k,snapshotEstado?.snapshot?.secciones?.[k]])
+        .flatMap(([k,s])=>(Array.isArray(s?.advertencias)?s.advertencias:[]).slice(0,2).map(a=>k.toUpperCase()+': '+a));
       const errTexto=snapshotEstado?.error||(secErrs.length?secErrs.join(' | '):'');
       const errMsg=errTexto?' · ⚠️ '+errTexto:(secAdvs.length?' · ⚠️ '+secAdvs.join(' | '):'');
-      let extraInfo='';
-      if(!todos.length&&!errTexto&&snapshotEstado?.snapshot?.consultadoEn){
-        const totalBruto=Object.values(snapshotEstado.snapshot.secciones||{}).reduce((acc,s)=>acc+((s&&Array.isArray(s.tramites))?s.tramites.length:0),0);
-        if(totalBruto>0)extraInfo=' ('+totalBruto+' de Nuevo Negocio o anteriores a '+desde+')';
-      }
-      estEl.textContent='Última lectura de GNP: '+act+' · Mostrando '+filtrados.length+' de '+todos.length+' trámites'+(desde?' (desde '+desde+')':'')+extraInfo+msgCurso+errMsg;
+      estEl.textContent='Mostrando '+filtrados.length+' de '+todos.length+' trámites'+(desde?' (desde '+desde+')':'')+msgCurso+errMsg;
     }
 
     const total=filtrados.length;
@@ -227,16 +220,32 @@
       const deGnp=listaObs.filter(o=>/empleado gnp|^observaciones portal$|^bit[aá]cora gnp/i.test(String(o.autor || '')));
       const fuenteObs=deGnp.length?deGnp:listaObs;
       const obs=[...fuenteObs].sort((a,b)=>String(b.fecha || '').localeCompare(String(a.fecha || '')))[0] || null;
+      const esAct=estNorm.includes('activad');
+      const esRech=estNorm.includes('rechaz') || estNorm.includes('cancel');
+      const tieneNotas=esAct || esRech;
       tr.insertCell().append(el('span',{className:'vig-badge '+secBadgeCls(t._seccion),textContent:etiquetaSec(t._seccion)}));
       tr.insertCell().textContent=t.ot || '—';
       tr.insertCell().textContent=t.contratante || '—';
       tr.insertCell().textContent=t.tipoMovimiento || t.tipo || '—';
       tr.insertCell().textContent=String(t.poliza || '').trim().replace(/^0+(?=\d)/,'') || '—';
-      tr.insertCell().append(el('span',{className:'vig-badge '+badgeEstatusColor(t.estatus),textContent:formatoEstatusMayus(t.estatus)}));
+      const tdEst=tr.insertCell();
+      const wrapEst=el('div',{style:'display:inline-flex;align-items:center;gap:6px'},
+        el('span',{className:'vig-badge '+badgeEstatusColor(t.estatus),textContent:formatoEstatusMayus(t.estatus)})
+      );
+      if(tieneNotas){
+        wrapEst.append(el('button',{
+          type:'button',
+          textContent:'?',
+          title:esRech?'Ver motivo de rechazo y observaciones':'Ver notas de activación y observaciones',
+          style:'width:20px;height:20px;border-radius:999px;padding:0;font-weight:800;font-size:0.72rem;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;'+(esRech?'border:1px solid #dc2626;background:#fee2e2;color:#991b1b;':'border:1px solid #d97706;background:#fef3c7;color:#92400e;'),
+          onclick:()=>abrirModalObservaciones(t)
+        }));
+      }
+      tdEst.append(wrapEst);
       tr.insertCell().textContent=t.fechaRegistro || '—';
       tr.insertCell().textContent=t.fechaCompromiso || '—';
-      tr.insertCell().textContent=obs?((obs.fecha?obs.fecha+': ':'')+obs.texto):'—';
-      tr.insertCell().append(el('button',{
+      const tdAcc=tr.insertCell();
+      const btnSeg=el('button',{
         type:'button',
         className:'secondary',
         textContent:'⭐ Seguir',
@@ -253,9 +262,20 @@
           correos:[],
           whatsapp:[]
         })
-      }));
+      });
+      const accWrap=el('div',{style:'display:inline-flex;gap:6px'},btnSeg);
+      if((clientCounts[norm(t.contratante)]||0)>1){
+        accWrap.append(el('button',{
+          type:'button',
+          className:'secondary',
+          textContent:'Ocultar',
+          title:'Ocultar OT repetida',
+          onclick:()=>accion(()=>pedir('/api/tramites/ocultar',{method:'POST',body:JSON.stringify({ot:t.ot,ocultar:true})}),'OT ocultada.')
+        }));
+      }
+      tdAcc.append(accWrap);
       return tr;
-    }):[el('tr',{},el('td',{colSpan:10,textContent:todos.length?'No hay trámites que coincidan con los filtros.':'Presiona «🔄 Actualizar desde GNP» para cargar todos tus trámites.'}))]));
+    }):[el('tr',{},el('td',{colSpan:9,textContent:todos.length?'No hay trámites que coincidan con los filtros.':'Presiona «🔄 Actualizar desde GNP» para cargar todos tus trámites.'}))]));
 
     if(!pag)return;
     if(!total || totalPaginas<=1){pag.replaceChildren();return;}
@@ -267,12 +287,37 @@
     pag.replaceChildren(el('span',{}),btns);
   }
 
+  function pintarSelectResponsables(){
+    const sched=snapshotEstado?.config?.schedule;
+    if(sched && $('gen-sched-freq')){
+      if($('gen-sched-modo'))$('gen-sched-modo').value=sched.modo || 'auto';
+      $('gen-sched-freq').value=String(sched.freq_min || 120);
+      $('gen-sched-ramos').value=sched.ramos || 'ambos';
+      $('gen-sched-lv-desde').value=sched.lv_desde || '08:00';
+      $('gen-sched-lv-hasta').value=sched.lv_hasta || '20:00';
+      $('gen-sched-sabado').checked=sched.sabado!==false;
+      $('gen-sched-sab-desde').value=sched.sab_desde || '08:00';
+      $('gen-sched-sab-hasta').value=sched.sab_hasta || '14:00';
+    }
+  }
+
   async function cargarEquipo(){
     try{
-      const r=await fetch('/api/equipo-contactos');
-      if(!r.ok)return;
-      const d=await r.json();
-      equipoContactos=Array.isArray(d.contactos)?d.contactos:[];
+      let lista=[];
+      const r=await fetch('/api/tramites/destinatarios');
+      if(r.ok){
+        const d=await r.json();
+        if(Array.isArray(d.usuarios))lista=d.usuarios;
+      }
+      if(!lista.length){
+        const r2=await fetch('/api/equipo-contactos');
+        if(r2.ok){
+          const d2=await r2.json();
+          if(Array.isArray(d2.contactos))lista=d2.contactos;
+        }
+      }
+      equipoContactos=lista;
+      pintarSelectResponsables();
       if(!form.hidden)pintarEquipoFormulario();
     }catch{}
   }
@@ -349,29 +394,30 @@
     form.classList.toggle('vig-modo-puntual',Boolean(regla?.puntual));
     $('vig-form-titulo').textContent=editando?'Editar regla de vigilancia':(regla?.puntual?'⭐ Seguimiento puntual · '+(regla.ots?.[0] || ''):'Nueva regla de vigilancia');
     $('vig-seccion').replaceChildren(...Object.entries(estado.secciones)
-      .filter(([k])=>k==='gmm' || k==='vida')
+      .filter(([k])=>k==='ambas' || k==='gmm' || k==='vida')
       .map(([k,v])=>el('option',{value:k,textContent:v.nombre})));
     if(regla){
       form.nombre.value=regla.nombre;
-      form.seccion.value=regla.seccion==='gmm_dinamica'?'gmm':regla.seccion;
+      form.seccion.value=regla.seccion==='gmm_dinamica'?'gmm':(regla.seccion || 'ambas');
       form.fechaDesde.value=regla.fechaDesde || '';
-      form.cadaMinutos.value=String(regla.cadaMinutos);
-      if(form.cadaMinutos.value!==String(regla.cadaMinutos))
-        form.cadaMinutos.append(el('option',{value:regla.cadaMinutos,textContent:frecuencia(regla.cadaMinutos),selected:true}));
-      form.desde.value=regla.horario.desde;
-      form.hasta.value=regla.horario.hasta;
+      if(form.cadaMinutos){
+        form.cadaMinutos.value=String(regla.cadaMinutos);
+      }
+      if(form.desde)form.desde.value=regla.horario?.desde || '08:00';
+      if(form.hasta)form.hasta.value=regla.horario?.hasta || '20:00';
       for(const c of form.querySelectorAll('[name=dias]'))c.checked=regla.horario.dias.includes(Number(c.value));
       for(const c of form.querySelectorAll('[name=avisar]'))c.checked=regla.avisar[c.value];
-      form.leerObservaciones.checked=regla.leerObservaciones;
+      if(form.leerObservaciones)form.leerObservaciones.checked=regla.leerObservaciones;
       if(form.autoPausarTerminados)form.autoPausarTerminados.checked=Boolean(regla.autoPausarTerminados);
-      form.correos.value=regla.correos.join(', ');
-      form.whatsapp.value=regla.whatsapp.join(', ');
+      form.correos.value=(regla.correos || []).join(', ');
+      form.whatsapp.value=(regla.whatsapp || []).join(', ');
       form.claveAgente.value=regla.claveAgente || '';
       form.ots.value=(regla.ots || []).join(', ');
       form.activa.checked=regla.activa;
     } else {
-      form.fechaDesde.value=new Date(Date.now()-7*86400000).toLocaleDateString('en-CA');
-      if(form.autoPausarTerminados)form.autoPausarTerminados.checked=true;
+      form.seccion.value='ambas';
+      form.fechaDesde.value='';
+      if(form.autoPausarTerminados)form.autoPausarTerminados.checked=false;
     }
     pintarEstatus(form.seccion.value,regla?.estatus);
     pintarEquipoFormulario();
@@ -381,13 +427,18 @@
 
   function leerFormulario() {
     const marcados=name=>[...form.querySelectorAll('[name='+name+']:checked')].map(c=>c.value);
-    const avisar=Object.fromEntries([...form.querySelectorAll('[name=avisar]')].map(c=>[c.value,c.checked]));
+    const avisarCbs=[...form.querySelectorAll('[name=avisar]')];
+    const avisar=avisarCbs.length
+      ? Object.fromEntries(avisarCbs.map(c=>[c.value,c.checked]))
+      : {nuevos:true,estatus:true,observaciones:true,compromiso:true,salidas:true};
+    const diasMarcados=marcados('dias').map(Number);
     return {
       nombre:form.nombre.value,seccion:form.seccion.value,fechaDesde:form.fechaDesde.value,
-      estatus:marcados('estatus'),cadaMinutos:Number(form.cadaMinutos.value),
-      horario:{dias:marcados('dias').map(Number),desde:form.desde.value,hasta:form.hasta.value},
-      avisar,leerObservaciones:form.leerObservaciones.checked,
+      estatus:marcados('estatus'),cadaMinutos:Number(form.cadaMinutos?.value || 120),
+      horario:{dias:diasMarcados.length?diasMarcados:[1,2,3,4,5,6],desde:form.desde?.value||'08:00',hasta:form.hasta?.value||'20:00'},
+      avisar,leerObservaciones:form.leerObservaciones?form.leerObservaciones.checked:true,
       autoPausarTerminados:Boolean(form.autoPausarTerminados?.checked),
+      responsable:true,
       correos:form.correos.value,whatsapp:form.whatsapp.value,claveAgente:form.claveAgente.value,ots:form.ots.value,
       activa:form.activa.checked
     };
@@ -416,52 +467,27 @@
   }
 
   function tarjeta(r) {
-    const s=estado.secciones[r.seccion] || {nombre:r.seccion};
+    const esAmbas=r.seccion==='ambas';
     const esGmm=r.seccion==='gmm' || r.seccion==='gmm_dinamica';
-    const destinos=[
-      ...r.correos.map(c=>{
-        const m=equipoContactos.find(u=>u.correo && u.correo.toLowerCase()===c.toLowerCase());
-        return el('span',{className:'vig-chip-destino vig-chip-mail',textContent:'✉️ '+(m?m.nombre+' ('+c+')':c)});
-      }),
-      ...r.whatsapp.map(w=>{
-        const wd=w.replace(/[^\d]/g,'');
-        const m=equipoContactos.find(u=>u.whatsapp && u.whatsapp.replace(/[^\d]/g,'')===wd);
-        return el('span',{className:'vig-chip-destino vig-chip-wa',textContent:'📱 '+(m?m.nombre+' ('+w+')':w)});
-      })
-    ];
-    const acciones=el('div',{className:'vig-acciones'},
-      el('button',{type:'button',textContent:'▶ Revisar ahora',disabled:!estado.configurado || estado.ocupado,onclick:()=>accion(()=>pedir('/api/tramites/vigilancias/'+r.id+'/ejecutar',{method:'POST'}),'Revisando GNP…')}),
-      el('button',{type:'button',className:'secondary',textContent:'📋 Ver trámites',onclick:()=>verTramites(r)}),
+    const badgeTxt=esAmbas?'GMM + Vida':(esGmm?'GMM':'Vida');
+    const acciones=el('div',{style:'display:flex;gap:6px;flex-wrap:wrap;align-items:center'},
+      el('button',{type:'button',className:'secondary',textContent:r.activa?'Activa':'Pausada',onclick:()=>accion(()=>pedir('/api/tramites/vigilancias/'+r.id,{method:'PUT',body:JSON.stringify({...r,activa:!r.activa})}))}),
+      el('button',{type:'button',className:'secondary',textContent:'Probar',onclick:()=>accion(async()=>{
+        const res=await pedir('/api/tramites/vigilancias/'+r.id+'/probar',{method:'POST'});
+        const c=res?.correos?.length||0, w=res?.whatsapp?.length||0;
+        if(!c && !w)throw new Error('Selecciona usuarios o un Responsable de Área para probar.');
+      },'Prueba de aviso enviada.')}),
       el('button',{type:'button',className:'secondary',textContent:'✏️ Editar',onclick:()=>abrirFormulario(r)}),
-      el('button',{type:'button',className:'secondary',textContent:r.activa?'⏸ Pausar':'▶ Activar',onclick:()=>accion(()=>pedir('/api/tramites/vigilancias/'+r.id,{method:'PUT',body:JSON.stringify({...r,activa:!r.activa})}))}),
-      el('button',{type:'button',className:'secondary vig-btn-peligro',textContent:'🗑 Dar de baja',onclick:()=>{if(confirm('¿Dar de baja y eliminar la regla «'+r.nombre+'»?'))accion(()=>pedir('/api/tramites/vigilancias/'+r.id,{method:'DELETE'}));}}));
-
-    const head=el('div',{className:'vig-regla-head'},
-      el('h3',{},
-        el('span',{className:'vig-badge '+(esGmm?'vig-badge-gmm':'vig-badge-vida'),textContent:esGmm?'GMM · Asistidos':'Vida · Asistidos'}),
-        el('span',{textContent:r.nombre})
-      ),
-      el('div',{},
-        el('span',{className:'vig-badge '+(r.activa?'vig-badge-activa':'vig-badge-pausa'),textContent:r.activa?'● Activa':'⏸ En pausa'+(r.ultimoResultado?.autoPausada?' (auto-baja al terminar)':'')})
-      )
+      el('button',{type:'button',className:'secondary vig-btn-peligro',textContent:'🗑',title:'Eliminar regla',onclick:()=>{if(confirm('¿Eliminar la regla «'+r.nombre+'»?'))accion(()=>pedir('/api/tramites/vigilancias/'+r.id,{method:'DELETE'}));}})
     );
-
-    const conteoChips=(r.ultimoResultado?.conteo || []).map(c=>{
-      const b=badgeEstatus(c.estatus);
-      return el('span',{className:b.cls,textContent:b.txt+': '+c.total});
-    });
-
-    return el('article',{className:'vig-regla '+(esGmm?'vig-regla-gmm ':'vig-regla-vida ')+(r.activa?'':'vig-pausada')},
-      head,
-      el('p',{className:'hint',textContent:'Estatus vigilados: '+r.estatus.join(', ')+(r.fechaDesde?' · desde '+r.fechaDesde:'')+(r.claveAgente?' · clave '+r.claveAgente:'')+(r.autoPausarTerminados?' · Auto-baja al terminar':'')}),
-      el('p',{textContent:'⏰ '+frecuencia(r.cadaMinutos)+' · '+r.horario.dias.map(d=>dias[d]).join(' ')+' · '+r.horario.desde+'–'+r.horario.hasta}),
-      el('div',{className:'vig-destinos'},...(destinos.length?destinos:[el('span',{className:'vig-chip-destino',textContent:'Sin destinatarios configurados'})])),
-      el('p',{className:'hint',textContent:'Última: '+fecha(r.ultimaEjecucion)+' · Próxima: '+(r.activa?fecha(r.proximaEjecucion):'—')+' · '+resultado(r)}),
-      ...(conteoChips.length?[el('div',{className:'vig-conteo'},...conteoChips)]:[]),
-      ...(r.ots?.length?[el('p',{className:'hint',textContent:'Seguimiento puntual (OTs): '+r.ots.join(', ')})]:[]),
-      ...(r.ultimoResultado?.advertencias?.length?[el('p',{className:'hint',textContent:'Advertencias: '+r.ultimoResultado.advertencias.join(' · ')})]:[]),
-      ...(r.ultimoResultado && !r.ultimoResultado.ok?[el('p',{className:'hint'},el('a',{href:'/api/tramites/vigilancias/captura-error?'+Date.now(),target:'_blank',rel:'noopener',textContent:'Ver captura de GNP al momento del error'}))]:[]),
-      acciones);
+    return el('div',{style:'display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:8px;border:1px solid #e2e8f0;background:'+(r.activa?'#fff':'#f8fafc')+';margin-bottom:8px'},
+      el('div',{},
+        el('span',{className:'vig-badge '+(esGmm?'vig-badge-gmm':'vig-badge-vida'),style:'margin-right:8px',textContent:badgeTxt}),
+        el('strong',{textContent:r.nombre}),
+        el('span',{className:'hint',style:'margin-left:8px',textContent:'('+(r.estatus || []).join(', ')+')'})
+      ),
+      acciones
+    );
   }
 
   let tramitesLista=[];
@@ -548,28 +574,20 @@
   }
 
   function pintar() {
-    const c=estado.canales;
-    const activas=estado.reglas.filter(r=>r.activa).length;
-    const pausadas=estado.reglas.length-activas;
     const todosSnap=obtenerTodosTramitesSnapshot($('gen-desde')?.value || '');
-    const sinRegistroSnap=todosSnap.filter(t=>!/registro/i.test(norm(t.estatus)));
-    const enRegistroSnap=todosSnap.length-sinRegistroSnap.length;
-    const enProcesoSnap=sinRegistroSnap.filter(t=>/proceso|activad|reproces/i.test(norm(t.estatus))).length;
-    const rechazadosSnap=sinRegistroSnap.filter(t=>/rechaz|cancel/i.test(norm(t.estatus))).length;
+    const gmmCount=todosSnap.filter(t=>t._seccion==='gmm').length;
+    const vidaCount=todosSnap.filter(t=>t._seccion==='vida').length;
+    const actCount=todosSnap.filter(t=>norm(t.estatus).includes('activad')).length;
+    const procCount=todosSnap.filter(t=>norm(t.estatus).includes('proceso')).length;
     if($('vig-kpis')){
       $('vig-kpis').replaceChildren(
-        el('div',{className:'vig-kpi vig-kpi-azul'},el('span',{className:'vig-kpi-label',textContent:'Post-emisión (sin Registro)'}),el('span',{className:'vig-kpi-val',textContent:String(sinRegistroSnap.length)}),el('span',{className:'vig-kpi-sub',textContent:enRegistroSnap?enRegistroSnap+' en registro ocultos':'GMM + Vida sin filtros de regla'})),
-        el('div',{className:'vig-kpi vig-kpi-ambar'},el('span',{className:'vig-kpi-label',textContent:'En Proceso / Activada'}),el('span',{className:'vig-kpi-val',textContent:String(enProcesoSnap)}),el('span',{className:'vig-kpi-sub',textContent:'Requieren atención o seguimiento'})),
-        el('div',{className:'vig-kpi vig-kpi-rojo'},el('span',{className:'vig-kpi-label',textContent:'Rechazadas / Canceladas'}),el('span',{className:'vig-kpi-val',textContent:String(rechazadosSnap)}),el('span',{className:'vig-kpi-sub',textContent:'Detectadas en el portal GNP'})),
-        el('div',{className:'vig-kpi vig-kpi-verde'},el('span',{className:'vig-kpi-label',textContent:'Reglas activas'}),el('span',{className:'vig-kpi-val',textContent:activas+' / '+estado.reglas.length}),el('span',{className:'vig-kpi-sub',textContent:pausadas?pausadas+' en pausa':'Alertas al equipo '+((c.correo?'✉️':'')+' '+(c.whatsapp?'📱':'')).trim()}))
+        el('div',{className:'vig-kpi vig-kpi-azul'},el('span',{className:'vig-kpi-label',textContent:'GMM · Asistidos'}),el('span',{className:'vig-kpi-val',textContent:String(gmmCount)}),el('span',{className:'vig-kpi-sub',textContent:'Cambios, endosos y movimientos'})),
+        el('div',{className:'vig-kpi vig-kpi-verde'},el('span',{className:'vig-kpi-label',textContent:'Vida · Asistidos'}),el('span',{className:'vig-kpi-val',textContent:String(vidaCount)}),el('span',{className:'vig-kpi-sub',textContent:'Movimientos post-emisión'})),
+        el('div',{className:'vig-kpi vig-kpi-ambar'},el('span',{className:'vig-kpi-label',textContent:'ACTIVADA (En espera info)'}),el('span',{className:'vig-kpi-val',textContent:String(actCount)}),el('span',{className:'vig-kpi-sub',textContent:'En Proceso: '+procCount}))
       );
     }
-    $('vig-canales').textContent=(estado.configurado?'':'Faltan las credenciales de GNP en Railway. ')+
-      'Canales: Correo '+(c.correo?'listo':'sin configurar')+' · WhatsApp '+(c.whatsapp?'listo':'sin configurar')+' · Horario: '+estado.zona+
-      (estado.ocupado?' · Revisando reglas ahora: '+(estado.progreso.at(-1) || 'iniciando'):'');
-    if($('vig-regla-gmm'))$('vig-regla-gmm').textContent=buscarReglaEquipo('gmm')?'✏️ Regla equipo GMM':'⚡ Regla equipo GMM';
-    if($('vig-regla-vida'))$('vig-regla-vida').textContent=buscarReglaEquipo('vida')?'✏️ Regla equipo Vida':'⚡ Regla equipo Vida';
-    $('vig-lista').replaceChildren(...(estado.reglas.length?estado.reglas.map(tarjeta):[el('p',{className:'hint',textContent:'No es obligatorio crear reglas para ver tus trámites arriba. Si quieres alertas automáticas al equipo, usa «⚡ Regla equipo GMM/Vida» o «+ Nueva regla».'})]));
+    if($('vig-canales'))$('vig-canales').textContent='';
+    $('vig-lista').replaceChildren(...(estado.reglas.length?estado.reglas.map(tarjeta):[el('p',{className:'hint',textContent:'Sin reglas configuradas. Haz clic en «+ Nueva regla» para crear una.'})]));
     pintarBandejaGeneral();
     pintarAvisos();
   }
@@ -653,6 +671,7 @@
       ]);
       estado=vig;
       if(snap)snapshotEstado=snap;
+      pintarSelectResponsables();
       if($('vig-mensaje').textContent.includes('Sin conexión'))$('vig-mensaje').textContent='';
       pintar();
       const ocupado=(estado.ocupado || snapshotEstado?.enCurso);
@@ -670,13 +689,38 @@
     await cargar();
   }
 
+  $('gen-sched-btn')?.addEventListener('click',()=>{
+    const p=$('gen-sched-panel');
+    if(p){p.hidden=!p.hidden;pintarSelectResponsables();}
+  });
+  $('gen-sched-cancel')?.addEventListener('click',()=>{
+    const p=$('gen-sched-panel');
+    if(p)p.hidden=true;
+  });
+  $('gen-sched-panel')?.addEventListener('submit',e=>{
+    e.preventDefault();
+    void accion(async()=>{
+      await pedir('/api/tramites/schedule',{method:'POST',body:JSON.stringify({
+        modo:$('gen-sched-modo')?.value||'auto',
+        freq_min:Number($('gen-sched-freq')?.value||120),
+        ramos:$('gen-sched-ramos')?.value||'ambos',
+        lv_desde:$('gen-sched-lv-desde')?.value||'08:00',
+        lv_hasta:$('gen-sched-lv-hasta')?.value||'20:00',
+        sabado:Boolean($('gen-sched-sabado')?.checked),
+        sab_desde:$('gen-sched-sab-desde')?.value||'08:00',
+        sab_hasta:$('gen-sched-sab-hasta')?.value||'14:00'
+      })});
+      $('gen-sched-panel').hidden=true;
+    },'Horario de vigilancia guardado.');
+  });
+
   $('gen-sync')?.addEventListener('click',()=>{
     void accion(async()=>{
       await pedir('/api/tramites/sincronizar',{
         method:'POST',
         body:JSON.stringify({
           secciones:['gmm','vida'],
-          fechaDesde:$('gen-desde')?.value || fechaHaceDias(15),
+          fechaDesde:$('gen-desde')?.value || fechaHaceDias(25),
           observaciones:true
         })
       });
@@ -733,10 +777,10 @@
     }
   });
 
-  $('vig-nueva').addEventListener('click',()=>estado && abrirFormulario(null));
-  $('vig-cancelar').addEventListener('click',()=>{form.hidden=true;});
-  $('vig-seccion').addEventListener('change',()=>pintarEstatus(form.seccion.value));
-  $('vig-abiertos').addEventListener('click',()=>pintarEstatus(form.seccion.value));
+  $('vig-nueva')?.addEventListener('click',()=>estado && abrirFormulario(null));
+  $('vig-cancelar')?.addEventListener('click',()=>{form.hidden=true;});
+  $('vig-seccion')?.addEventListener('change',()=>pintarEstatus(form.seccion.value));
+  $('vig-abiertos')?.addEventListener('click',()=>pintarEstatus(form.seccion.value));
   $('vig-todos-estatus')?.addEventListener('click',()=>pintarEstatus(form.seccion.value,estado.secciones[form.seccion.value].estatus));
   $('vig-solo-activada')?.addEventListener('click',()=>{
     const lista=estado.secciones[form.seccion.value].estatus.filter(e=>/activad|proceso/i.test(e));

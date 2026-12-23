@@ -72,72 +72,68 @@
     <h1 id="titulo-tramites" tabindex="-1">Trámites de Pólizas Vigentes</h1>
     <p>Seguimiento puntual en GNP para cambios de deducible, beneficiarios, ajustes y endosos (Gastos Médicos y Vida), con alertas por horario a tu equipo.</p>
   </div>
-  <div class="panel" hidden aria-hidden="true">
-    <button id="tramites-actualizar" type="button" disabled>Ver tabla de GNP</button>
-    <p id="tramites-mensaje" role="status"></p>
-    <section id="tramites-vista" hidden aria-labelledby="tramites-vista-titulo">
-      <h2 id="tramites-vista-titulo">Tabla de Consulta en GNP</h2>
-      <p id="tramites-vista-detalle" class="hint"></p>
-      <div class="tramites-vista-tabla" tabindex="0" role="region" aria-label="Datos de la primera página de GNP">
-        <table aria-labelledby="tramites-vista-titulo">
-          <thead><tr id="tramites-vista-columnas"></tr></thead>
-          <tbody id="tramites-vista-filas"></tbody>
-        </table>
-      </div>
-      <button id="tramites-reporte" type="button" disabled>Generar reporte de estados</button>
-    </section>
-    <p id="tramites-consulta" class="hint"></p>
-    <div id="tramites-resultados" hidden>
-      <p id="tramites-totales"></p>
-      <table aria-label="Trámites de Gastos Médicos">
-        <thead><tr><th scope="col">Folio</th><th scope="col">Estado</th></tr></thead>
-        <tbody id="tramites-filas"></tbody>
-      </table>
-    </div>
-    <details id="tramites-exploracion" hidden>
-      <summary>Ruta detectada en GNP</summary>
-      <ol id="tramites-pasos"></ol>
-    </details>
-  </div>
   <section class="panel vig" aria-labelledby="vig-titulo">
     <div class="vig-encabezado">
       <div>
-        <h2 id="vig-titulo">Bandeja General de Trámites Asistidos (Post-emisión)</h2>
-        <p class="hint">Solo cambios, endosos, deducibles y movimientos post-emisión en <strong>GMM Asistidos</strong> y <strong>Vida Asistidos</strong> (los Nuevos Negocios se atienden en <code>portal.quillum.com</code>).</p>
+        <h2 id="vig-titulo">Trámites Asistidos GNP (Post-emisión)</h2>
+        <p class="hint">Cambios, endosos, deducibles y movimientos post-emisión en <strong>GMM Asistidos</strong> y <strong>Vida Asistidos</strong>.</p>
+        <p id="gen-auto-status" class="hint" style="margin-top:4px;font-weight:700;color:#104b74"></p>
       </div>
       <div class="vig-encabezado-btns">
-        <button id="gen-sync" type="button">🔄 Actualizar desde GNP</button>
-        <button id="vig-regla-gmm" type="button" class="secondary">⚡ Regla equipo GMM</button>
-        <button id="vig-regla-vida" type="button" class="secondary">⚡ Regla equipo Vida</button>
-        <button id="vig-nueva" type="button" class="secondary">+ Nueva regla</button>
+        <button id="gen-sched-btn" type="button" class="secondary">⏰ Horario de Vigilancia</button>
+        <button id="gen-sync" type="button">🔄 Actualizar Trámites GNP</button>
       </div>
     </div>
+
+    <form id="gen-sched-panel" hidden style="margin:12px 0;padding:14px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1">
+      <div style="font-weight:800;font-size:0.86rem;color:#0d233a;margin-bottom:10px">⏰ Horario de Vigilancia</div>
+      <div class="fields">
+        <label>Modo de Frecuencia<select id="gen-sched-modo">
+          <option value="auto">Automático (Día 1: 4h · Día 2+: 2h fijo)</option>
+          <option value="fijo">Frecuencia fija</option>
+        </select></label>
+        <label>Cada cuánto (si es fija)<select id="gen-sched-freq">
+          <option value="30">Cada 30 minutos</option><option value="60">Cada 1 hora</option>
+          <option value="120" selected>Cada 2 horas</option><option value="180">Cada 3 horas</option>
+          <option value="240">Cada 4 horas</option>
+        </select></label>
+        <label>Ramos a vigilar<select id="gen-sched-ramos">
+          <option value="ambos">GMM + Vida</option><option value="gmm">Solo GMM</option><option value="vida">Solo Vida</option>
+        </select></label>
+      </div>
+      <div class="fields">
+        <label>Lunes a Viernes (Desde)<input id="gen-sched-lv-desde" type="time" value="08:00"></label>
+        <label>Lunes a Viernes (Hasta)<input id="gen-sched-lv-hasta" type="time" value="20:00"></label>
+        <label><input id="gen-sched-sabado" type="checkbox" checked> Sábados (Desde)<input id="gen-sched-sab-desde" type="time" value="08:00"></label>
+        <label>Sábados (Hasta)<input id="gen-sched-sab-hasta" type="time" value="14:00"></label>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px">
+        <button type="button" id="gen-sched-cancel" class="secondary">Cancelar</button>
+        <button type="submit">Guardar</button>
+      </div>
+    </form>
+
     <div id="vig-kpis" class="vig-kpis"></div>
-    <p id="vig-canales" class="hint"></p>
     <p id="vig-mensaje" role="status"></p>
 
-    <!-- Bandeja General (todos los trámites sin necesidad de regla) -->
+    <!-- Bandeja limpia -->
     <div class="vig-bandeja-card">
       <div class="vig-bandeja-toolbar">
         <label>Ramo
           <select id="gen-ramo">
-            <option value="todos">Todos Asistidos (GMM + Vida)</option>
-            <option value="gmm">GMM · Servicios Asistidos</option>
-            <option value="vida">Vida · Servicios Asistidos</option>
+            <option value="todos">Todos (GMM + Vida)</option>
+            <option value="gmm">GMM · Asistidos</option>
+            <option value="vida">Vida · Asistidos</option>
           </select>
         </label>
         <label>Estatus
           <select id="gen-estatus">
-            <option value="abiertos" selected>En Proceso / Activada / Reprocesada</option>
-            <option value="registro">En Registro (opcional)</option>
+            <option value="todos" selected>Todos los estatus</option>
+            <option value="abiertos">Abiertos (En Proceso / Activada / Investigación)</option>
             <option value="rechazados">Rechazadas / Canceladas</option>
             <option value="terminados">Terminadas / Emitidas</option>
-            <option value="todos">Todos los estatus (incluye En Registro)</option>
           </select>
         </label>
-        <div style="display:flex;align-items:flex-end">
-          <button id="gen-toggle-registro" type="button" class="secondary">📝 Ver En Registro</button>
-        </div>
         <label>Desde
           <input id="gen-desde" type="date">
         </label>
@@ -146,20 +142,19 @@
         </label>
       </div>
       <p id="gen-estado" class="hint" style="margin:6px 0 10px"></p>
-      <div class="tramites-vista-tabla" tabindex="0" role="region" aria-label="Bandeja general de trámites GNP">
+      <div class="tramites-vista-tabla" tabindex="0" role="region" aria-label="Bandeja de trámites GNP">
         <table class="vig-tabla-general">
           <thead>
             <tr>
               <th scope="col">Ramo</th>
               <th scope="col">OT</th>
               <th scope="col">Contratante</th>
-              <th scope="col">Tipo</th>
+              <th scope="col">Movimiento</th>
               <th scope="col">Póliza</th>
               <th scope="col">Estatus</th>
               <th scope="col">Registro</th>
               <th scope="col">Compromiso</th>
-              <th scope="col">Observaciones</th>
-              <th scope="col">Seguir</th>
+              <th scope="col"></th>
             </tr>
           </thead>
           <tbody id="gen-filas"></tbody>
@@ -168,96 +163,69 @@
       <div id="gen-paginacion" class="vig-paginacion"></div>
     </div>
 
-    <details id="vig-reglas-wrap" class="vig-bloque-acordeon" open>
-      <summary><span>🔔 Reglas automáticas y responsables del equipo</span><small class="hint">Configura alertas generales o puntuales ligadas al correo y WhatsApp de tu equipo</small></summary>
-      <div id="vig-lista" style="margin-top:12px"></div>
-    </details>
-
-    <form id="vig-form" hidden>
-      <h3 id="vig-form-titulo">Nueva regla</h3>
-      <div class="fields">
-        <label>Nombre de la regla<input name="nombre" maxlength="80" required placeholder="Ej. Alertas Vida o GMM Asistidos"></label>
-        <label>Ramo / Sección de GNP<select name="seccion" id="vig-seccion"></select></label>
-        <label>Revisar cada<select name="cadaMinutos">
-          <option value="30">30 minutos</option><option value="60">1 hora</option><option value="120" selected>2 horas</option>
-          <option value="180">3 horas</option><option value="240">4 horas</option><option value="360">6 horas</option>
-          <option value="720">12 horas</option><option value="1440">1 vez al día</option></select></label>
-      </div>
-      <div class="fields">
-        <label>Desde las<input name="desde" type="time" value="08:00" required></label>
-        <label>Hasta las<input name="hasta" type="time" value="20:00" required></label>
-      </div>
-      <fieldset class="vig-dias"><legend>Días de revisión</legend>
-        <label><input type="checkbox" name="dias" value="1" checked>Lun</label><label><input type="checkbox" name="dias" value="2" checked>Mar</label>
-        <label><input type="checkbox" name="dias" value="3" checked>Mié</label><label><input type="checkbox" name="dias" value="4" checked>Jue</label>
-        <label><input type="checkbox" name="dias" value="5" checked>Vie</label><label><input type="checkbox" name="dias" value="6">Sáb</label>
-        <label><input type="checkbox" name="dias" value="7">Dom</label></fieldset>
-      <p class="hint" style="margin:6px 0 10px;padding:8px 12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;color:#1e3a8a">
-        🔔 <strong>Aviso automático activo:</strong> te notificaremos cada vez que un trámite cambie de estatus, tenga nuevos comentarios/observaciones o entre uno nuevo.
-      </p>
-      <div id="vig-equipo-wrap" class="vig-equipo-wrap">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-          <span class="vig-equipo-titulo" style="margin:0">👥 Responsables del equipo para recibir alertas (correo + WhatsApp ligados)</span>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-            <button type="button" class="secondary" id="vig-equipo-todos" style="padding:3px 9px;font-size:12px">Todos</button>
-            <button type="button" class="secondary" id="vig-equipo-limpiar" style="padding:3px 9px;font-size:12px">Limpiar</button>
-            <a href="#usuarios" style="font-size:12px;font-weight:700;color:#104b74;text-decoration:none">+ Agregar / editar usuarios</a>
-          </div>
+    <!-- Reglas de Notificación (acordeón colapsado por defecto, igual al Portal) -->
+    <details id="vig-reglas-wrap" class="vig-bloque-acordeon">
+      <summary>
+        <span>🔔 Reglas de Notificación (WhatsApp y Correo al Equipo)</span>
+        <small class="hint">Haz clic para configurar a quién se le avisa cuando cambia un estatus</small>
+      </summary>
+      <div style="margin-top:12px">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
+          <button id="vig-nueva" type="button">+ Nueva regla</button>
         </div>
-        <div id="vig-equipo-lista" class="vig-equipo-lista"></div>
-      </div>
-      <input type="hidden" name="correos">
-      <input type="hidden" name="whatsapp">
-
-      <details class="vig-avanzado-details">
-        <summary>⚙️ Filtros avanzados opcionales (estatus específicos, fecha, clave de agente u OT puntual)</summary>
-        <div style="margin-top:10px">
+        <form id="vig-form" hidden style="margin-bottom:14px">
+          <h3 id="vig-form-titulo">Nueva regla</h3>
           <div class="fields">
-            <label class="vig-campo-avanzado">Registrados desde<input name="fechaDesde" type="date"></label>
-            <label class="vig-campo-avanzado">Solo clave de agente<input name="claveAgente" inputmode="numeric" maxlength="10" placeholder="Todas"><small>Opcional, 10 dígitos.</small></label>
+            <label>Nombre de la regla<input name="nombre" maxlength="80" required placeholder="Ej. Avisos GMM y Vida"></label>
+            <label>Área / Ramo<select name="seccion" id="vig-seccion"></select></label>
           </div>
-          <fieldset class="vig-estatus vig-campo-avanzado"><legend>Estatus que disparan aviso</legend><div id="vig-estatus"></div>
-            <div class="vig-estatus-atajos">
-              <button type="button" class="secondary" id="vig-abiertos">Solo abiertos</button>
-              <button type="button" class="secondary" id="vig-todos-estatus">Todos los estatus</button>
-              <button type="button" class="secondary" id="vig-solo-activada">Solo ACTIVADA + EN PROCESO</button>
-            </div>
+          <fieldset class="vig-estatus"><legend>Estatus que disparan notificación</legend>
+            <div id="vig-estatus"></div>
           </fieldset>
-          <fieldset class="vig-avisar vig-campo-avanzado"><legend>Eventos que generan aviso</legend>
-            <label><input type="checkbox" name="avisar" value="nuevos" checked>Aparezca un trámite nuevo</label>
-            <label><input type="checkbox" name="avisar" value="estatus" checked>Cambie el estatus</label>
-            <label><input type="checkbox" name="avisar" value="observaciones" checked>GNP agregue un comentario / observación</label>
-            <label><input type="checkbox" name="avisar" value="compromiso" checked>Cambie la fecha compromiso</label>
-            <label><input type="checkbox" name="avisar" value="salidas" checked>Un trámite salga de la vista (se cerró o cambió a otro estatus)</label>
-            <label id="vig-obs-label"><input type="checkbox" name="leerObservaciones" checked>Leer las Observaciones Portal (comentarios de GNP)</label>
-          </fieldset>
-          <label class="vig-ots vig-campo-avanzado">Seguimiento puntual: solo estas OT<textarea name="ots" rows="2" placeholder="26O27G5338, 26N13V4332"></textarea><small>Opcional. Si escribes OT, la regla solo vigila esos trámites específicos (máximo 20).</small></label>
-          <label class="vig-activa vig-campo-avanzado"><input type="checkbox" name="autoPausarTerminados" checked>Pausar automáticamente la regla cuando todas sus OT queden TERMINADAS, CANCELADAS o RECHAZADAS</label>
-        </div>
-      </details>
-
-      <label class="vig-activa" style="margin-top:10px"><input type="checkbox" name="activa" checked>Regla activa</label>
-      <div class="vig-acciones"><button type="submit">Guardar regla</button><button type="button" class="secondary" id="vig-cancelar">Cancelar</button></div>
-    </form>
-
-    <details id="vig-tramites" hidden><summary id="vig-tramites-titulo">Trámites en la vista</summary>
-      <div class="tramites-vista-tabla" tabindex="0" role="region" aria-label="Trámites en la vista de la regla">
-        <table><thead><tr><th scope="col">Ramo</th><th scope="col">OT</th><th scope="col">Contratante</th><th scope="col">Tipo</th><th scope="col">Póliza</th><th scope="col">Estatus</th><th scope="col">Registro</th><th scope="col">Compromiso</th><th scope="col">Observaciones</th><th scope="col">Seguir</th></tr></thead>
-        <tbody id="vig-tramites-filas"></tbody></table>
+          <div id="vig-equipo-wrap" class="vig-equipo-wrap">
+            <span class="vig-equipo-titulo">👥 Usuarios a notificar (WhatsApp y correo ya ligados)</span>
+            <div id="vig-equipo-lista" class="vig-equipo-lista"></div>
+          </div>
+          <input type="hidden" name="correos">
+          <input type="hidden" name="whatsapp">
+          <input type="hidden" name="fechaDesde">
+          <input type="hidden" name="claveAgente">
+          <input type="hidden" name="ots">
+          <label class="vig-activa" style="margin-top:8px"><input type="checkbox" name="activa" checked>Regla activa</label>
+          <div class="vig-acciones"><button type="submit">Guardar regla</button><button type="button" class="secondary" id="vig-cancelar">Cancelar</button></div>
+        </form>
+        <div id="vig-lista"></div>
       </div>
-      <div id="vig-tramites-paginacion" class="vig-paginacion"></div>
     </details>
 
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:18px">
-      <h3 style="margin:0">Avisos recientes</h3>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <select id="vig-avisos-filtro" aria-label="Filtrar avisos por regla"><option value="">Todas las reglas</option></select>
-        <button id="vig-avisos-limpiar" type="button" class="secondary">🧹 Limpiar historial</button>
+    <!-- Historial reciente (acordeón colapsado por defecto) -->
+    <details class="vig-bloque-acordeon" style="margin-top:12px">
+      <summary>
+        <span>🕒 Historial reciente de avisos</span>
+        <small class="hint">Registro de notificaciones enviadas</small>
+      </summary>
+      <div style="margin-top:10px">
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px">
+          <select id="vig-avisos-filtro" aria-label="Filtrar avisos por regla"><option value="">Todas las reglas</option></select>
+          <button id="vig-avisos-limpiar" type="button" class="secondary">🧹 Limpiar historial</button>
+        </div>
+        <ul id="vig-avisos" class="vig-avisos"></ul>
+        <div id="vig-avisos-paginacion" class="vig-paginacion"></div>
       </div>
-    </div>
-    <ul id="vig-avisos" class="vig-avisos"></ul>
-    <div id="vig-avisos-paginacion" class="vig-paginacion"></div>
+    </details>
   </section>
+  <div id="gen-obs-modal" hidden role="dialog" aria-modal="true" aria-labelledby="gen-obs-title">
+    <div id="gen-obs-card">
+      <div id="gen-obs-header">
+        <div>
+          <div id="gen-obs-sub"></div>
+          <h3 id="gen-obs-title">Bitácora</h3>
+        </div>
+        <button type="button" id="gen-obs-close" aria-label="Cerrar">×</button>
+      </div>
+      <div id="gen-obs-body"></div>
+    </div>
+  </div>
 </section>
 <section id="seccion-vida" data-pantalla="retiro" aria-labelledby="titulo-retiro" hidden><div class="intro"><span class="eyebrow">PROYECTA · GNP</span><h1 id="titulo-retiro" tabindex="-1">Retiro</h1><p>Una propuesta para cada proyecto de vida.</p></div><section class="panel retiro-panel" aria-labelledby="retiro-titulo"><span class="eyebrow">PROYECTA GNP</span><h2 id="retiro-titulo">Retiro y proyectos de vida</h2><p>Carga una ilustración de Proyecta GNP y prepara tu propuesta QUILLUM con el enfoque que elijas.</p>
 <details id="retiro-logos"><summary>Logos de la propuesta · se guardan una sola vez</summary><p id="retiro-logos-estado" role="status">Consultando logos guardados…</p><form id="retiro-logos-form"><div class="fields"><label>Logo QUILLUM · PNG, máximo 2 MB<input name="quillum" type="file" accept="image/png"></label><label>Logo GNP · PNG, máximo 2 MB<input name="gnp" type="file" accept="image/png"></label></div><p class="hint">Los logos quedan guardados para las siguientes propuestas. Solo vuelve a cargarlos si deseas reemplazarlos. QUILLUM se comparte con Gastos Médicos.</p><button id="retiro-guardar-logos">Guardar logos</button></form></details><form id="retiro-form"><div class="fields"><label>Ilustración Proyecta GNP · PDF, máximo 40 MB<input name="pdf" type="file" accept="application/pdf" required></label><label>Enfoque<select name="enfoque" id="retiro-enfoque"><option value="retiro">Retiro personal</option><option value="independencia">Independencia</option><option value="personas">Protección para tu familia</option><option value="patrimonio">Patrimonio</option></select></label><label>Presentación<select id="retiro-formato"><option value="detallada">Detallada · 3 páginas</option><option value="resumida">Resumida · 2 páginas</option></select></label></div><p id="retiro-formato-ayuda" class="hint">Detallada: incluye la tabla anual completa. Resumida: objetivo, gráfica y escenarios en dos páginas.</p><p class="hint">Revisa los datos y las observaciones antes de descargar. La propuesta conservará los logos originales guardados y el enfoque seleccionado.</p><button id="retiro-cargar">Leer PDF y ver borrador</button><button id="retiro-cerrar" type="button" class="secondary">Cerrar borrador</button></form><p id="retiro-estado" role="status">Carga tu ilustración para revisar los datos y la vista previa. Después de revisar los datos podrás descargar una propuesta ilustrativa.</p><details id="retiro-revision"><summary>Datos del PDF y observaciones</summary><div id="retiro-evidencias"></div><ul id="retiro-incidencias"></ul></details><section id="retiro-presentacion" class="retiro-explorar" hidden><h3>Una propuesta con tus palabras</h3><label>¿Qué busca este cliente?<textarea id="retiro-contexto" maxlength="3000" rows="5" placeholder="Por ejemplo: Trátela de usted. Luz quiere seguir viajando y conservar su independencia. Sueña con hacer un viaje anual con su hermana."></textarea></label><button id="retiro-sugerir-textos" type="button">Generar textos personalizados</button><p id="retiro-contexto-estado" class="hint" role="status">El contexto y el primer nombre se envían a OpenAI para redactar. Revisa y edita los textos antes de aplicarlos.</p><label>Título para este enfoque<input id="retiro-titulo-personalizado" type="text" maxlength="140" autocomplete="off" aria-describedby="retiro-titulo-estado"></label><p class="hint">Cada enfoque sugiere una frase con el nombre del cliente. Recomendamos un título corto. Puedes ajustarlo; conservaremos tu texto mientras cambias entre enfoques en este borrador.</p><label>Texto personalizado de portada<textarea id="retiro-parrafo" maxlength="650" rows="5"></textarea></label><label>Frase de cierre<textarea id="retiro-frase" maxlength="160" rows="2" placeholder="Una frase breve para acompañar el cierre de la propuesta."></textarea></label><p class="hint">La frase aparece al final de la propuesta. Hasta 160 caracteres.</p><button id="retiro-aplicar-titulo" type="button">Aplicar textos</button> <button id="retiro-restablecer-titulo" type="button" class="secondary">Usar textos sugeridos</button><p id="retiro-titulo-estado" role="status"></p></section><section id="retiro-navegacion" class="retiro-navegacion" hidden aria-label="Controles de vista previa y descarga"><div class="retiro-controles"><label>Página de la vista previa<select id="retiro-pagina"><option value="1">1 · Tu proyecto</option><option value="2">2 · Escenarios de vida</option><option value="3">3 · Tus números</option></select></label><div class="retiro-accion-descarga"><span>Propuesta completa</span><button id="retiro-descargar" type="button" disabled aria-describedby="retiro-descarga-motivo">Descargar propuesta PDF</button></div><label>Año del escenario de invalidez<select id="retiro-anio" disabled><option>Disponible al leer la tabla</option></select></label></div><p id="retiro-total-paginas" class="hint">El PDF incluye todas las páginas.</p><p id="retiro-escenario-estado" class="hint">El escenario supone pagada la aportación del año elegido. La tabla conserva el calendario de aportaciones.</p><p id="retiro-descarga-motivo" class="hint"></p><p id="retiro-descarga-estado" class="retiro-descarga-estado" role="status"></p><a id="retiro-descarga-enlace" class="retiro-guardar-pdf" download="Propuesta-QUILLUM-Vida-Retiro.pdf" target="_blank" rel="noopener" hidden>Guardar PDF preparado</a></section><iframe id="retiro-vista" title="Vista previa · Retiro" sandbox hidden></iframe></section>
@@ -412,7 +380,8 @@
             <div class="usr-grupo">
               <div class="usr-grupo-titulo">📱 App Móvil QUILLUM</div>
               <div class="usr-grupo-items">
-                <label class="usr-check-pill"><input type="checkbox" name="permisos" value="app-emision" checked><span>App · Emisión</span></label>
+                <label class="usr-check-pill"><input type="checkbox" name="permisos" value="app-emision" checked><span>App · Trámites GNP</span></label>
+                <label class="usr-check-pill"><input type="checkbox" name="permisos" value="app-expedientes" checked><span>App · Expedientes</span></label>
                 <label class="usr-check-pill"><input type="checkbox" name="permisos" value="app-cotizar" checked><span>App · Cotizar GMM</span></label>
                 <label class="usr-check-pill"><input type="checkbox" name="permisos" value="app-hospitales" checked><span>App · Hospitales</span></label>
                 <label class="usr-check-pill"><input type="checkbox" name="permisos" value="app-notificaciones" checked><span>App · Editar sus notificaciones</span></label>
